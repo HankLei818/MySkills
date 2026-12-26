@@ -178,6 +178,11 @@ fn growing_live_log_keeps_the_title_and_only_its_indexed_prefix() -> Result<()> 
     )?;
     let mut f = File::options().append(true).open(&path)?;
     writeln!(f, "{}", reply("final_answer", "not yet indexed"))?;
+    // Keep the writer open. Discovery must see the live length, but replay
+    // must stop at the previously indexed byte boundary.
+    let live = discover(&db.home, -1);
+    assert_eq!(live.len(), 1);
+    assert_eq!(live[0].size, f.metadata()?.len());
     assert_eq!(get(&db, &ds, 3)?.answer, "最终答复三");
     assert_eq!(titles::read(&db, &ds)?[&key("Codex/one")], "核对状态");
     let contents = fs::read_to_string(&path)?;

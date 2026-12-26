@@ -189,12 +189,17 @@ fn collect_matching(
             if !matched {
                 continue;
             }
-            let meta = match e.metadata() {
-                Ok(m) => m,
+            // On Windows WalkDir caches the directory entry's length, which
+            // can lag behind appends until the writer closes its handle.
+            // Use the same no-follow stat as replay, even for active logs.
+            let meta = match e.path().symlink_metadata() {
+                Ok(m) if m.is_file() && !crate::catalog::linked_meta(&m) => m,
+                Ok(_) => {
+                    tracker.record(&id, e.path(), State::Error);
+                    continue;
+                }
                 Err(error) => {
-                    if let Some(io) = error.io_error() {
-                        tracker.error(&id, e.path(), io)
-                    }
+                    tracker.error(&id, e.path(), &error);
                     continue;
                 }
             };

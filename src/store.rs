@@ -154,9 +154,48 @@ pub(crate) fn regular(path: &Path) -> std::io::Result<fs::Metadata> {
         return Err(std::io::ErrorKind::InvalidInput.into());
     }
     #[cfg(windows)]
-    crate::manage::owned_windows_entry(path, &meta)
-        .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
+    verify_windows_file(path, &meta)?;
     Ok(meta)
+}
+
+#[cfg(windows)]
+fn verify_windows_file(path: &Path, meta: &fs::Metadata) -> std::io::Result<()> {
+    use std::io::{Error, ErrorKind};
+    if let Err(error) = crate::manage::owned_windows_entry(path, meta) {
+        // SQLite may remove a WAL or SHM between the metadata query and
+        // opening the handle. Only a confirmed disappearance counts as absent.
+        if let Err(missing) = path.symlink_metadata()
+            && missing.kind() == ErrorKind::NotFound
+        {
+            return Err(missing);
+        }
+        return Err(Error::new(ErrorKind::InvalidInput, error));
+    }
+    Ok(())
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn windows_disappearing_journal_is_distinct_from_a_shared_file() -> Result<()> {
+    use std::io::ErrorKind;
+    let tmp = tempfile::tempdir()?;
+    let journal = tmp.path().join("index.sqlite3-wal");
+    fs::write(&journal, b"")?;
+    let observed = journal.symlink_metadata()?;
+    fs::remove_file(&journal)?;
+    assert_eq!(
+        verify_windows_file(&journal, &observed).unwrap_err().kind(),
+        ErrorKind::NotFound
+    );
+    let other = tmp.path().join("private");
+    fs::write(&other, b"private")?;
+    fs::hard_link(&other, &journal)?;
+    assert_eq!(
+        verify_windows_file(&journal, &observed).unwrap_err().kind(),
+        ErrorKind::InvalidInput
+    );
+    assert!(check_database(tmp.path(), "index.sqlite3").is_err());
+    Ok(())
 }
 
 /// Validate the whole SQLite family before opening it. SQLite will also

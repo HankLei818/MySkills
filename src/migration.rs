@@ -200,19 +200,22 @@ mod tests {
         let base = tempfile::tempdir()?;
         let src = base.path().join("source");
         fs::create_dir(&src)?;
+        let src = files::root(&src)?;
         let dest = base.path().join("dest");
         let aborted = files::publish(&src, &dest, |dir| {
             fs::write(dir.join("partial"), "not complete")?;
             anyhow::bail!("模拟中断")
         });
-        assert!(aborted.is_err() && !dest.exists());
+        assert_eq!(aborted.unwrap_err().to_string(), "模拟中断");
+        assert!(!dest.exists());
         assert_eq!(fs::read_dir(base.path())?.count(), 1);
         let claimed = files::publish(&src, &dest, |dir| {
             fs::write(dir.join("complete"), "complete")?;
             fs::create_dir(&dest)?;
             Ok(json!({}))
         });
-        assert!(claimed.is_err());
+        let error = claimed.unwrap_err();
+        assert!(dest.is_dir(), "unexpected failure before claim: {error:#}");
         assert!(fs::read_dir(&dest)?.next().is_none());
         fs::remove_dir(&dest)?;
         files::publish(&src, &dest, |dir| {
