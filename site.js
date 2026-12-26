@@ -1,12 +1,18 @@
 'use strict';
 
-const zh = new URLSearchParams(location.search).get('lang') === 'zh';
+const params = new URLSearchParams(location.search);
+const zh = params.get('lang') === 'zh';
+const short = params.get('cut') === 'short';
+const cut = document.querySelector('#cut');
+const captions = document.querySelector('#captions');
 const language = document.querySelector('#lang');
 const movie = document.querySelector('#movie');
 const play = document.querySelector('#play');
 const cover = document.querySelector('#cover');
 const videoError = document.querySelector('#video-error');
-const videoName = zh ? 'MySkills-demo-zh.mp4' : 'MySkills-demo-en.mp4';
+const format = short ? 'short' : 'demo';
+const uiLang = zh ? 'zh' : 'en';
+const videoName = 'MySkills-' + format + '-' + uiLang + '.mp4';
 
 if (zh) {
   document.documentElement.lang = 'zh-Hans';
@@ -17,7 +23,6 @@ if (zh) {
   for (const item of document.querySelectorAll('[data-zh]')) item.textContent = item.dataset.zh;
   for (const item of document.querySelectorAll('[data-label]')) item.setAttribute('aria-label', item.dataset.label);
   for (const item of document.querySelectorAll('[data-alt]')) item.alt = item.dataset.alt;
-  for (const item of document.querySelectorAll('[data-video]')) item.href = videoName;
   for (const name of ['replay', 'failure', 'retry', 'chart']) {
     const filename = name + '.png';
     for (const image of document.querySelectorAll('img[src="' + filename + '"]')) image.src = name + '-zh.png';
@@ -25,25 +30,103 @@ if (zh) {
   }
   document.querySelector('.guide').href = 'https://github.com/HankLei818/MySkills/blob/main/README.zh-CN.md#不接入个人日志先试一次复盘';
   language.lang = language.hreflang = 'en';
-  movie.src = videoName;
-  document.querySelector('#fallback').href = 'https://github.com/HankLei818/MySkills/releases/download/v1.0.3/' + videoName;
 }
 
+if (short) {
+  document.querySelector('.cinema').classList.add('portrait');
+  movie.width = 1080;
+  movie.height = 1920;
+  cut.querySelector('span').textContent = zh ? '看横版 · 36 秒' : 'Wide · 36s';
+}
+movie.src = videoName;
+for (const item of document.querySelectorAll('[data-video]')) item.href = videoName;
+document.querySelector('#fallback').href = 'https://github.com/HankLei818/MySkills/releases/download/v1.0.3/' + videoName;
+for (const option of captions.options) {
+  if (!option.value) continue;
+  const track = document.createElement('track');
+  track.kind = 'subtitles';
+  track.label = option.textContent;
+  track.srclang = option.value;
+  track.src = format + '-' + option.value + '.vtt';
+  movie.append(track);
+}
+function url(chinese, vertical, hash) {
+  const query = new URLSearchParams();
+  if (chinese) query.set('lang', 'zh');
+  if (vertical) query.set('cut', 'short');
+  if (captions.value || explicitOff) query.set('cc', captions.value || 'off');
+  return (query.toString() ? '?' + query : './') + hash;
+}
 function updateLanguageLink() {
-  language.href = (zh ? './' : '?lang=zh') + location.hash;
+  language.href = url(!zh, short, location.hash);
+  cut.href = url(zh, !short, '#watch');
 }
-updateLanguageLink();
-window.addEventListener('hashchange', updateLanguageLink);
-
-// The native replay doubles as the poster until the local video artwork has loaded.
+const captionLine = document.querySelector('#caption-line');
+const requested = params.get('cc');
+let explicitOff = requested === 'off';
+if ([...captions.options].some(option => option.value === requested)) captions.value = requested;
+function fullscreen() {
+  return Boolean(document.fullscreenElement || movie.webkitDisplayingFullscreen);
+}
+function paintCue() {
+  const track = [...movie.textTracks].find(t => t.mode === 'hidden');
+  captionLine.hidden = !track || !cover.hidden || fullscreen();
+  captionLine.lang = track?.language || document.documentElement.lang;
+  captionLine.textContent = track?.activeCues?.[0]?.text || '';
+}
+function showSubtitles() {
+  // Keep captions below the screen so the log and the receipt stay legible.
+  // In native fullscreen, hand the selected WebVTT track back to the player.
+  const mode = fullscreen() ? 'showing' : 'hidden';
+  for (const track of movie.textTracks) {
+    const target = track.language === captions.value ? mode : 'disabled';
+    if (track.mode !== target) track.mode = target;
+  }
+  paintCue();
+  updateLanguageLink();
+}
+function selectTrack() {
+  explicitOff = !captions.value;
+  showSubtitles();
+  history.replaceState(null, '', url(zh, short, location.hash));
+}
+for (const track of movie.textTracks) track.addEventListener('cuechange', paintCue);
+captions.addEventListener('change', selectTrack);
+document.addEventListener('fullscreenchange', showSubtitles);
+movie.addEventListener('webkitbeginfullscreen', showSubtitles);
+movie.addEventListener('webkitendfullscreen', showSubtitles);
+movie.addEventListener('playing', paintCue);
+let loadingTracks = true;
+movie.addEventListener('loadedmetadata', () => {
+  showSubtitles();
+  loadingTracks = false;
+}, { once: true });
+movie.textTracks.addEventListener('change', () => {
+  if (loadingTracks) {
+    showSubtitles();
+    return;
+  }
+  const native = [...movie.textTracks].find(t => t.mode === 'showing');
+  if (native && native.language !== captions.value) {
+    captions.value = native.language;
+    selectTrack();
+  } else if (fullscreen() && !native && captions.value) {
+    captions.value = '';
+    selectTrack();
+  }
+});
+captions.hidden = cut.hidden = false;
 cover.hidden = false;
+showSubtitles();
+window.addEventListener('hashchange', updateLanguageLink);
+// The native replay doubles as the poster until the local video artwork has loaded.
 movie.controls = false;
 const poster = new Image();
 poster.onload = () => {
   movie.poster = poster.src;
   cover.querySelector('img').src = poster.src;
 };
-poster.src = zh ? 'poster-zh.jpg' : 'poster-en.jpg';
+poster.src = (short ? 'short-' : 'poster-') + uiLang + '.jpg';
 
 function updateButton() {
   const playing = !movie.paused && !movie.ended;
@@ -57,6 +140,7 @@ function showFallback() {
   videoError.hidden = false;
   movie.controls = false;
   cover.hidden = false;
+  paintCue();
   updateButton();
 }
 for (const signal of ['playing', 'pause', 'ended']) movie.addEventListener(signal, updateButton);
@@ -70,6 +154,7 @@ function toggleVideo(event) {
   }
   const focusPlayer = document.activeElement === cover;
   cover.hidden = true;
+  paintCue();
   movie.controls = true;
   if (focusPlayer) movie.focus({ preventScroll: true });
   if (movie.error) movie.load();
@@ -80,8 +165,9 @@ function toggleVideo(event) {
     history.replaceState(null, '', '#watch');
     updateLanguageLink();
   }
-  const bounds = movie.getBoundingClientRect();
-  if (bounds.top < 0 || bounds.bottom > window.innerHeight) movie.scrollIntoView({ block: 'center' });
+  const cinema = document.querySelector('.cinema');
+  const bounds = cinema.getBoundingClientRect();
+  if (bounds.top < 0 || bounds.bottom > window.innerHeight) cinema.scrollIntoView({ block: 'center' });
 }
 play.addEventListener('click', toggleVideo);
 cover.addEventListener('click', toggleVideo);

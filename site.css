@@ -26,7 +26,7 @@ body, figure, h1, h2, p { margin: 0 }
 a { color: var(--action); text-underline-offset: .22em; text-decoration-thickness: .08em }
 a:hover { color: var(--ink) }
 button { color: inherit; font: inherit; background: none; border: 0; cursor: pointer }
-a:focus-visible, button:focus-visible, video:focus-visible { outline: 3px solid #197965; outline-offset: 5px }
+a:focus-visible, button:focus-visible, select:focus-visible, video:focus-visible { outline: 3px solid #197965; outline-offset: 5px }
 button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation }
 img, video, svg { display: block; max-width: 100% }
 h1, h2 { line-height: 1.03; letter-spacing: -.022em; font-weight: 680; text-wrap: balance }
@@ -124,7 +124,32 @@ video {
   color: var(--lime); fill: currentColor; transition: background .16s ease;
 }
 #cover:hover .icon { background: var(--action) }
-.cinema figcaption { margin-top: .9rem; gap: .5rem; justify-content: space-between }
+.cinema.portrait { width: min(100%, 27rem, 43svh); justify-self: center; scroll-margin-block-start: 1.2rem }
+#caption-line {
+  display: grid; place-content: center; padding: .42rem .86rem; min-height: 3.8rem;
+  background: #082e27; color: #fff; font-size: 1rem; line-height: 1.4; text-align: center;
+  text-wrap: balance; overflow-wrap: anywhere;
+}
+@media (max-width: 465px) {
+  #caption-line { min-height: 4.95rem; font-size: .94rem }
+}
+.portrait video { aspect-ratio: 9 / 16 }
+.portrait #cover .icon { width: 17%; padding: 3.6%; top: 35%; left: 50% }
+.portrait #cut .icon { transform: rotate(90deg) }
+.cinema figcaption { margin-top: .9rem; gap: .25rem .6rem; flex-wrap: wrap; justify-content: space-between }
+.cinema figcaption a { min-height: 2.65rem }
+#captions {
+  font: inherit; font-weight: 500; font-size: .94em; color: var(--pine); cursor: pointer;
+  min-height: 2.65rem; padding-inline: .3rem; border: 0; background: transparent;
+}
+@media (max-width: 390px) {
+  .cinema figcaption { column-gap: .35rem; justify-content: space-around }
+  .cinema figcaption .icon { display: none }
+  #captions { max-width: 7.2rem; padding: 0 }
+}
+@media (max-height: 580px) and (min-width: 390px) {
+  .cinema.portrait { width: min(100%, 21rem) }
+}
 .cinema figcaption a { gap: .38rem; white-space: nowrap; color: var(--pine); font-weight: 600; text-decoration: none }
 .cinema figcaption a:hover { text-decoration: underline }
 #video-error { margin-top: .7rem; color: var(--muted); font-size: .92rem }

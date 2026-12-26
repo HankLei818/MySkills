@@ -1,0 +1,28 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.000
+Livraison offerte dès 50 $. Pourquoi payer 55 $ ?
+
+00:00:04.000 --> 00:00:08.000
+Ouvrez la session de paiement dans MySkills.
+
+00:00:08.000 --> 00:00:12.000
+La réponse indique que la règle exclut les paniers de 50 $ pile.
+
+00:00:12.000 --> 00:00:16.000
+Échec du chargement de cart-tests. Selon l’agent, aucun test lancé.
+
+00:00:16.000 --> 00:00:20.000
+Au troisième tour, cart-tests se charge enfin.
+
+00:00:20.000 --> 00:00:24.000
+L’agent indique que les trois tests ont réussi.
+
+00:00:24.000 --> 00:00:28.000
+Repérez l’échec et le nouvel essai sur la chronologie.
+
+00:00:28.000 --> 00:00:32.000
+Vérifiez les traces avant de valider le correctif.
+
+00:00:32.000 --> 00:00:36.000
+Revoyez vos sessions en local avec MySkills.

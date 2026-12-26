@@ -65,13 +65,26 @@
                  src="MySkills-demo-en.mp4" aria-label="MySkills demo with English captions and sample data" data-label="MySkills 中文演示，使用虚构数据并内置字幕">
             <a href="MySkills-demo-en.mp4" data-video data-zh="下载演示视频">Download the demo video</a>
           </video>
+          <p id="caption-line" aria-live="polite" aria-atomic="true" hidden></p>
           <button id="cover" type="button" aria-label="Play the demo with English captions" data-label="播放带中文字幕的演示视频" hidden>
             <img src="replay.png" alt="" width="1360" height="868">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 4 13 8-13 8Z"/></svg>
           </button>
         </div>
         <figcaption class="small">
-          <span data-zh="虚构示例 · 简体中文界面">Sample · English UI</span>
+          <a href="?cut=short#watch" id="cut" hidden>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="2" width="13" height="20" rx="2.75"/><path d="M10 18.5h4"/></svg>
+            <span data-zh="看竖版 · 22 秒">Vertical · 22s</span>
+          </a>
+          <select id="captions" aria-label="Subtitle language" data-label="选择字幕语言" hidden>
+            <option value="" data-zh="字幕关闭">Subtitles off</option>
+            <option value="en" lang="en">English</option>
+            <option value="zh-CN" lang="zh-Hans">简体中文</option>
+            <option value="pt-BR" lang="pt-BR">Português (BR)</option>
+            <option value="fr" lang="fr">Français</option>
+            <option value="ko" lang="ko">한국어</option>
+            <option value="ja" lang="ja">日本語</option>
+          </select>
           <a id="movie-download" href="MySkills-demo-en.mp4" data-video download>
             <span data-zh="下载视频">Save video</span>
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>

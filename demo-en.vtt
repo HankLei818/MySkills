@@ -1,0 +1,28 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.000
+A $50 cart should ship free. Why was it $55?
+
+00:00:04.000 --> 00:00:08.000
+Open the checkout session in MySkills.
+
+00:00:08.000 --> 00:00:12.000
+The first reply says the rule missed exactly $50.
+
+00:00:12.000 --> 00:00:16.000
+cart-tests failed to load. The reply says no tests ran.
+
+00:00:16.000 --> 00:00:20.000
+Jump to turn 3. This time cart-tests loaded.
+
+00:00:20.000 --> 00:00:24.000
+The final reply reports three passing tests.
+
+00:00:24.000 --> 00:00:28.000
+Trace the failure and the retry on the timeline.
+
+00:00:28.000 --> 00:00:32.000
+Check the evidence before accepting the fix.
+
+00:00:32.000 --> 00:00:36.000
+Replay your own sessions locally with MySkills.
