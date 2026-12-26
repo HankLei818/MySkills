@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fafbf5">
+  <meta name="referrer" content="no-referrer">
+  <title>MySkills — Did your agent actually load the skill?</title>
+  <meta name="description" content="Replay AI coding sessions locally. See questions, skill requests, failures, retries and final answers together. Open source for macOS, Windows and Linux.">
+  <link rel="canonical" href="https://hanklei818.github.io/MySkills/">
+  <link rel="alternate" hreflang="en" href="https://hanklei818.github.io/MySkills/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://hanklei818.github.io/MySkills/?lang=zh">
+  <link rel="alternate" hreflang="x-default" href="https://hanklei818.github.io/MySkills/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MySkills">
+  <meta property="og:url" content="https://hanklei818.github.io/MySkills/">
+  <meta property="og:title" content="Did your agent actually load the skill?">
+  <meta property="og:description" content="Follow a failed skill request through the retry and the final answer. MySkills is a local, open-source desktop app for coding agents.">
+  <meta property="og:image" content="https://hanklei818.github.io/MySkills/poster-en.jpg">
+  <meta property="og:image:alt" content="MySkills asks if a skill loaded beside a sample $50 order with a $5 shipping charge">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://hanklei818.github.io/MySkills/poster-en.jpg">
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="stylesheet" href="site.css">
+  <script defer src="site.js"></script>
+</head>
+<body id="top">
+  <a class="skip" href="#main" data-zh="跳到正文">Skip to content</a>
+  <header class="wrap masthead">
+    <a class="brand" href="#top"><img width="140" height="37" src="logo.svg" alt="MySkills"></a>
+    <nav aria-label="Main navigation" data-label="主导航">
+      <a href="#story" class="explore" data-zh="交互演示">Walkthrough</a>
+      <a href="https://github.com/HankLei818/MySkills/blob/main/docs/languages.md"><span data-zh="文档">Docs</span><span class="count" data-zh=" · 6 种语言"> · 6 languages</span></a>
+      <a class="github" href="https://github.com/HankLei818/MySkills">GitHub
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
+      </a>
+      <a class="language" id="lang" href="?lang=zh" hreflang="zh-Hans" lang="zh-Hans">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.3" ry="10"/><path d="M2 12h20"/></svg>
+        <span data-zh="English">中文</span>
+      </a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="wrap hero" aria-labelledby="question">
+      <div class="pitch">
+        <h1 id="question"><span data-zh="你的 Agent">Did your agent</span> <span data-zh="真的加载了">actually load</span> <em data-zh="这个技能吗？">the skill?</em></h1>
+        <p class="dek" data-zh="在本机逐轮复盘 Codex、Claude Code 等 8 种助手的会话。对照提问和回答，看清每次技能请求、失败与重试。">Replay sessions from Codex, Claude Code and six other agents locally. See skill requests, failures and retries alongside each question and answer.</p>
+        <div class="actions">
+          <a id="play" class="button primary" href="#watch" aria-controls="movie">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path class="playing" d="M8 5v14m8-14v14"/><path class="paused" d="m6 4 13 8-13 8Z"/></svg>
+            <span data-zh="观看演示">Watch demo</span>
+          </a>
+          <a class="button secondary" href="https://github.com/HankLei818/MySkills/releases/tag/v1.0.3">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+            <span data-zh="下载应用">Downloads</span>
+          </a>
+        </div>
+        <p class="small compatibility" data-zh="macOS（Apple 芯片）、Windows x64、Linux x64">macOS (Apple Silicon), Windows x64, Linux x64</p>
+      </div>
+
+      <figure class="cinema" id="watch">
+        <div class="screen">
+          <video id="movie" width="1920" height="1080" playsinline controls preload="none" poster="replay.png"
+                 src="MySkills-demo-en.mp4" aria-label="MySkills demo with English captions and sample data" data-label="MySkills 中文演示，使用虚构数据并内置字幕">
+            <a href="MySkills-demo-en.mp4" data-video data-zh="下载演示视频">Download the demo video</a>
+          </video>
+          <button id="cover" type="button" aria-label="Play the demo with English captions" data-label="播放带中文字幕的演示视频" hidden>
+            <img src="replay.png" alt="" width="1360" height="868">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 4 13 8-13 8Z"/></svg>
+          </button>
+        </div>
+        <figcaption class="small">
+          <span data-zh="虚构示例 · 简体中文界面">Sample · English UI</span>
+          <a id="movie-download" href="MySkills-demo-en.mp4" data-video download>
+            <span data-zh="下载视频">Save video</span>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+          </a>
+        </figcaption>
+        <p id="video-error" role="status" hidden><span data-zh="视频暂时无法播放。">This video could not play.</span>
+          <a href="#story" data-zh="查看分步演示">Try the walkthrough</a>
+          <span data-zh="或">or</span>
+          <a id="fallback" href="https://github.com/HankLei818/MySkills/releases/download/v1.0.3/MySkills-demo-en.mp4" data-zh="从 GitHub 下载">download it from GitHub</a><span data-zh="。">.</span>
+        </p>
+      </figure>
+    </section>
+
+    <section class="story" id="story" aria-labelledby="story-title">
+      <div class="wrap">
+        <div class="intro">
+          <h2 id="story-title" data-zh="满 50 美元免运费，怎么收了 55 美元？">Why did a $50 order cost $55?</h2>
+          <p data-zh="虚构商店 Paper Kite 把免运门槛写成了「大于 50」。看看修复时，测试技能在哪一轮才加载成功。">Our fictional shop, Paper Kite, promised free shipping at $50. Its code checked for more than $50. Follow the test skill through the fix.</p>
+        </div>
+
+        <div class="walk">
+          <div class="choices" role="tablist" aria-label="Explore the sample session" data-label="切换示例会话的查看位置" aria-orientation="vertical">
+            <button id="failed" type="button" role="tab" aria-controls="failure" aria-selected="true">
+              <svg class="node" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 9 6 6m0-6-6 6"/></svg>
+              <span data-zh="请求失败">Request failed</span>
+              <small data-zh="第 2 轮">Turn 2</small>
+            </button>
+            <button id="loaded" type="button" role="tab" aria-controls="retry" aria-selected="false" tabindex="-1">
+              <svg class="node" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.5 12 3 3 6-6"/></svg>
+              <span data-zh="重试成功">Skill loaded</span>
+              <small data-zh="第 3 轮">Turn 3</small>
+            </button>
+            <button id="trace" type="button" role="tab" aria-controls="chart" aria-selected="false" tabindex="-1">
+              <svg class="node" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7 12h.1M12 12h.1M17 12h.1" stroke-width="3"/></svg>
+              <span data-zh="技能轨迹">Full timeline</span>
+              <small data-zh="全部 4 轮">All 4 turns</small>
+            </button>
+          </div>
+
+          <div class="evidence">
+            <figure role="tabpanel" id="failure" aria-labelledby="failed">
+              <a href="failure.png" target="_blank" rel="noopener" class="crop" aria-label="Open the full failure screenshot" data-label="在新标签页查看失败轮次的完整截图">
+                <img src="failure.png" width="1360" height="868" alt="Turn 2. The request for cart-tests failed. The response says no tests ran." data-alt="第 2 轮。请求 cart-tests 失败，回答说明尚未运行测试。">
+              </a>
+              <figcaption>
+                <p data-zh="第 2 轮请求 cart-tests 失败，回答也明确说还没运行测试。">Turn 2 shows a failed request for cart-tests. The answer confirms that no tests ran.</p>
+                <a href="failure.png" target="_blank" rel="noopener" data-zh="查看完整截图">Full screenshot</a>
+              </figcaption>
+            </figure>
+
+            <figure role="tabpanel" id="retry" aria-labelledby="loaded" hidden>
+              <a href="retry.png" target="_blank" rel="noopener" class="crop" aria-label="Open the full retry screenshot" data-label="在新标签页查看重试轮次的完整截图">
+                <img src="retry.png" width="1360" height="868" alt="Turn 3. The log confirms cart-tests loaded. The agent says it fixed the shipping rule." data-alt="第 3 轮。日志显示 cart-tests 已加载，Agent 回复已修改免运条件。">
+              </a>
+              <figcaption>
+                <p data-zh="第 3 轮日志确认技能加载成功。修复是否有效，还需要单独核验。">The log confirms that cart-tests loaded on the retry. You still need to verify the fix separately.</p>
+                <a href="retry.png" target="_blank" rel="noopener" data-zh="查看完整截图">Full screenshot</a>
+              </figcaption>
+            </figure>
+
+            <figure role="tabpanel" id="chart" aria-labelledby="trace" hidden>
+              <div class="timeline">
+                <a href="chart.png" target="_blank" rel="noopener" class="crop" aria-label="Open the full skill timeline screenshot" data-label="在新标签页查看技能轨迹的完整截图">
+                  <img src="chart.png" width="1360" height="868" alt="Timeline. checkout-audit loaded on turns 1 and 4. cart-tests failed on turn 2 and loaded on turns 3 and 4." data-alt="checkout-audit 在第 1、4 轮加载。cart-tests 在第 2 轮失败，第 3、4 轮成功加载。">
+                </a>
+              </div>
+              <figcaption>
+                <p><span class="pan-hint" data-zh="左右滑动，查看四轮记录。">Scroll sideways to see all four turns. </span><span data-zh="第 4 轮两个技能都已加载。回答列出了 49.99、50 和 50.01 美元三笔订单的结果。">Both skills loaded on turn 4. The answer reports results for carts at $49.99, $50 and $50.01.</span></p>
+                <a href="chart.png" target="_blank" rel="noopener" data-zh="查看完整截图">Full screenshot</a>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+        <noscript><p><a href="retry.png">View the retry</a> · <a href="chart.png">View the timeline</a></p></noscript>
+      </div>
+    </section>
+
+    <section class="wrap start" aria-labelledby="start-title">
+      <div>
+        <h2 id="start-title" data-zh="先用示例，试试手感。">Try it with sample data.</h2>
+        <p data-zh="只用虚构日志，在临时目录运行同一场会话。无需账号或 API 密钥，也不用开放自己的对话记录。">Open the same session in a temporary workspace. You can try the app without a model key, a MySkills account or your personal logs.</p>
+        <a class="guide" href="https://github.com/HankLei818/MySkills/blob/main/docs/demo.md">
+          <span data-zh="运行 Paper Kite 中文示例">Run the Paper Kite demo</span>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg>
+        </a>
+      </div>
+      <div class="notes">
+        <p><strong data-zh="使用自己的数据">Using your own data</strong>
+          <span data-zh="自己选择要读取的技能目录和会话日志。离线即可复盘。AI 分析和 Git 同步可选，使用时可能联网。">Choose which skill folders and logs to read. Replay works offline. Optional AI analysis and Git sync can send data over the network.</span>
+        </p>
+        <p><strong data-zh="在欢迎页或设置中切换界面语言">Switch languages on the welcome screen or in Settings.</strong>
+          <a href="https://github.com/HankLei818/MySkills/blob/main/docs/languages.md" data-zh="阅读 6 种语言的入门指南">Read the guides in 6 languages</a>
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <div><img src="icon.png" width="25" height="25" alt=""> MySkills <span>v1.0.3</span></div>
+    <a href="https://github.com/HankLei818/MySkills/blob/main/LICENSE" data-zh="MIT 开源协议">MIT License</a>
+    <a href="https://github.com/HankLei818/MySkills" data-zh="GitHub 源码">GitHub</a>
+    <a href="#top" class="to-top" aria-label="Back to top" data-label="返回顶部"><span data-zh="返回顶部">Back to top</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V3m-7 7 7-7 7 7"/></svg></a>
+  </footer>
+</body>
+</html>
