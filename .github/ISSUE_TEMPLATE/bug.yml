@@ -1,0 +1,36 @@
+name: Bug or incorrect skill evidence
+description: Report a reproducible problem with the desktop app or a reader.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. Please use [fictional data](https://github.com/HankLei818/MySkills/blob/main/docs/demo.md).
+        For security or privacy problems, [report privately](https://github.com/HankLei818/MySkills/security/advisories/new).
+  - type: input
+    id: environment
+    attributes:
+      label: MySkills version, OS, language and agent version
+      placeholder: MySkills 1.0.3, Linux x64, English, sample shop
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce this?
+      description: Give short steps with the sample shop or made-up data. Include the affected turn if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What did you see and what did you expect?
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Public report
+      options:
+        - label: I removed real transcripts, personal paths, private skill content, credentials and identifying screenshots.
+          required: true

@@ -1,0 +1,26 @@
+.myskills/
+.DS_Store
+
+/target/
+/dist/
+
+# Local design history and superseded artwork
+/prototype/
+/design-demos/
+/assets/MySkills-Preview.png
+/assets/MySkills.icns
+/assets/MySkills.svg
+
+# Local environments, private exports and native capture intermediates
+.env
+.env.*
+.venv/
+__pycache__/
+*.sqlite3*
+*.sqlite
+*.ppm
+*.log
+*.jsonl
+*.pem
+*.p12
+*.key

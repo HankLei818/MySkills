@@ -1,0 +1,18 @@
+name: Feature or reader request
+description: Describe a workflow, missing log format or translation improvement.
+title: "[Idea] "
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: What are you trying to decide?
+      description: Describe the task, agent and missing information. Use invented examples only.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: What would a useful result look like?
+      description: For reader requests, explain how a fictional request, failure and retry should appear. Never paste real logs or skill files.
+    validations:
+      required: true

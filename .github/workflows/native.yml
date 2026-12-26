@@ -1,0 +1,102 @@
+name: Native desktop
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    name: Build and test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            artifact: MySkills-macOS
+            path: dist/MySkills-macOS.zip
+          - os: windows-2025
+            artifact: MySkills-Windows-x64
+            path: dist/MySkills-Windows-x64.exe
+          - os: ubuntu-24.04
+            artifact: MySkills-Linux-x64
+            path: dist/MySkills-Linux-x64.tar.gz
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, supports SHA-256 repositories
+        with:
+          persist-credentials: false
+      - name: Install stable Rust and normalize compiler paths
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          echo "RUSTFLAGS=--remap-path-prefix=${USERPROFILE:-$HOME}=/builder --remap-path-prefix=$GITHUB_WORKSPACE=." >> "$GITHUB_ENV"
+          if [[ "$RUNNER_OS" != Windows ]]; then
+            echo "CFLAGS=-ffile-prefix-map=$HOME=/builder -ffile-prefix-map=$GITHUB_WORKSPACE=." >> "$GITHUB_ENV"
+          fi
+      - name: Install Linux desktop dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libgl-dev libegl-dev libwayland-dev libxkbcommon-dev \
+            libx11-dev libxcursor-dev libxrandr-dev libxi-dev libxinerama-dev libdbus-1-dev \
+            libgl1-mesa-dri libxkbcommon-x11-0 fontconfig fonts-dejavu-core fonts-noto-cjk xvfb xauth
+      - name: Run offline-data tests
+        run: cargo +stable test --release --locked --no-fail-fast
+      - name: Build desktop executable
+        run: cargo +stable build --release --locked
+      - name: Package ad hoc signed macOS application
+        if: runner.os == 'macOS'
+        run: |
+          test "$(uname -m)" = arm64
+          bash scripts/package-macos.sh
+          ditto -c -k --norsrc --noextattr --keepParent dist/MySkills.app dist/MySkills-macOS.zip
+          app_dir="$(mktemp -d)"
+          ditto -x -k dist/MySkills-macOS.zip "$app_dir"
+          codesign --verify --strict --deep "$app_dir/MySkills.app"
+          python3 scripts/demo.py --check --binary "$app_dir/MySkills.app"
+      - name: Verify Windows executable
+        if: runner.os == 'Windows'
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/myskills.exe dist/MySkills-Windows-x64.exe
+          python scripts/demo.py --check --binary dist/MySkills-Windows-x64.exe
+      - name: Archive Linux executable with permissions
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p dist
+          tar --owner=0 --group=0 --numeric-owner -czf dist/MySkills-Linux-x64.tar.gz \
+            -C target/release myskills -C "$PWD/assets" MySkills.png
+      - name: Check Linux archive and render ten windows on Xvfb
+        if: runner.os == 'Linux'
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          WINIT_X11_SCALE_FACTOR: "1"
+        run: |
+          app_dir="$(mktemp -d)"
+          tar -xzf dist/MySkills-Linux-x64.tar.gz -C "$app_dir"
+          export MYSKILLS_TEST_APP="$app_dir/myskills"
+          test -x "$MYSKILLS_TEST_APP"
+          python3 scripts/demo.py --check --binary "$MYSKILLS_TEST_APP"
+          xvfb-run -a -s "-screen 0 1920x1080x24 -nolisten tcp" \
+            cargo +stable test --release --locked --test desktop packaged_desktop_smoke -- --exact --ignored --nocapture
+      - name: Save build for inspection
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.path }}
+          if-no-files-found: error
+          retention-days: 14
