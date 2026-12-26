@@ -231,7 +231,7 @@ fn overview(
         .inner_margin(15)
         .corner_radius(12)
         .fill(t.blend(t.sea, 0.05))
-        .stroke(Stroke::new(1., t.blend(t.sea, 0.28)))
+        .stroke(Stroke::new(1_f32, t.blend(t.sea, 0.28)))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {

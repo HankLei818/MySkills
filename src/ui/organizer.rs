@@ -167,7 +167,7 @@ impl App {
                     r.right_center() - vec2(9., -3.),
                     r.right_center() - vec2(4., 2.),
                 ],
-                Stroke::new(1.35, pal().nav),
+                Stroke::new(1.35_f32, pal().nav),
             ));
             let hint = format!("{} · {name}", tr("切换分析 Agent"));
             res.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &hint));
@@ -216,7 +216,7 @@ impl App {
         let frame = Frame::new()
             .corner_radius(13)
             .inner_margin(if width < 510. { 15 } else { 22 })
-            .stroke(Stroke::new(1., t.stroke));
+            .stroke(Stroke::new(1_f32, t.stroke));
         ui.horizontal_top(|ui|{
             ui.spacing_mut().item_spacing.x=gap;
             ui.allocate_ui_with_layout(vec2(width,0.),Layout::top_down(Align::Min),|ui|{
@@ -595,7 +595,7 @@ impl App {
                         ui.painter().hline(
                             ui.min_rect().x_range(),
                             ui.min_rect().bottom(),
-                            Stroke::new(1., pal().line),
+                            Stroke::new(1_f32, pal().line),
                         );
                     });
                 }

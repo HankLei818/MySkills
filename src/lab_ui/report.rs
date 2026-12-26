@@ -416,14 +416,14 @@ impl LabUi {
                 let p = ui.painter();
                 p.rect_filled(r, 7, pal().tint);
                 let c = r.center();
-                p.circle_stroke(c, 6.5, Stroke::new(1.3, pal().accent));
+                p.circle_stroke(c, 6.5, Stroke::new(1.3_f32, pal().accent));
                 p.line_segment(
                     [c + vec2(-3., 0.), c + vec2(-1., 2.)],
-                    Stroke::new(1.3, pal().accent),
+                    Stroke::new(1.3_f32, pal().accent),
                 );
                 p.line_segment(
                     [c + vec2(-1., 2.), c + vec2(3., -2.)],
-                    Stroke::new(1.3, pal().accent),
+                    Stroke::new(1.3_f32, pal().accent),
                 );
                 check = response
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -467,7 +467,7 @@ impl LabUi {
                                     .min_size(vec2(if i == 0 { 76. } else { 60. }, 30.))
                                     .corner_radius(6);
                                 let b = if active {
-                                    b.fill(pal().panel).stroke(Stroke::new(1., pal().line))
+                                    b.fill(pal().panel).stroke(Stroke::new(1_f32, pal().line))
                                 } else {
                                     b.frame(false)
                                 };
@@ -640,7 +640,7 @@ impl LabUi {
                     Frame::new()
                         .corner_radius(12)
                         .fill(pal().panel)
-                        .stroke(Stroke::new(1., border))
+                        .stroke(Stroke::new(1_f32, border))
                         .inner_margin(21)
                         .show(ui, |ui| {
                             ui.set_min_width(ui.available_width());

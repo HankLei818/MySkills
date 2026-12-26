@@ -251,7 +251,7 @@ fn skill_row(
         ui.painter().rect_stroke(
             main.shrink(1.),
             5,
-            Stroke::new(1., pal().accent),
+            Stroke::new(1_f32, pal().accent),
             egui::StrokeKind::Inside,
         );
     }

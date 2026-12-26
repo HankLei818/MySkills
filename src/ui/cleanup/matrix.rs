@@ -194,7 +194,7 @@ fn arrow(ui: &mut Ui, right: bool, enabled: bool) -> bool {
             r.center() + vec2(dx, 0.),
             r.center() + vec2(-dx, 5.),
         ],
-        Stroke::new(1.5, if enabled { pal().muted } else { pal().line }),
+        Stroke::new(1.5_f32, if enabled { pal().muted } else { pal().line }),
     ));
     response
         .on_hover_text(if right {
@@ -214,7 +214,7 @@ pub(super) fn check_cell(ui: &mut Ui, id: Id, center: Pos2, on: bool, label: &st
         4,
         fill,
         Stroke::new(
-            1.,
+            1_f32,
             if on || resp.hovered() || resp.has_focus() {
                 pal().accent
             } else {
@@ -230,7 +230,7 @@ pub(super) fn check_cell(ui: &mut Ui, id: Id, center: Pos2, on: bool, label: &st
                 center + vec2(-1., 3.),
                 center + vec2(5., -3.),
             ],
-            Stroke::new(1.7, pal().on),
+            Stroke::new(1.7_f32, pal().on),
         ));
     }
     resp.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, on, label));
@@ -545,7 +545,7 @@ impl App {
                         if !history && chosen || row.contains_pointer() {
                             p.rect_filled(rect, 0, if chosen { pal().tint } else { pal().soft });
                         }
-                        p.hline(rect.x_range(), rect.top(), Stroke::new(1., pal().line));
+                        p.hline(rect.x_range(), rect.top(), Stroke::new(1_f32, pal().line));
                         let y = rect.center().y;
                         let x = if history { 16. } else { 39. };
                         let s = &ds.skills[r.copies[0]];
@@ -613,8 +613,13 @@ impl App {
                     }
                 });
             let outer = Rect::from_min_max(head.min, pos2(head.right(), body.inner_rect.bottom()));
-            p.vline(divider, outer.y_range(), Stroke::new(1., pal().line));
-            p.rect_stroke(outer, 11, Stroke::new(1., pal().line), StrokeKind::Inside);
+            p.vline(divider, outer.y_range(), Stroke::new(1_f32, pal().line));
+            p.rect_stroke(
+                outer,
+                11,
+                Stroke::new(1_f32, pal().line),
+                StrokeKind::Inside,
+            );
             if let Some(pos) = ui.input(|i| i.pointer.hover_pos())
                 && outer.contains(pos)
                 && max_col > 0

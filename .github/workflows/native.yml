@@ -22,7 +22,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
+          - os: macos-26
             artifact: MySkills-macOS
             path: dist/MySkills-macOS.zip
           - os: windows-2025
@@ -54,7 +54,13 @@ jobs:
             libx11-dev libxcursor-dev libxrandr-dev libxi-dev libxinerama-dev libdbus-1-dev \
             libgl1-mesa-dri libxkbcommon-x11-0 fontconfig fonts-dejavu-core fonts-noto-cjk xvfb xauth
       - name: Run offline-data tests
+        if: runner.os != 'Windows'
         run: cargo +stable test --release --locked --no-fail-fast
+      - name: Run offline-data tests with user-owned files
+        if: runner.os == 'Windows'
+        run: |
+          ./scripts/windows-test-owner.ps1
+          cargo +stable test --release --locked --no-fail-fast
       - name: Build desktop executable
         run: cargo +stable build --release --locked
       - name: Package ad hoc signed macOS application
@@ -70,6 +76,7 @@ jobs:
       - name: Verify Windows executable
         if: runner.os == 'Windows'
         run: |
+          ./scripts/windows-test-owner.ps1
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item target/release/myskills.exe dist/MySkills-Windows-x64.exe
           python scripts/demo.py --check --binary dist/MySkills-Windows-x64.exe

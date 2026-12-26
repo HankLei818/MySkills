@@ -195,7 +195,7 @@ fn hit(ui: &mut Ui, r: Rect, id: impl std::hash::Hash) -> Response {
         ui.painter().rect_stroke(
             r.expand(2.),
             7,
-            Stroke::new(1., pal().accent),
+            Stroke::new(1_f32, pal().accent),
             StrokeKind::Outside,
         );
     }
@@ -281,7 +281,7 @@ fn chart(ui: &mut Ui, r: Rect, w: &WindowData, metric: Metric) -> Option<usize> 
         );
         p.extend(Shape::dashed_line(
             &[pos2(r.left(), y), pos2(r.right(), y)],
-            Stroke::new(1., t.line),
+            Stroke::new(1_f32, t.line),
             3.,
             2.,
         ));
@@ -321,7 +321,7 @@ fn chart(ui: &mut Ui, r: Rect, w: &WindowData, metric: Metric) -> Option<usize> 
         }
     }
     p.add(mesh);
-    p.add(Shape::line(curve, Stroke::new(2.4, t.sea)));
+    p.add(Shape::line(curve, Stroke::new(2.4_f32, t.sea)));
     for j in 0..6 {
         let k = ((n - 1) * j + 2) / 5;
         let day = w.dates[k];
@@ -366,7 +366,7 @@ fn chart(ui: &mut Ui, r: Rect, w: &WindowData, metric: Metric) -> Option<usize> 
         if k != n - 1 || focus == Some(k) {
             p.circle_filled(pt, 9., t.blend(t.sea, 0.13));
         }
-        p.circle(pt, 3.6, t.panel, Stroke::new(2., t.sea));
+        p.circle(pt, 3.6, t.panel, Stroke::new(2_f32, t.sea));
     }
     if let Some(i) = focus {
         let [events, skills, active] = w.series[i];
@@ -497,10 +497,10 @@ impl App {
                     card,
                     15,
                     t.panel,
-                    Stroke::new(1., t.stroke),
+                    Stroke::new(1_f32, t.stroke),
                     StrokeKind::Inside,
                 );
-                p.vline(split, y..=y + height, Stroke::new(1., t.line));
+                p.vline(split, y..=y + height, Stroke::new(1_f32, t.line));
                 let a = x + 26.;
                 let b = split + 25.;
                 let activity = p.text(
@@ -539,7 +539,7 @@ impl App {
                             part,
                             7,
                             t.panel,
-                            Stroke::new(1., t.line),
+                            Stroke::new(1_f32, t.line),
                             StrokeKind::Inside,
                         );
                     } else if res.hovered() {
@@ -709,8 +709,8 @@ impl App {
                     {
                         let yy = h + 21. + row_h * j as f32;
                         if j > 0 {
-                            p.hline(x..=x + col, yy, Stroke::new(1., t.line));
-                            p.hline(x + col + gap..=right, yy, Stroke::new(1., t.line));
+                            p.hline(x..=x + col, yy, Stroke::new(1_f32, t.line));
+                            p.hline(x + col + gap..=right, yy, Stroke::new(1_f32, t.line));
                         }
                         if entry(
                             ui,
@@ -761,7 +761,7 @@ impl App {
                     let xx = x + (col + gap) * i as f32;
                     let yy = h + 21. + row_h * j as f32;
                     if j > 0 {
-                        p.hline(xx..=xx + col, yy, Stroke::new(1., t.line));
+                        p.hline(xx..=xx + col, yy, Stroke::new(1_f32, t.line));
                     }
                     rect(xx, yy, col, row_h)
                 };

@@ -272,10 +272,10 @@ pub(super) fn apply(ctx: &Context, dark: bool, compact: bool) {
         style.animation_time = 0.13;
         style.interaction.selectable_labels = true;
         style.visuals.interact_cursor = Some(CursorIcon::PointingHand);
-        style.visuals.widgets.inactive.bg_stroke = Stroke::new(1., pal().line);
-        style.visuals.widgets.hovered.bg_stroke = Stroke::new(1., pal().accent);
-        style.visuals.widgets.active.bg_stroke = Stroke::new(1., pal().accent);
-        style.visuals.widgets.open.bg_stroke = Stroke::new(1., pal().line);
+        style.visuals.widgets.inactive.bg_stroke = Stroke::new(1_f32, pal().line);
+        style.visuals.widgets.hovered.bg_stroke = Stroke::new(1_f32, pal().accent);
+        style.visuals.widgets.active.bg_stroke = Stroke::new(1_f32, pal().accent);
+        style.visuals.widgets.open.bg_stroke = Stroke::new(1_f32, pal().line);
         style.visuals.widgets.open.weak_bg_fill = pal().tint;
         style.visuals.widgets.open.fg_stroke.color = pal().accent;
         style.visuals.widgets.inactive.bg_fill = pal().soft;
@@ -291,13 +291,13 @@ pub(super) fn apply(ctx: &Context, dark: bool, compact: bool) {
         style.visuals.window_fill = pal().panel;
         style.visuals.hyperlink_color = pal().accent;
         style.visuals.selection.bg_fill = pal().tint;
-        style.visuals.selection.stroke = Stroke::new(1., pal().accent);
+        style.visuals.selection.stroke = Stroke::new(1_f32, pal().accent);
         style.visuals.widgets.inactive.weak_bg_fill = pal().soft;
         style.visuals.widgets.hovered.weak_bg_fill = pal().tint;
         style.visuals.widgets.active.weak_bg_fill = pal().tint;
         style.visuals.widgets.inactive.fg_stroke.color = pal().text;
         style.visuals.widgets.noninteractive.fg_stroke.color = pal().text;
-        style.visuals.widgets.noninteractive.bg_stroke = Stroke::new(1., pal().line);
+        style.visuals.widgets.noninteractive.bg_stroke = Stroke::new(1_f32, pal().line);
         style.visuals.widgets.hovered.fg_stroke.color = pal().accent;
         style.visuals.widgets.active.fg_stroke.color = pal().accent;
         style.visuals.extreme_bg_color = pal().bg;
@@ -427,7 +427,7 @@ pub fn outline(ui: &mut Ui, name: &str) -> bool {
     ui.add(
         Button::new(RichText::new(name).size(14.).color(pal().text))
             .fill(pal().panel)
-            .stroke(Stroke::new(1., pal().line))
+            .stroke(Stroke::new(1_f32, pal().line))
             .min_size(vec2(66., 36.)),
     )
     .clicked()
@@ -459,7 +459,7 @@ pub fn tab(ui: &mut Ui, name: &str, active: bool) -> bool {
             r.shrink(3.),
             6,
             if active { pal().panel } else { pal().hover },
-            Stroke::new(1., pal().line),
+            Stroke::new(1_f32, pal().line),
             StrokeKind::Inside,
         );
     }
@@ -608,7 +608,7 @@ pub enum Glyph {
     Arrow,
 }
 pub fn glyph(p: &Painter, center: Pos2, kind: Glyph, color: C) {
-    let line = Stroke::new(1.55, color);
+    let line = Stroke::new(1.55_f32, color);
     let pt = |x: f32, y: f32| center + vec2(x, y);
     let seg = |x, y, a, b| {
         p.line_segment([pt(x, y), pt(a, b)], line);
@@ -925,7 +925,7 @@ pub fn glyph(p: &Painter, center: Pos2, kind: Glyph, color: C) {
                     p.rect_stroke(
                         Rect::from_center_size(pt(x, y), vec2(5.2, 5.2)),
                         1,
-                        Stroke::new(1.3, color),
+                        Stroke::new(1.3_f32, color),
                         StrokeKind::Middle,
                     );
                 }
@@ -960,7 +960,12 @@ pub fn tool(ui: &mut Ui, kind: Glyph, title: &str, width: f32, active: bool, tip
         );
     }
     if !title.is_empty() && !active {
-        p.rect_stroke(rect, 8, Stroke::new(1., pal().stroke), StrokeKind::Inside);
+        p.rect_stroke(
+            rect,
+            8,
+            Stroke::new(1_f32, pal().stroke),
+            StrokeKind::Inside,
+        );
     }
     let center = if title.is_empty() {
         rect.center()

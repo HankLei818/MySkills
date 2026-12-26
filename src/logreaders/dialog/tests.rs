@@ -141,12 +141,26 @@ fn cancelled_truncated_revoked_and_ambiguous_logs_cannot_reveal_a_turn() -> Resu
     ds.retained.remove(&sid);
     let copy = path.with_file_name("identical.jsonl");
     fs::copy(&path, &copy)?;
-    db.scan(Default::default())?;
-    assert!(get(&db, &db.load()?, 1).is_err());
+    fs::write(
+        db.home.join(".codex/session_index.jsonl"),
+        json!({"id":"one","thread_name":"Example title"}).to_string(),
+    )?;
+    // Copy operations can preserve or change mtime depending on the filesystem.
+    for age in [0, 120] {
+        File::options()
+            .write(true)
+            .open(&copy)?
+            .set_modified(path.metadata()?.modified()? - std::time::Duration::from_secs(age))?;
+        db.scan(Default::default())?;
+        let duplicate = db.load()?;
+        assert!(get(&db, &duplicate, 1).is_err());
+        assert!(titles::read(&db, &duplicate)?.is_empty());
+    }
     fs::remove_file(copy)?;
     db.scan(Default::default())?;
     let ds = db.load()?;
     assert!(get(&db, &ds, 1).is_ok());
+    assert_eq!(titles::read(&db, &ds)?[&sid], "Example title");
     fs::write(&path, "{}")?;
     assert!(get(&db, &ds, 1).is_err());
     db.configure(&json!({"days":-1,"noLogs":["Codex"]}))?;

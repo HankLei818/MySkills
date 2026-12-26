@@ -197,7 +197,7 @@ fn badge(ui: &mut Ui, label: &str, color: Color32) {
 }
 fn doc(p: &egui::Painter, at: egui::Pos2, color: Color32) {
     let pt = |x, y| at + vec2(x, y);
-    let pen = Stroke::new(1.25, color);
+    let pen = Stroke::new(1.25_f32, color);
     p.add(egui::Shape::line(
         vec![
             pt(-5., -6.),
@@ -244,11 +244,16 @@ fn controls(ui: &mut Ui, label: &str, icon: &str, primary: bool) -> bool {
         p.rect_filled(r, 8, Color32::from_black_alpha(20));
     }
     if !ghost && !primary {
-        p.rect_stroke(r, 8, Stroke::new(1., pal().line), egui::StrokeKind::Inside);
+        p.rect_stroke(
+            r,
+            8,
+            Stroke::new(1_f32, pal().line),
+            egui::StrokeKind::Inside,
+        );
     }
     let at = r.left_center() + vec2(18., 0.);
     let pt = |x, y| at + vec2(x, y);
-    let pen = Stroke::new(1.45, color);
+    let pen = Stroke::new(1.45_f32, color);
     match icon {
         "review" => {
             p.circle_stroke(at, 6., pen);
@@ -305,7 +310,7 @@ fn event_mark(
 ) {
     let (title, color) = evidence_label(e);
     let c = if active || hovered { pal().on } else { color };
-    let pen = Stroke::new(1.4, c);
+    let pen = Stroke::new(1.4_f32, c);
     let a = |x, y| at + vec2(x, y);
     p.circle_filled(
         at,
@@ -316,9 +321,9 @@ fn event_mark(
             pal().panel
         },
     );
-    p.circle_stroke(at, 12., Stroke::new(1., color.gamma_multiply(0.55)));
+    p.circle_stroke(at, 12., Stroke::new(1_f32, color.gamma_multiply(0.55)));
     if active {
-        p.circle_stroke(at, 15., Stroke::new(1.4, color));
+        p.circle_stroke(at, 15., Stroke::new(1.4_f32, color));
     }
     match title {
         value if value == tr("请求失败") => {
@@ -366,7 +371,7 @@ fn event_mark(
     if count > 1 {
         let n = at + vec2(10., -10.);
         p.circle_filled(n, 7.5, pal().panel);
-        p.circle_stroke(n, 7.5, Stroke::new(1., pal().line));
+        p.circle_stroke(n, 7.5, Stroke::new(1_f32, pal().line));
         p.text(
             n,
             Align2::CENTER_CENTER,
@@ -395,7 +400,7 @@ fn turn_index(logs: &[Value], visible: &[usize], n: i64, slug: &str) -> Option<u
 fn rule(ui: &mut Ui) {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.), Sense::hover());
     ui.painter()
-        .hline(rect.x_range(), rect.top(), Stroke::new(1., pal().line));
+        .hline(rect.x_range(), rect.top(), Stroke::new(1_f32, pal().line));
 }
 fn verdict(note: &Value) -> (&'static str, Color32) {
     match s(&note["result"]) {
@@ -974,7 +979,7 @@ impl ReplayUi {
                             })
                         });
                 }
-                p.hline(x0..=rect.right(), y, Stroke::new(1., pal().line));
+                p.hline(x0..=rect.right(), y, Stroke::new(1_f32, pal().line));
                 for (k, &n) in shown.iter().enumerate() {
                     let c = pos2(cx(k), y);
                     if let Some(group) = cells.get(&(name, n)) {

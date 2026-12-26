@@ -291,7 +291,7 @@ fn source_row(ui: &mut Ui, src: &Source, group: Group, db: &Store, cfg: &mut V) 
     }
     p.line_segment(
         [r.left_bottom(), r.right_bottom()],
-        Stroke::new(1., pal().line),
+        Stroke::new(1_f32, pal().line),
     );
     None
 }

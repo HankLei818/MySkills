@@ -314,7 +314,7 @@ fn register_folder(db: &Store, cfg: &mut V, path: &Path, previous: Option<&str>)
 }
 
 pub(super) fn shield(p: &Painter, pt: Pos2, color: C) {
-    let pen = Stroke::new(1.4, color);
+    let pen = Stroke::new(1.4_f32, color);
     p.add(Shape::closed_line(
         [
             (-6., -5.),

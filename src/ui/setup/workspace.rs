@@ -48,7 +48,7 @@ impl App {
                 ui.spacing_mut().item_spacing.y = 1.;
                 let b = ui.max_rect();
                 ui.painter()
-                    .vline(b.right() + 12.5, b.y_range(), Stroke::new(1., t.line));
+                    .vline(b.right() + 12.5, b.y_range(), Stroke::new(1_f32, t.line));
                 let area = ui.allocate_exact_size(vec2(ui.available_width(), 86.), Sense::click());
                 let center = area.0.left_center() + vec2(24., -7.);
                 ui.painter().image(
@@ -124,7 +124,7 @@ impl App {
                 ui.painter().hline(
                     b.expand(30.).x_range(),
                     b.bottom() - 0.5,
-                    Stroke::new(1., t.line),
+                    Stroke::new(1_f32, t.line),
                 );
                 ui.horizontal_centered(|ui| {
                     if link(ui, tr("设置")) {
@@ -166,7 +166,7 @@ impl App {
                     ui.painter().hline(
                         b.expand(20.).x_range(),
                         b.top() + 0.5,
-                        Stroke::new(1., t.line),
+                        Stroke::new(1_f32, t.line),
                     );
                     let w = b.width().min(832.);
                     ui.scope_builder(

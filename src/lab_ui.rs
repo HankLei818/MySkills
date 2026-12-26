@@ -56,7 +56,7 @@ pub fn skill_picker(ui: &mut Ui, slug: &str, width: f32) -> bool {
     p.rect_stroke(
         r,
         7,
-        Stroke::new(1., pal().stroke),
+        Stroke::new(1_f32, pal().stroke),
         egui::StrokeKind::Inside,
     );
     let font = egui::FontId::new(14., egui::TextStyle::Heading.resolve(ui.style()).family);
@@ -73,7 +73,7 @@ pub fn skill_picker(ui: &mut Ui, slug: &str, width: f32) -> bool {
     let c = r.right_center() - vec2(14., 0.);
     p.add(egui::Shape::line(
         vec![c - vec2(5., 2.), c + vec2(0., 3.), c + vec2(5., -2.)],
-        Stroke::new(1.65, pal().text),
+        Stroke::new(1.65_f32, pal().text),
     ));
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, slug));
     resp.on_hover_text(msg!("切换技能 · {slug}", slug))
@@ -95,7 +95,7 @@ fn secondary(ui: &mut Ui, label: &str) -> bool {
     ui.add(
         egui::Button::new(RichText::new(label).color(pal().text).size(14.))
             .fill(pal().panel)
-            .stroke(egui::Stroke::new(1., pal().line))
+            .stroke(egui::Stroke::new(1_f32, pal().line))
             .min_size(egui::vec2(88., 38.))
             .corner_radius(8),
     )
@@ -117,8 +117,11 @@ fn field(ui: &mut Ui, label: &str, s: &mut String) {
 }
 fn rule(ui: &mut Ui) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.), egui::Sense::hover());
-    ui.painter()
-        .hline(r.x_range(), r.center().y, egui::Stroke::new(1., pal().line));
+    ui.painter().hline(
+        r.x_range(),
+        r.center().y,
+        egui::Stroke::new(1_f32, pal().line),
+    );
 }
 
 fn two_columns(ui: &mut Ui, mut show: impl FnMut(&mut Ui, usize)) {
@@ -142,7 +145,7 @@ fn paired_diagram(ui: &Ui, bounds: egui::Rect) {
     let scale = (bounds.width() / 390.).clamp(0.78, 1.13);
     let pt = |x: f32, y: f32| bounds.center() + vec2(x - 195., y - 86.) * scale;
     let box_at = |x, y, w, h| Rect::from_center_size(pt(x, y), vec2(w, h) * scale);
-    let edge = Stroke::new(1., pal().stroke);
+    let edge = Stroke::new(1_f32, pal().stroke);
     for col in 0..=23 {
         for row in 0..=10 {
             painter.circle_filled(
@@ -213,7 +216,7 @@ fn paired_diagram(ui: &Ui, bounds: egui::Rect) {
     painter.rect_stroke(
         box_at(37., 86., 24., 30.),
         4,
-        Stroke::new(1.8, pal().accent),
+        Stroke::new(1.8_f32, pal().accent),
         StrokeKind::Inside,
     );
     for y in [80., 86., 92.] {
@@ -840,7 +843,7 @@ impl LabUi {
                     col.painter().hline(
                         (center.x + 26.)..=(line.right() - 8.),
                         center.y,
-                        egui::Stroke::new(1., pal().line),
+                        egui::Stroke::new(1_f32, pal().line),
                     );
                 }
                 col.label(heading(col, steps[i].0, 16.));
@@ -1838,7 +1841,7 @@ fn comparison_chart(ui: &mut Ui, report: &V) {
         painter.vline(
             x,
             (y + 19.)..=(frame.bottom() - 10.),
-            Stroke::new(1., pal().line),
+            Stroke::new(1_f32, pal().line),
         );
     }
     for (i, s) in scores.iter().enumerate() {

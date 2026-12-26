@@ -3,6 +3,7 @@
 //! --locked --offline --bin myskills ui::tests::performance::isolated_gui
 //! -- --exact --ignored --test-threads=1 --nocapture
 use super::*;
+use myskills::i18n::tr;
 use myskills::organize::Change;
 use std::fmt::Write as _;
 use std::io::Write as _;
@@ -157,7 +158,7 @@ fn open(root: TempDir, n: usize) -> Result<(Harness, V)> {
     let initialized = ms(start);
     let home = h.draw(vec![]);
     let first = ms(start);
-    assert!(visible(&home).any(|s| s == "技能库"));
+    assert!(visible(&home).any(|s| s == tr("技能库")));
     h.draw(vec![key_event(Key::Num2, true)]);
     let replay = h.draw(vec![key_event(Key::Num2, false)]);
     let interactive = ms(start);
@@ -170,7 +171,7 @@ fn open(root: TempDir, n: usize) -> Result<(Harness, V)> {
 }
 
 fn replay(h: &mut Harness, n: usize) -> V {
-    let pos = h.label("搜索标题、项目、技能、模型");
+    let pos = h.label(tr("搜索标题、项目、技能、模型"));
     h.click(pos);
     let mut search = Vec::new();
     for i in 0..SAMPLES {
@@ -282,7 +283,7 @@ fn incremental(h: &mut Harness, n: usize, turns: usize) -> Result<V> {
         frames.push(ms(frame));
         if pause.is_none() {
             pause = out.shapes.iter().find_map(|s| match &s.shape {
-                Shape::Text(t) if t.galley.job.text == "暂停" => {
+                Shape::Text(t) if t.galley.job.text == tr("暂停") => {
                     Some(t.visual_bounding_rect().center())
                 }
                 _ => None,

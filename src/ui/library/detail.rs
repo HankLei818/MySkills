@@ -985,7 +985,7 @@ impl App {
             if res.hovered() {
                 p.rect_filled(r.shrink2(vec2(0., 2.)), 7, pal().soft);
             }
-            p.hline(r.x_range(), r.bottom(), Stroke::new(1., pal().line));
+            p.hline(r.x_range(), r.bottom(), Stroke::new(1_f32, pal().line));
             let agent = text(&row["agent"]);
             let project = myskills::i18n::project(text(&row["project"]));
             let Some(sample) = history::Sample::collect(row, i, slug, window, false, "") else {

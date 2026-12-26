@@ -1,4 +1,16 @@
-# MySkills 1.0 候选版验收
+# Release checks
+
+Use the tagged [source](../README.md) and [release files](https://github.com/HankLei818/MySkills/releases/latest) together. Record the operating system, CPU, display server, scale factor, build identifier and untested features. A successful cross-build only confirms compilation. Record desktop and hardware checks separately.
+
+1. Compare the **specific file** you downloaded with its line in `SHA256SUMS`. Use `shasum -a 256 MySkills-macOS.zip`, `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` or `sha256sum MySkills-Linux-x64.tar.gz`. Check the signing status in the release notes.
+2. Run `cargo test --release --locked` and `python3 scripts/demo.py --binary <path> --check`. The [shop exercise](demo.md) should find three sessions and seven events without accessing your own logs.
+3. On a desktop, set `MYSKILLS_TEST_APP` to the extracted executable. Run `cargo test --release --locked --test desktop packaged_desktop_smoke -- --exact --ignored --nocapture`. This opens ten native windows with temporary data. Unset the variable when done. Examples for each platform appear below.
+4. Open a fresh workspace. Check the English welcome screen and try each [language](languages.md) at 960 × 660 and 1360 × 868. Switch themes, restart and verify your choice. The checkout questions, skill names and answers should stay unchanged when you switch the interface.
+5. In the sample, trace the failure in turn 2 and recovery in turn 3. Filter by skill, return to the surrounding conversation and read the final reply. Confirm that loading a skill does not mark the task as accepted.
+
+For a repeatable performance profile, use the [isolated benchmark](#4-性能). It generates its own logs. The separate `onboarding_real_local_scan_and_restart` test reads your installed skills and recent logs. Run it only if you intend to grant that access, and keep its output private.
+
+## 中文验收说明
 
 [版本说明](../CHANGELOG.md)记录公开版本的变更。本页说明如何在每个目标系统上复验同一份程序。每次记录系统、CPU、显示协议、缩放、包的 SHA-256、版本、测试结果和未覆盖项。默认使用独立临时数据，不发模型请求，不向托管平台推送。
 

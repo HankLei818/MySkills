@@ -287,11 +287,11 @@ impl App {
                     let x = c.x + 19.;
                     p.line_segment(
                         [pos2(x, r.top()), pos2(x, c.y)],
-                        Stroke::new(1., pal().line),
+                        Stroke::new(1_f32, pal().line),
                     );
                     p.line_segment(
                         [pos2(x, c.y), pos2(x + 9., c.y)],
-                        Stroke::new(1., pal().line),
+                        Stroke::new(1_f32, pal().line),
                     );
                     c.x + 38.
                 } else {

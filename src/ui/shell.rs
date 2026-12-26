@@ -303,7 +303,7 @@ impl App {
                 ui.painter().vline(
                     bounds.right() + pad as f32 - 0.5,
                     bounds.y_range(),
-                    Stroke::new(1., pal().line),
+                    Stroke::new(1_f32, pal().line),
                 );
                 let (r, res) = ui.allocate_exact_size(
                     vec2(
@@ -356,7 +356,7 @@ impl App {
                     r,
                     8,
                     if x.hovered() { pal().hover } else { pal().bg },
-                    Stroke::new(1., pal().line),
+                    Stroke::new(1_f32, pal().line),
                     StrokeKind::Inside,
                 );
                 glyph(
@@ -620,7 +620,7 @@ impl App {
                 ui.painter().hline(
                     rect.expand(20.).x_range(),
                     rect.bottom() - 0.5,
-                    Stroke::new(1., pal().line),
+                    Stroke::new(1_f32, pal().line),
                 );
                 ui.horizontal_centered(|ui| {
                     ui.spacing_mut().item_spacing.x = 6.;
@@ -794,7 +794,7 @@ impl App {
                     r,
                     12,
                     Stroke::new(
-                        if active { 2. } else { 1. },
+                        if active { 2. } else { 1_f32 },
                         if active {
                             pal().accent
                         } else if res.hovered() {
@@ -843,7 +843,7 @@ impl App {
                             if j == 0 { c.accent } else { c.stroke },
                         );
                     }
-                    p.rect_stroke(frame, 7, Stroke::new(1., c.line), StrokeKind::Inside);
+                    p.rect_stroke(frame, 7, Stroke::new(1_f32, c.line), StrokeKind::Inside);
                 }
                 let color = if active { pal().accent } else { pal().text };
                 glyph(p, r.left_bottom() + vec2(22., -21.), ic, color);

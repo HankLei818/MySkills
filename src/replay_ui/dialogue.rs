@@ -17,8 +17,11 @@ fn tab(ui: &mut Ui, text: &str, selected: bool) -> bool {
     ui.painter()
         .galley(r.center() - galley.size() / 2., galley, color);
     if selected {
-        ui.painter()
-            .hline(r.x_range(), r.bottom() - 1., Stroke::new(2., pal().accent));
+        ui.painter().hline(
+            r.x_range(),
+            r.bottom() - 1.,
+            Stroke::new(2_f32, pal().accent),
+        );
     }
     response.widget_info(|| {
         egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, text)
@@ -696,7 +699,7 @@ impl ReplayUi {
                                     ui.painter().circle_stroke(
                                         dot,
                                         7.5,
-                                        Stroke::new(1., ink.gamma_multiply(0.48)),
+                                        Stroke::new(1_f32, ink.gamma_multiply(0.48)),
                                     );
                                 }
                                 if let Some(data) = reply.as_ref() {
@@ -748,14 +751,14 @@ impl ReplayUi {
                             spine.vline(
                                 offset.x + 8.,
                                 offset.y..=top_y - 9.,
-                                Stroke::new(1., pal().line),
+                                Stroke::new(1_f32, pal().line),
                             );
                         }
                         if n != *page.last().unwrap() {
                             spine.vline(
                                 offset.x + 8.,
                                 top_y + 10.0..=bottom,
-                                Stroke::new(1., pal().line),
+                                Stroke::new(1_f32, pal().line),
                             );
                         }
                     })

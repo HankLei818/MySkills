@@ -368,23 +368,26 @@ fn scoped_source(db: &Store, ds: &Dataset, row: &Value) -> Result<(Source, u64)>
     );
     let conn = db.db()?;
     let mut query = conn.prepare("SELECT path,stamp,info FROM logs WHERE error IS NULL AND info<>'' AND json_extract(info,'$.id')=?1")?;
-    let mut paths = HashMap::new();
+    let mut matched = None;
     let mut recorded = query.query([id])?;
     while let Some(record) = recorded.next()? {
         let info: Value = serde_json::from_str(&record.get::<_, String>(2)?)?;
-        if [
-            "agent", "format", "turns", "events", "parent", "created", "time",
-        ]
-        .iter()
-        .all(|k| info[*k] == row[*k])
+        if ["agent", "format", "turns", "events", "parent", "created"]
+            .iter()
+            .all(|k| info[*k] == row[*k])
         {
-            paths.insert(record.get::<_, String>(0)?, record.get::<_, String>(1)?);
+            // Activity time can come from filesystem mtime. Copying a file can
+            // change it, so it may invalidate a match but cannot break a tie.
+            ensure!(
+                matched.is_none() && info["time"] == row["time"],
+                "无法唯一确认会话来源"
+            );
+            matched = Some((record.get::<_, String>(0)?, record.get::<_, String>(1)?));
         }
     }
     // Never open a path from the database. Locate the matching regular file
     // under a currently authorized transcript root, within the time window.
-    ensure!(paths.len() == 1, "无法唯一确认会话来源");
-    let (path, stamp) = paths.into_iter().next().unwrap();
+    let (path, stamp) = matched.context("无法唯一确认会话来源")?;
     let files = collect_matching(
         &db.home,
         &mut Tracker::new(&ds.config, &Value::Null),

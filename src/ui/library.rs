@@ -210,7 +210,7 @@ fn chev(p: &Painter, at: Pos2, open: bool) {
     };
     p.add(Shape::line(
         vec![at - x - y, at + y, at + x - y],
-        Stroke::new(1.4, pal().muted),
+        Stroke::new(1.4_f32, pal().muted),
     ));
 }
 fn hover(ui: &Ui, r: &Response, icon: Glyph) {
@@ -268,7 +268,7 @@ fn marker(p: &Painter, c: Pos2, on: bool, size: f32) {
     }
     p.add(Shape::closed_line(
         pts,
-        Stroke::new(1.25, if on { pal().accent } else { pal().muted }),
+        Stroke::new(1.25_f32, if on { pal().accent } else { pal().muted }),
     ));
 }
 fn move_by(ctx: &Context, search: &Response, app: &App) -> i32 {
@@ -337,7 +337,7 @@ impl App {
             r.ctx.layer_painter(r.layer_id).rect_stroke(
                 r.rect,
                 7,
-                Stroke::new(1.5, pal().accent),
+                Stroke::new(1.5_f32, pal().accent),
                 StrokeKind::Inside,
             );
         }
@@ -380,7 +380,7 @@ impl App {
                 ui.painter().vline(
                     x,
                     r.top() - 17. ..=r.bottom() + 9.,
-                    Stroke::new(1., pal().line),
+                    Stroke::new(1_f32, pal().line),
                 );
                 ui.spacing_mut().item_spacing = vec2(5., 9.);
                 if library {
@@ -668,7 +668,7 @@ impl App {
                     if selected || response.hovered() {
                         p.rect_filled(body, 7, if selected { pal().tint } else { pal().soft });
                     }
-                    p.vline(r.left() + 23., r.y_range(), Stroke::new(1., pal().line));
+                    p.vline(r.left() + 23., r.y_range(), Stroke::new(1_f32, pal().line));
                     agent_badge(
                         &p,
                         r.left_center() + vec2(43., 0.),
@@ -702,13 +702,13 @@ impl App {
                             let c = check.center();
                             p.add(Shape::line(
                                 vec![c - vec2(4., 0.), c + vec2(-1., 3.), c + vec2(4., -3.)],
-                                Stroke::new(1.5, pal().on),
+                                Stroke::new(1.5_f32, pal().on),
                             ));
                         } else {
                             p.rect_stroke(
                                 check,
                                 4,
-                                Stroke::new(1., pal().muted),
+                                Stroke::new(1_f32, pal().muted),
                                 StrokeKind::Inside,
                             );
                         }

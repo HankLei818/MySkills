@@ -22,7 +22,7 @@ fn hit(ui: &Ui, rect: Rect, label: &str) -> Response {
         ui.painter().rect_stroke(
             rect.expand(3.),
             11,
-            Stroke::new(1.6, pal().accent),
+            Stroke::new(1.6_f32, pal().accent),
             StrokeKind::Outside,
         );
     }
@@ -86,7 +86,7 @@ fn logo(p: &Painter, id: TextureId, center: Pos2, side: f32) {
 
 fn shield(p: &Painter, center: Pos2) {
     let at = |x, y| center + vec2(x, y);
-    let stroke = Stroke::new(1.4, pal().muted);
+    let stroke = Stroke::new(1.4_f32, pal().muted);
     p.add(Shape::closed_line(
         vec![
             at(0., -7.),
@@ -157,7 +157,7 @@ fn motif(ui: &Ui, brand: TextureId, center: Pos2, s: f32) {
             ],
             false,
             C::TRANSPARENT,
-            Stroke::new(1.5, t.bg.lerp_to_gamma(t.sea, 0.39)),
+            Stroke::new(1.5_f32, t.bg.lerp_to_gamma(t.sea, 0.39)),
         );
         let phase = (time / 4.6 + i as f32 * 0.178).fract();
         let pt = curve.sample(if i < 3 { 1. - phase } else { phase });
@@ -175,11 +175,11 @@ fn motif(ui: &Ui, brand: TextureId, center: Pos2, s: f32) {
             rect,
             14,
             t.panel,
-            Stroke::new(1., t.line),
+            Stroke::new(1_f32, t.line),
             StrokeKind::Inside,
         );
         if i == 1 {
-            let stroke = Stroke::new(1.7, c);
+            let stroke = Stroke::new(1.7_f32, c);
             p.rect_stroke(
                 Rect::from_center_size(end, vec2(21., 17.)),
                 3,
@@ -203,7 +203,7 @@ fn motif(ui: &Ui, brand: TextureId, center: Pos2, s: f32) {
         p.rect_stroke(
             Rect::from_center_size(center, Vec2::splat(n * s)),
             (n * s * 0.32) as u8,
-            Stroke::new(1., t.sea.gamma_multiply(strength)),
+            Stroke::new(1_f32, t.sea.gamma_multiply(strength)),
             StrokeKind::Inside,
         );
     }
@@ -413,7 +413,7 @@ impl App {
                 p.circle_filled(pt, 11.5, t.tint);
                 p.add(Shape::line(
                     vec![pt + vec2(-4., 0.), pt + vec2(-1., 3.), pt + vec2(4., -3.)],
-                    Stroke::new(1.6, t.accent),
+                    Stroke::new(1.6_f32, t.accent),
                 ));
                 if hit(
                     ui,
@@ -428,7 +428,7 @@ impl App {
                 if i == active {
                     p.circle_filled(pt, 11.5, t.accent);
                 } else {
-                    p.circle_stroke(pt, 11., Stroke::new(1., t.stroke));
+                    p.circle_stroke(pt, 11., Stroke::new(1_f32, t.stroke));
                 }
                 words(
                     p,
@@ -457,7 +457,7 @@ impl App {
                 p.hline(
                     (at.x + x + w + 15.)..=(at.x + x + w + gap - 15.),
                     at.y,
-                    Stroke::new(1., t.line),
+                    Stroke::new(1_f32, t.line),
                 );
             }
             x += w + gap;
@@ -508,7 +508,7 @@ impl App {
         let y = content.bottom();
         let bar = |dx, w| Rect::from_center_size(pos2(x + dx, (y + r.bottom()) / 2.), vec2(w, 42.));
         ui.painter()
-            .hline(r.x_range(), y, Stroke::new(1., pal().line));
+            .hline(r.x_range(), y, Stroke::new(1_f32, pal().line));
         if button(ui, bar(-321., 148.), tr("上一步"), false, false) {
             self.setup.stage = Some(if read { Stage::Welcome } else { Stage::Read });
         }
@@ -570,7 +570,7 @@ impl App {
         let at = |dy| ui.max_rect().center() + vec2(0., dy);
         let center = at(-120.);
         logo(paint, self.brand.id(), center, 68.);
-        paint.circle_stroke(center, 49., Stroke::new(3., t.tint));
+        paint.circle_stroke(center, 49., Stroke::new(3_f32, t.tint));
         let start = if paused {
             0.
         } else {
@@ -580,7 +580,7 @@ impl App {
             (0..28)
                 .map(|i| center + Vec2::angled(start + i as f32 * 0.06) * 49.)
                 .collect(),
-            Stroke::new(3., t.accent),
+            Stroke::new(3_f32, t.accent),
         ));
         let title = if stopping {
             tr("正在取消扫描")

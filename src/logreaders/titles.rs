@@ -172,8 +172,7 @@ pub fn read_in_stages(
                 && plain(&db.home, path)
         },
     );
-    let mut codex = HashSet::new();
-    let mut sources = vec![];
+    let mut candidates = HashMap::new();
     {
         let mut conn = db.db()?;
         let tx = conn.transaction()?;
@@ -197,13 +196,20 @@ pub fn read_in_stages(
             {
                 continue;
             }
-            if src.format == "codex" {
-                codex.insert(id);
-            }
-            sources.push((src, stamp, id, !text(&row["parent"]).is_empty()));
+            // Never let directory order or a copy's modification time choose
+            // which transcript supplies the display name of a shared ID.
+            candidates
+                .entry(id)
+                .and_modify(|candidate| *candidate = None)
+                .or_insert_with(|| Some((src, stamp, id, !text(&row["parent"]).is_empty())));
         }
     }
     db.check_sources(ds)?;
+    let mut sources: Vec<_> = candidates.into_values().flatten().collect();
+    let codex = sources
+        .iter()
+        .filter_map(|(src, _, id, _)| (src.format == "codex").then_some(*id))
+        .collect();
     let mut indexed = codex_names(&db.home, &codex);
     let mut names = HashMap::new();
     sources.sort_by_key(|(_, _, _, child)| *child);

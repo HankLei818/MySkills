@@ -131,7 +131,7 @@ pub fn agent_badge(p: &Painter, center: Pos2, name: &str) {
         6,
         t.blend(ink, 0.11),
     );
-    let stroke = Stroke::new(1.25, ink);
+    let stroke = Stroke::new(1.25_f32, ink);
     if name == "Codex" {
         p.rect_stroke(
             Rect::from_center_size(center, vec2(14., 12.)),

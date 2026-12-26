@@ -767,7 +767,7 @@ impl App {
                     ui.painter().hline(
                         ui.min_rect().x_range(),
                         ui.cursor().top() - 3.,
-                        Stroke::new(1., pal().line),
+                        Stroke::new(1_f32, pal().line),
                     );
                 }
             });
@@ -905,7 +905,7 @@ impl App {
                     ui.painter().hline(
                         ui.min_rect().x_range(),
                         ui.cursor().top() - 3.,
-                        Stroke::new(1., pal().line),
+                        Stroke::new(1_f32, pal().line),
                     );
                 }
             });
@@ -1438,7 +1438,7 @@ impl App {
                     ui.painter().hline(
                         ui.min_rect().x_range(),
                         ui.cursor().top() - 2.,
-                        Stroke::new(1., pal().line),
+                        Stroke::new(1_f32, pal().line),
                     );
                 }
             });

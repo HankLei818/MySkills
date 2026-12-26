@@ -10,7 +10,7 @@ pub(super) fn hit(ui: &Ui, r: Rect, id: impl std::hash::Hash, label: &str) -> Re
     resp.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, label));
     if resp.has_focus() {
         ui.painter()
-            .rect_stroke(r, 8, Stroke::new(1.5, pal().accent), StrokeKind::Inside);
+            .rect_stroke(r, 8, Stroke::new(1.5_f32, pal().accent), StrokeKind::Inside);
     }
     resp.on_hover_cursor(CursorIcon::PointingHand)
 }
@@ -42,7 +42,7 @@ pub(super) fn toggle(ui: &Ui, at: Pos2, key: &str, label: &str, on: bool, enable
         p.rect_stroke(
             r.expand(2.),
             14,
-            Stroke::new(1., pal().accent),
+            Stroke::new(1_f32, pal().accent),
             StrokeKind::Outside,
         );
     }
@@ -92,7 +92,7 @@ pub(super) fn badge(p: &Painter, at: Pos2, state: State, label: &str, size: f32)
         State::Moved | State::Offline | State::Error => pal().bad,
         _ => pal().warn,
     };
-    let stroke = Stroke::new(1.3, c);
+    let stroke = Stroke::new(1.3_f32, c);
     let line = |a, b| {
         p.line_segment([at + a, at + b], stroke);
     };
@@ -174,7 +174,7 @@ fn time_range(ui: &Ui, r: Rect, cfg: &mut V) {
         let res = hit(ui, rect, ("period", n), label);
         if active {
             p.rect_filled(rect, 7, pal().panel);
-            p.rect_stroke(rect, 7, Stroke::new(1., pal().line), StrokeKind::Inside);
+            p.rect_stroke(rect, 7, Stroke::new(1_f32, pal().line), StrokeKind::Inside);
         } else if res.hovered() {
             p.rect_filled(rect, 7, pal().hover);
         }
@@ -577,13 +577,18 @@ impl App {
             let frame = row(ui, total);
             let p = ui.painter();
             p.rect_filled(frame, 15, pal().panel);
-            p.rect_stroke(frame, 15, Stroke::new(1., pal().line), StrokeKind::Inside);
+            p.rect_stroke(
+                frame,
+                15,
+                Stroke::new(1_f32, pal().line),
+                StrokeKind::Inside,
+            );
             let outer = frame.shrink2(vec2(22., 0.));
             let mut y = outer.top();
             let separator = |y: f32| {
                 p.line_segment(
                     [pos2(outer.left(), y), pos2(outer.right(), y)],
-                    Stroke::new(1., pal().line),
+                    Stroke::new(1_f32, pal().line),
                 );
             };
             for g in [Group::Skills, Group::Logs, Group::Project] {

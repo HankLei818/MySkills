@@ -28,7 +28,7 @@ fn transfer_diagram(ui: &mut egui::Ui) {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 94.), egui::Sense::hover());
     let p = ui.painter();
     let step = (r.width() - 54.) / 2.;
-    let line = Stroke::new(1.65, pal().accent);
+    let line = Stroke::new(1.65_f32, pal().accent);
     for (i, label) in [tr("本机技能"), tr("Git 仓库"), tr("独立草稿")]
         .iter()
         .enumerate()
@@ -38,11 +38,11 @@ fn transfer_diagram(ui: &mut egui::Ui) {
         if i < 2 {
             p.line_segment(
                 [pt(30., 0.), pt(step - 30., 0.)],
-                Stroke::new(1., pal().stroke),
+                Stroke::new(1_f32, pal().stroke),
             );
             p.add(Shape::line(
                 vec![pt(step - 35., -4.), pt(step - 30., 0.), pt(step - 35., 4.)],
-                Stroke::new(1.4, pal().muted),
+                Stroke::new(1.4_f32, pal().muted),
             ));
         }
         let rect = egui::Rect::from_center_size(c, vec2(48., 48.));
@@ -51,7 +51,7 @@ fn transfer_diagram(ui: &mut egui::Ui) {
             p.rect_stroke(
                 rect,
                 13.,
-                Stroke::new(1., pal().line),
+                Stroke::new(1_f32, pal().line),
                 egui::StrokeKind::Inside,
             );
         }
@@ -69,7 +69,7 @@ fn transfer_diagram(ui: &mut egui::Ui) {
                 ));
             }
             1 => {
-                let stroke = Stroke::new(1.65, pal().on);
+                let stroke = Stroke::new(1.65_f32, pal().on);
                 p.add(Shape::line(
                     vec![
                         pt(-5., 6.),
@@ -183,7 +183,7 @@ fn segment(ui: &mut egui::Ui, labels: [&str; 2], selected: &mut bool) -> bool {
                     let active = *selected == value;
                     let color = if active { pal().text } else { pal().muted };
                     let (fill, stroke) = if active {
-                        (pal().panel, Stroke::new(1., pal().line))
+                        (pal().panel, Stroke::new(1_f32, pal().line))
                     } else {
                         (pal().soft, Stroke::NONE)
                     };

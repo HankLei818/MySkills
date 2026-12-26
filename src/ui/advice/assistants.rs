@@ -383,7 +383,7 @@ impl App {
                             t.bg
                         },
                         Stroke::new(
-                            1.,
+                            1_f32,
                             if active {
                                 t.accent
                             } else if resp.hovered() {
@@ -402,7 +402,7 @@ impl App {
                     } else {
                         p.line_segment(
                             [mark - vec2(5., 0.), mark + vec2(5., 0.)],
-                            Stroke::new(1.6, t.muted),
+                            Stroke::new(1.6_f32, t.muted),
                         );
                     }
                     p.text(
@@ -507,7 +507,7 @@ impl App {
                                 .size(14.),
                             )
                             .fill(t.panel)
-                            .stroke(Stroke::new(1., t.stroke))
+                            .stroke(Stroke::new(1_f32, t.stroke))
                             .min_size(vec2(88., 37.)),
                         )
                         .clicked()
@@ -526,7 +526,7 @@ impl App {
 fn tick(p: &Painter, c: Pos2, color: C) {
     p.add(Shape::line(
         vec![c + vec2(-5., 0.), c + vec2(-1., 4.), c + vec2(6., -4.)],
-        Stroke::new(1.5, color),
+        Stroke::new(1.5_f32, color),
     ));
 }
 fn focus(ui: &Ui, response: &Response) {
@@ -534,13 +534,13 @@ fn focus(ui: &Ui, response: &Response) {
         ui.painter().rect_stroke(
             response.rect.expand(2.),
             11,
-            Stroke::new(1.5, pal().accent),
+            Stroke::new(1.5_f32, pal().accent),
             StrokeKind::Outside,
         );
     }
 }
 fn warning(p: &Painter, c: Pos2, color: C) {
-    let stroke = Stroke::new(1.3, color);
+    let stroke = Stroke::new(1.3_f32, color);
     p.add(Shape::closed_line(
         vec![c + vec2(0., -7.), c + vec2(-7., 6.), c + vec2(7., 6.)],
         stroke,
@@ -556,7 +556,7 @@ fn expand(ui: &mut Ui, label: &str, detail: &str, open: &mut bool, height: f32) 
     let c = r.left_center() + vec2(15., 0.);
     if height > 40. {
         for y in [r.top(), r.bottom()] {
-            p.hline(r.x_range(), y, Stroke::new(1., t.line));
+            p.hline(r.x_range(), y, Stroke::new(1_f32, t.line));
         }
     }
     let ink = if resp.hovered() { t.accent } else { t.muted };
@@ -567,7 +567,7 @@ fn expand(ui: &mut Ui, label: &str, detail: &str, open: &mut bool, height: f32) 
             c + dir * 2.,
             c - dir * 2. - dir.rot90() * 4.,
         ],
-        Stroke::new(1.5, ink),
+        Stroke::new(1.5_f32, ink),
     ));
     p.text(
         r.left_center() + vec2(28., 0.),
@@ -660,7 +660,7 @@ impl AdviceUi {
             }
             let p = ui.painter();
             let y = row.center().y;
-            p.hline(row.x_range(), row.bottom(), Stroke::new(1., t.line));
+            p.hline(row.x_range(), row.bottom(), Stroke::new(1_f32, t.line));
             agent_badge(p, row.left_center() + vec2(24., 0.), name);
             let label = clipped(p, name, FontId::new(14.5, medium()), t.text, 0.35 * w - 48.);
             p.galley(

@@ -426,7 +426,7 @@ impl Privacy {
                                     RichText::new(tr("确认清除所选")).size(14.).color(pal().bad),
                                 )
                                 .fill(pal().panel)
-                                .stroke(Stroke::new(1., pal().bad))
+                                .stroke(Stroke::new(1_f32, pal().bad))
                                 .min_size(vec2(105., 36.)),
                             )
                             .clicked()

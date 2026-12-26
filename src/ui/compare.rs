@@ -98,7 +98,7 @@ fn table(ui: &mut Ui, groups: &BTreeMap<String, Counts>, active: &mut String) {
                     if i == 1 && g.fail > 0 { pal().bad } else { tone },
                 );
             }
-            p.hline(r.x_range(), r.bottom(), Stroke::new(1., pal().line));
+            p.hline(r.x_range(), r.bottom(), Stroke::new(1_f32, pal().line));
             if n > 0
                 && response
                     .on_hover_cursor(CursorIcon::PointingHand)
@@ -270,7 +270,7 @@ impl App {
                     let g = clipped(p, title, face, c, (end - a).max(10.));
                     p.galley(pos2(a, y + dy - g.size().y / 2.), g, c);
                 }
-                p.hline(r.x_range(), r.bottom(), Stroke::new(1., pal().line));
+                p.hline(r.x_range(), r.bottom(), Stroke::new(1_f32, pal().line));
                 if response
                     .on_hover_cursor(CursorIcon::PointingHand)
                     .on_hover_text(msg!(
