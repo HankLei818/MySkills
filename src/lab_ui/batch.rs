@@ -6,6 +6,7 @@ use std::{
     collections::VecDeque,
     sync::{Arc, atomic::Ordering},
 };
+mod budget;
 mod runner;
 #[cfg(test)]
 mod tests;
@@ -140,7 +141,7 @@ pub(super) struct Queue {
     job: Option<runner::Job>,
     last_pass: u64,
     budget: usize,
-    approved: bool,
+    approval: Option<storage::Approval>,
     accept_tools: bool,
     leave: bool,
     stale: bool,
@@ -177,7 +178,7 @@ impl Queue {
             job: None,
             last_pass: 0,
             budget: 0,
-            approved: false,
+            approval: None,
             accept_tools: false,
             leave: false,
             stale: false,
@@ -185,7 +186,12 @@ impl Queue {
             #[cfg(test)]
             simulate: false,
         };
-        q.budget = q.pending().count();
+        let pending = q.pending().count();
+        q.budget = q.batch.plan["batchLimit"]
+            .as_u64()
+            .and_then(|n| usize::try_from(n).ok())
+            .unwrap_or(pending)
+            .min(pending);
         q.selected = q.first_open();
         Ok(q)
     }
@@ -205,7 +211,12 @@ impl Queue {
             .enumerate()
             .filter_map(|(i, s)| (s["status"] == "pending").then_some(i))
     }
+    fn clear_approval(&mut self) {
+        self.approval = None;
+        self.accept_tools = false;
+    }
     fn refresh(&mut self, latest: Result<Batch>) -> Result<()> {
+        self.clear_approval();
         self.stale = true;
         let latest = latest?;
         ensure!(
@@ -218,8 +229,6 @@ impl Queue {
         );
         self.batch = Arc::new(latest);
         self.stale = false;
-        self.approved = false;
-        self.accept_tools = false;
         self.budget = self.budget.min(self.pending().count());
         Ok(())
     }
@@ -284,9 +293,9 @@ impl LabUi {
         match action {
             Action::Leave => self.switch(2),
             Action::Run => {
-                q.remaining = q.approved_order(&self.agents)?;
-                q.approved = false;
-                q.accept_tools = false;
+                let order = q.approved_order(&self.agents);
+                q.clear_approval();
+                q.remaining = order?;
                 q.dispatch(ui.ctx(), ctx, &self.agents)?;
             }
             Action::Refresh => q.reload(ctx, &self.agents)?,

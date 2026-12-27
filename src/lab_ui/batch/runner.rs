@@ -30,15 +30,14 @@ impl Queue {
         if abort && let Some(job) = &self.job {
             job.stop.store(true, Ordering::Release);
         }
-        self.approved = false;
-        self.accept_tools = false;
+        self.clear_approval();
     }
 
     pub(super) fn approved_order(&self, agents: &[Agent]) -> Result<VecDeque<usize>> {
         ensure!(
             self.job.is_none()
                 && !self.stale
-                && self.approved
+                && self.approval.is_some()
                 && (self.batch.plan["workflow"] != true || self.accept_tools),
             "{}",
             tr("请先核对输入、预算与执行环境。")
@@ -48,12 +47,13 @@ impl Queue {
             "{}",
             tr("请先核对未结束的请求。")
         );
-        let order = self.pending().take(self.budget).collect::<VecDeque<_>>();
+        let current = self.batch.approval(self.budget)?;
         ensure!(
-            !order.is_empty() && order.len() == self.budget,
+            self.approval.as_ref() == Some(&current),
             "{}",
-            tr("待运行数量已变化，请重新预览。")
+            tr("输入、执行端或请求上限已变化，请重新确认。")
         );
+        let order = current.order().iter().copied().collect::<VecDeque<_>>();
         for &i in &order {
             let name = text(&self.batch.slots[i]["agent"]);
             ensure!(
@@ -142,7 +142,7 @@ impl Queue {
         agents: &[Agent],
     ) -> Result<()> {
         let pass = screen.cumulative_pass_nr();
-        if self.job.is_some()
+        if (self.job.is_some() || self.approval.is_some() || self.accept_tools)
             && (pass > self.last_pass.saturating_add(1)
                 || self.runners.iter().any(|a| !agents.contains(a)))
         {

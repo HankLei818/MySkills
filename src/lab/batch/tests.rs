@@ -49,7 +49,122 @@ impl Fixture {
     fn open(&self) -> Result<Batch> {
         prepare(self.root.path(), &self.skills, "old", &self.uid, &[])
     }
+
+    fn version_pair() -> Result<Self> {
+        let mut f = Self::new(false)?;
+        let status = f.call("status", json!({}))?;
+        let ids = list(&status["cases"])
+            .iter()
+            .filter(|c| matches!(value(&c["name"]), "verify" | "draft"))
+            .map(|c| value(&c["uid"]))
+            .collect::<Vec<_>>();
+        assert_eq!(ids.len(), 2);
+        let mut plan = json!({
+            "name":"Version check", "model":MODEL, "environment":ENVIRONMENT,
+            "comparison":VERSION, "agents":["Codex"], "cases":ids, "repeat":2, "timeout":60,
+            "caseRoles":{(ids[0]):"fix",(ids[1]):"guard"},
+            "version":f.skills[0]["version"], "candidateId":"draft",
+            "candidateVersion":f.skills[1]["version"]
+        });
+        for invalid in [json!(0), json!(9), json!(-1), json!("3")] {
+            plan["batchLimit"] = invalid;
+            assert!(f.call("plan", plan.clone()).is_err());
+        }
+        plan["batchLimit"] = json!(3);
+        f.uid = value(&f.call("plan", plan)?["plan"]["uid"]).to_owned();
+        Ok(f)
+    }
 }
+
+#[test]
+fn a_cancelled_preview_then_three_and_five_requests_never_resend() -> Result<()> {
+    let f = Fixture::version_pair()?;
+    let stop = AtomicBool::new(true);
+    let queue = f.open()?;
+    assert_eq!(queue.plan["batchLimit"], 3);
+    let first = queue.approval(3)?;
+    assert_eq!(first.order(), [0, 1, 2]);
+    assert_eq!(first.budget(), budget(2, 1, 2, 3));
+    assert_eq!((first.budget().now, first.budget().remaining), (3, 5));
+    assert!(queue.approval(0).is_err());
+    assert!(queue.approval(9).is_err());
+    assert!(queue.simulate(0, &stop, "not sent").is_err());
+    assert_eq!(f.open()?.budget(0).processed, 0);
+    stop.store(false, Ordering::Release);
+    assert_eq!(first, f.open()?.approval(3)?);
+    for &index in first.order() {
+        queue.simulate(index, &stop, "answer")?;
+    }
+    let resumed = f.open()?;
+    let state = resumed.budget(3);
+    assert_eq!((state.processed, state.sent, state.pending), (3, 3, 5));
+    assert_eq!(
+        resumed.budget(3usize.saturating_sub(state.processed)).now,
+        0
+    );
+    assert_ne!(resumed.approval(3)?, first);
+    assert!(resumed.simulate(0, &stop, "retry").is_err());
+    let last = resumed.approval(5)?;
+    assert_eq!(last.order(), [3, 4, 5, 6, 7]);
+    for &index in last.order() {
+        resumed.simulate(index, &stop, "answer")?;
+    }
+    let finished = f.open()?;
+    let state = finished.budget(8);
+    assert_eq!(
+        (
+            state.processed,
+            state.sent,
+            state.pending,
+            state.now,
+            state.remaining
+        ),
+        (8, 8, 0, 0, 0)
+    );
+    assert!(finished.approval(1).is_err());
+    Ok(())
+}
+
+#[test]
+fn approval_binds_model_draft_mode_outgoing_fields_execution_order_and_limit() -> Result<()> {
+    let f = Fixture::version_pair()?;
+    let queue = f.open()?;
+    let first = queue.approval(3)?;
+    assert_ne!(first, queue.approval(2)?);
+    for key in [
+        "model",
+        "candidateId",
+        "candidateVersion",
+        "execution",
+        "recipe",
+        "environment",
+    ] {
+        let mut changed = queue.clone();
+        changed.plan[key] = json!("new value");
+        assert!(changed.approval(3).is_err(), "{key}");
+    }
+    let mut changed = queue.clone();
+    changed.inputs[2].push_str(" UNAPPROVED");
+    assert!(changed.approval(3).is_err());
+    let mut changed = queue.clone();
+    changed.slots.swap(1, 2);
+    assert!(changed.approval(3).is_err());
+    let mut changed = queue.clone();
+    changed.runners.insert(
+        "Codex".into(),
+        (
+            Agent {
+                kind: Kind::Codex,
+                path: PathBuf::from("fake-cli"),
+            },
+            "new-identity".into(),
+        ),
+    );
+    assert_ne!(first, changed.approval(3)?);
+    assert!(!format!("{first:?}").contains("KEEP_THIS_RUBRIC_PRIVATE"));
+    Ok(())
+}
+
 #[test]
 fn matrix_records_exact_inputs_and_restarts_without_repeating_or_storing_answers() -> Result<()> {
     let f = Fixture::new(false)?;
@@ -142,6 +257,9 @@ fn crash_or_inflight_call_never_turns_into_pending_and_must_be_resolved() -> Res
     }
     let reopened = f.open()?;
     assert_eq!(reopened.slots[0]["status"], "running");
+    let budget = reopened.budget(3);
+    assert_eq!((budget.uncertain, budget.pending, budget.now), (1, 23, 0));
+    assert!(reopened.approval(3).is_err());
     assert!(reopened.simulate(0, &stop, "retry").is_err());
     assert!(reopened.simulate(1, &stop, "skip").is_err());
     assert!(reopened.grade(0, "pass", "invented answer").is_err());
@@ -155,6 +273,17 @@ fn crash_or_inflight_call_never_turns_into_pending_and_must_be_resolved() -> Res
     for i in 2..24 {
         paused.grade(i, "unknown", "主动跳过")?;
     }
+    let recorded = f.open()?.budget(24);
+    assert_eq!(
+        (
+            recorded.processed,
+            recorded.sent,
+            recorded.uncertain,
+            recorded.cancelled,
+            recorded.pending
+        ),
+        (24, 1, 1, 22, 0)
+    );
     let report = paused.finish()?;
     assert_eq!(report["pairs"][1]["on"]["sent"], false);
     assert!(report["pairs"][1]["on"]["input"].is_null());
@@ -202,6 +331,15 @@ fn timeout_login_cancellation_and_discovery_failures_are_separate_terminal_resul
         .is_err()
     );
     assert_eq!(f.open()?.slots[7]["errorKind"], "cancelled");
+    let state = f.open()?.budget(24);
+    assert_eq!(
+        (state.processed, state.uncertain, state.sent, state.pending),
+        (8, 7, 1, 16)
+    );
+    assert_eq!(
+        f.open()?.budget(8usize.saturating_sub(state.processed)).now,
+        0
+    );
     Ok(())
 }
 

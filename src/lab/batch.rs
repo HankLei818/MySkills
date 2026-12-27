@@ -20,6 +20,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod requests;
+pub(super) use requests::validate_limit;
+pub use requests::{Approval, Budget, budget};
 mod storage;
 use storage::{Archive, Lease};
 
@@ -70,6 +73,9 @@ pub fn prepare(data: &Path, skills: &[V], id: &str, uid: &str, agents: &[Agent])
         plan["slotCount"] == spec.len(),
         "计划执行位置已变化，请重新核对"
     );
+    if let Some(limit) = plan.get("batchLimit") {
+        validate_limit(limit, spec.len() as u64)?;
+    }
     let inputs = lab_agent::build_many(&plan, &spec, &selected, id)?;
     let receipts = inputs
         .iter()

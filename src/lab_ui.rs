@@ -309,6 +309,7 @@ struct Setup {
     environment: String,
     cases: Vec<String>,
     grouping: coverage::Grouping,
+    batch_limit: Option<usize>,
     repeat: i64,
     timeout: i64,
     comparison: String,
@@ -1294,6 +1295,9 @@ impl LabUi {
         let version = !self.next_draft.is_empty() && previous.is_null();
         self.setup = Some(Setup {
             grouping: coverage::Grouping::from_plan(&previous),
+            batch_limit: previous["batchLimit"]
+                .as_u64()
+                .and_then(|n| n.try_into().ok()),
             name: msg!("{}复测", text(&skill["slug"])),
             local,
             workflow,
@@ -1567,9 +1571,15 @@ impl LabUi {
             self.message.clear();
             return Ok(());
         }
+        let estimate = s.request_plan(ui);
         let agents = s.selected_agents();
         let batch = s.local
-            && (s.batch || s.workflow || s.cases.len() > 1 || agents.len() > 1 || s.repeat > 1);
+            && (s.batch
+                || s.workflow
+                || s.cases.len() > 1
+                || agents.len() > 1
+                || s.repeat > 1
+                || estimate.remaining > 0);
         let (model, environment) = if s.local {
             (lab_agent::MODEL, lab_agent::ENVIRONMENT)
         } else {
@@ -1584,18 +1594,6 @@ impl LabUi {
         } else {
             &s.question
         };
-        let requests = agents.len() * s.cases.len() * s.repeat as usize * 2;
-        ui.label(heading(
-            ui,
-            msg!(
-                "{} 个用例 × {} 个 Agent × 2 组 × {} 次　共 {requests} 次运行",
-                s.cases.len(),
-                agents.len(),
-                s.repeat,
-                requests
-            ),
-            16.,
-        ));
         if s.local {
             caption(
                 ui,
@@ -1652,6 +1650,9 @@ impl LabUi {
             });
             if paired {
                 body["caseRoles"] = json!(s.grouping.roles);
+            }
+            if batch && s.batch_limit.is_some() {
+                body["batchLimit"] = json!(estimate.now);
             }
             let plan = ctx.call("plan", body)?;
             self.next_draft.clear();

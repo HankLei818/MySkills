@@ -136,6 +136,8 @@ Open **Rechecks** and select **Recheck location**. MySkills verifies that one pa
 4. **Try both versions.** In **Experiments**, choose **Verify a change**. Add a **Fix case** for the failure and a **Regression case** for something that already works. For example, fix the missing total on a populated table and check that an empty table still has column headings. Changing a case ID or repeating the same task and criteria won’t count twice. Use **Explore** to try just one case.
 5. **Install or upgrade.** Preview destinations in **Install & deploy**. Install to empty locations or choose the explicit upgrade flow for eligible, unchanged copies. Review the backup and receipt. Inspect **Changes & rollback** for interrupted actions or rollback. A report does not deploy a draft.
 
+Before sending, check the total and set the **Batch limit**. Two cases on one agent, two versions and two repeats take eight requests. A limit of three leaves five for later. Cancel before sending to use none. If you stop a running batch, check each receipt before continuing. A request that already left your machine may count against your quota.
+
 Check **Compare agents** before you run a plan. Codex and Pi support text trials with tools disabled. FreeHand runs its usual workflow with its own tools and instructions. For a test that requires scripts or tool calls, review the exported JSON plan, run it in an isolated environment, then import the results.
 
 ### Optional network features

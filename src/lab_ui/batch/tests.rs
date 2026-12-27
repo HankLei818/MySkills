@@ -73,7 +73,7 @@ fn reviewed_queue_never_replays_finished_slots_on_resume() -> Result<()> {
             .iter()
             .all(|s| !s.contains("DO_NOT_INCLUDE") && !s.contains("先回读再验收"))
     );
-    assert!(!q.approved);
+    assert!(q.approval.is_none());
     frame(&screen, &mut view, &ctx, 520., vec![]);
     press(&mut view, "确认发送 24 项");
     let q = view.queue.as_mut().unwrap();
@@ -97,7 +97,7 @@ fn reviewed_queue_never_replays_finished_slots_on_resume() -> Result<()> {
     let q = view.queue.as_mut().unwrap();
     q.simulate = true;
     q.budget = 2;
-    assert!(!q.approved && q.selected == 1);
+    assert!(q.approval.is_none() && q.selected == 1);
     press(&mut view, "已核对输入、执行端和请求预算");
     press(&mut view, "确认发送 2 项");
     await_worker(&screen, &mut view, &ctx);
@@ -153,7 +153,7 @@ fn workflow_demands_separate_consent_and_never_draws_controlled_rates() -> Resul
     let q = view.queue.as_mut().unwrap();
     assert_eq!(q.batch.plan["agents"], json!(["FreeHand"]));
     assert_eq!(q.batch.plan["workflow"], true);
-    q.approved = true;
+    q.approval = Some(q.batch.approval(q.budget)?);
     assert!(q.approved_order(&view.agents).is_err());
     q.accept_tools = true;
     assert_eq!(q.approved_order(&view.agents)?, VecDeque::from([0, 1]));
@@ -202,5 +202,106 @@ fn external_switch_freezes_the_actual_question() -> Result<()> {
         assert_eq!(plan["question"], question);
         assert!(view.queue.is_none() && view.session.is_none());
     }
+    Ok(())
+}
+
+#[test]
+fn a_smaller_batch_requires_new_consent_and_leaves_the_other_five_pending() -> Result<()> {
+    let (dir, skills, agent, _) = fixture(lab::SWITCH)?;
+    let ctx = Workspace {
+        data: dir.path(),
+        skills: &skills,
+        selected: "old",
+    };
+    let extra=ctx.call("save",json!({"name":"empty table","task":"return the columns","rule":"preserve all column names"}))?;
+    ctx.call(
+        "freeze",
+        json!({"uid":extra["case"]["uid"],"rev":1,"reviewed":true}),
+    )?;
+    let screen = egui::Context::default();
+    let mut view = select(&screen, &ctx, agent)?;
+    let press = |view: &mut LabUi, caption: &str| click(&screen, view, &ctx, caption);
+    let preview = |view: &mut LabUi, agents: usize, repeat: usize, pending: usize| {
+        let labels = frame(&screen, view, &ctx, 520., vec![]);
+        for expected in [
+            msg!(
+                "{} 个用例 × {} 个 Agent × 2 组 × {} 次　共 {requests} 次运行",
+                2,
+                agents,
+                repeat,
+                pending
+            ),
+            msg!("本批 {} 次 · 批后剩余 {} 次", 3, pending - 3),
+        ] {
+            assert!(
+                labels.iter().any(|(label, _)| label == &expected),
+                "{expected}"
+            );
+        }
+    };
+    press(&mut view, "全选");
+    view.setup.as_mut().unwrap().batch_limit = Some(3);
+    preview(&mut view, 1, 1, 4);
+    view.setup.as_mut().unwrap().repeat = 2;
+    preview(&mut view, 1, 2, 8);
+    press(&mut view, "Pi");
+    preview(&mut view, 2, 2, 16);
+    press(&mut view, "Pi");
+    preview(&mut view, 1, 2, 8);
+    press(&mut view, "保存并预览输入");
+    let q = view.queue.as_mut().unwrap();
+    q.simulate = true;
+    assert_eq!(q.batch.plan["batchLimit"], 3);
+    assert_eq!(q.budget, 3);
+    assert_eq!(q.batch.budget(q.budget), lab::budget(2, 1, 2, 3));
+    for locale in crate::i18n::Locale::ALL {
+        crate::i18n::in_locale(locale, || {
+            frame(&screen, &mut view, &ctx, 480., vec![]);
+        });
+    }
+
+    let consent = "已核对输入、执行端和请求预算";
+    press(&mut view, consent);
+    press(&mut view, "取消本批");
+    press(&mut view, "确认发送 3 项");
+    let q = view.queue.as_ref().unwrap();
+    assert!(q.job.is_none() && q.approval.is_none());
+    assert_eq!(q.batch.budget(3).processed, 0);
+    press(&mut view, consent);
+    press(&mut view, "刷新进度");
+    assert!(view.queue.as_ref().unwrap().approval.is_none());
+    press(&mut view, consent);
+    press(&mut view, "全部");
+    let q = view.queue.as_mut().unwrap();
+    assert_eq!(q.budget, 8);
+    assert!(q.approval.is_none());
+    assert_eq!(q.batch.budget(8).processed, 0);
+    q.budget = 3;
+    press(&mut view, consent);
+    let q = view.queue.as_mut().unwrap();
+    assert_eq!(q.approved_order(&view.agents)?, VecDeque::from([0, 1, 2]));
+    let original = q.batch.clone();
+    for key in ["model", "candidateVersion", "workflow", "environment"] {
+        Arc::make_mut(&mut q.batch).plan[key] = json!("changed");
+        assert!(q.approved_order(&view.agents).is_err(), "{key}");
+        q.batch = original.clone();
+    }
+    Arc::make_mut(&mut q.batch).inputs[0].push('!');
+    assert!(q.approved_order(&view.agents).is_err());
+    q.batch = original;
+    q.budget = 4;
+    assert!(q.approved_order(&view.agents).is_err());
+    q.pause(false);
+    assert!(q.approval.is_none() && q.job.is_none());
+    assert_eq!(q.batch.budget(4).processed, 0);
+    q.budget = 3;
+    press(&mut view, consent);
+    press(&mut view, "确认发送 3 项");
+    await_worker(&screen, &mut view, &ctx);
+    let q = view.queue.as_ref().unwrap();
+    let done = q.batch.budget(q.budget);
+    assert_eq!((done.sent, done.pending, done.uncertain), (3, 5, 0));
+    assert!(q.approval.is_none() && q.remaining.is_empty());
+    assert!(q.approved_order(&view.agents).is_err());
     Ok(())
 }

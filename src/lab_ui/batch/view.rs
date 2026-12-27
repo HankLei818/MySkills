@@ -96,32 +96,25 @@ impl Queue {
     }
 
     fn confirm(&mut self, ui: &mut Ui, pending: usize) -> bool {
-        let plan = &self.batch.plan;
-        let seconds = plan["timeout"].as_u64().unwrap_or_default();
+        let seconds = self.batch.plan["timeout"].as_u64().unwrap_or_default();
         let mut run = false;
-        let workflow = plan["workflow"] == true;
+        let workflow = self.batch.plan["workflow"] == true;
         if workflow {
             ui.colored_label(pal().warn, tr(WORKFLOW_NOTICE));
         }
+        if let Some(limit) = budget::adjust(ui, self.budget, pending) {
+            self.budget = limit;
+            self.clear_approval();
+        }
+        let estimate = self.batch.budget(self.budget);
         ui.horizontal_wrapped(|ui| {
-            ui.label(heading(ui, tr("本轮预算"), 15.));
-            if ui
-                .add(
-                    egui::DragValue::new(&mut self.budget)
-                        .range(1..=pending)
-                        .suffix(tr(" 次请求")),
-                )
-                .changed()
-            {
-                self.approved = false;
-                self.accept_tools = false;
-            }
+            budget::split(ui, estimate);
             caption(
                 ui,
                 msg!(
                     "并发 1 · 单次 {seconds} 秒 · 超时合计 {} 秒",
                     seconds,
-                    self.budget as u64 * seconds
+                    estimate.now as u64 * seconds
                 ),
             );
         });
@@ -156,18 +149,47 @@ impl Queue {
                 tr("部分计划端暂不可用。可调整预算，或连接后刷新进度。"),
             );
         }
-        if workflow {
-            ui.checkbox(
-                &mut self.accept_tools,
-                tr("确认使用 FreeHand 普通模式，接受工具权限与历史记录"),
-            );
+        if workflow
+            && ui
+                .checkbox(
+                    &mut self.accept_tools,
+                    tr("确认使用 FreeHand 普通模式，接受工具权限与历史记录"),
+                )
+                .changed()
+        {
+            self.approval = None;
         }
         ui.horizontal_wrapped(|ui| {
-            ui.checkbox(&mut self.approved, tr("已核对输入、执行端和请求预算"));
-            let ok = ready && self.approved && (!workflow || self.accept_tools);
+            let mut checked = self.approval.is_some();
+            let can_approve = ready && (!workflow || self.accept_tools);
+            if ui
+                .add_enabled(
+                    can_approve,
+                    egui::Checkbox::new(&mut checked, tr("已核对输入、执行端和请求预算")),
+                )
+                .changed()
+            {
+                self.notice.clear();
+                self.approval = if checked {
+                    self.batch
+                        .approval(self.budget)
+                        .map_err(|error| {
+                            self.notice = tr(&error.to_string()).to_owned();
+                        })
+                        .ok()
+                } else {
+                    None
+                };
+            }
+            let ok = can_approve && self.approval.is_some();
             run = ui
-                .add_enabled_ui(ok, |ui| primary(ui, &msg!("确认发送 {} 项", self.budget)))
+                .add_enabled_ui(ok, |ui| primary(ui, &msg!("确认发送 {} 项", estimate.now)))
                 .inner;
+            if self.approval.is_some() && link(ui, tr("取消本批")) {
+                self.clear_approval();
+                self.notice = tr("本批已取消，未发送请求。").into();
+                run = false;
+            }
         });
         run
     }
@@ -261,6 +283,7 @@ impl Queue {
                     action = Some(Action::Refresh);
                 }
                 if link(ui, tr("返回待完成")) {
+                    self.clear_approval();
                     if self.answers.iter().any(Option::is_some) {
                         self.leave = true;
                     } else {
@@ -286,6 +309,21 @@ impl Queue {
                 self.selected = next;
             }
         });
+        if !active && !self.stale {
+            let estimate = self.batch.budget(self.budget);
+            budget::formula(ui, estimate, lab::comparison(&self.batch.plan));
+            if estimate.processed > 0 {
+                caption(
+                    ui,
+                    msg!(
+                        "已收到回执 {} 次 · 发送前取消 {} 次 · 是否发出待核实 {} 次",
+                        estimate.sent,
+                        estimate.cancelled,
+                        estimate.uncertain
+                    ),
+                );
+            }
+        }
         if !self.notice.is_empty() {
             ui.colored_label(pal().accent, tr(&self.notice));
         }

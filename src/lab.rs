@@ -11,6 +11,7 @@ pub mod analysis;
 pub mod batch;
 pub mod cases;
 pub mod database;
+pub use batch::{Budget, budget};
 
 const FORMAT: &str = "myskills.pairs/v1";
 const VARIANTS: &str = "myskills.pairs/v2";
@@ -596,7 +597,13 @@ pub fn handle(action: &str, body: &V, data: &Path, skills: &[V]) -> Result<V> {
                 {
                     plan["batch"] = json!(true);
                     plan["slotCount"] = json!(
-                        2 * cases.len() * agents.len() * plan["repeat"].as_u64().unwrap() as usize
+                        budget(
+                            cases.len(),
+                            agents.len(),
+                            plan["repeat"].as_u64().unwrap() as usize,
+                            0
+                        )
+                        .total
                     );
                     if plan["question"].is_null() {
                         plan["question"] = json!(if kind == SWITCH { "instruction" } else { kind });
@@ -607,6 +614,11 @@ pub fn handle(action: &str, body: &V, data: &Path, skills: &[V]) -> Result<V> {
                     body["batch"] != true && !workflow,
                     "请使用本机实验的模型和环境预设，外部执行不进入本机队列"
                 );
+            }
+            if let Some(limit) = body.get("batchLimit") {
+                ensure!(plan["batch"] == true, "仅本机批量实验可以设置请求上限");
+                batch::validate_limit(limit, plan["slotCount"].as_u64().unwrap_or(0))?;
+                plan["batchLimit"] = limit.clone();
             }
             if kind == VERSION {
                 let candidate = skills
