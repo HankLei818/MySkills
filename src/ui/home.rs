@@ -3,6 +3,8 @@ use chrono::{Datelike, NaiveDate};
 use myskills::i18n::{msg, tr};
 mod activity;
 mod details;
+#[cfg(test)]
+mod tests;
 use activity::{Day, EventRef, Metric, PERIODS, UNKNOWN, WindowData};
 use myskills::lab::database;
 #[derive(Default)]

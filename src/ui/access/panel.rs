@@ -48,7 +48,7 @@ pub(super) fn toggle(ui: &Ui, at: Pos2, key: &str, label: &str, on: bool, enable
     }
     enabled && res.on_hover_cursor(CursorIcon::PointingHand).clicked()
 }
-fn action_width(p: &Painter, label: &str, icon: bool) -> f32 {
+pub(super) fn action_width(p: &Painter, label: &str, icon: bool) -> f32 {
     let text = p.layout_no_wrap(label.into(), FontId::new(14., medium()), pal().text);
     text.size().x + if icon { 40. } else { 16. }
 }
@@ -85,7 +85,17 @@ pub(super) fn action(
     p.galley(center - text.size() * 0.5, text, color);
     res.clicked()
 }
-pub(super) fn badge(p: &Painter, at: Pos2, state: State, label: &str, size: f32) {
+// Space from the centre of the status icon to the end of its caption.
+pub(super) fn badge_width(p: &Painter, label: &str) -> f32 {
+    12. + p
+        .layout_no_wrap(label.into(), FontId::proportional(13.), pal().text)
+        .size()
+        .x
+        .ceil()
+}
+
+pub(super) fn badge(ui: &Ui, at: Pos2, state: State, label: &str, right: f32) {
+    let p = ui.painter();
     let c = match state {
         State::Ready => pal().accent,
         State::Off | State::Missing => pal().muted,
@@ -121,13 +131,18 @@ pub(super) fn badge(p: &Painter, at: Pos2, state: State, label: &str, size: f32)
         }
     }
     if !label.is_empty() {
-        p.text(
-            at + vec2(12., 0.),
-            Align2::LEFT_CENTER,
-            label,
-            FontId::proportional(size),
-            c,
-        );
+        let x = at.x + 12.;
+        let text = clipped(p, label, FontId::proportional(13.), c, (right - x).max(1.));
+        let origin = pos2(x, at.y - text.size().y / 2.);
+        if text.elided {
+            ui.interact(
+                Rect::from_min_size(origin, text.size()),
+                ui.id().with(("access-badge", label, at.y.to_bits())),
+                Sense::hover(),
+            )
+            .on_hover_text(label);
+        }
+        p.galley(origin, text, c);
     }
 }
 fn thousands(n: usize) -> String {
@@ -303,7 +318,13 @@ fn section_row(ui: &Ui, rect: Rect, g: Group, cfg: &mut V, access: &mut AccessUi
         pal().text,
     );
     let (state, cap) = row_status(access, g, cfg);
-    badge(p, label.right_center() + vec2(21., 0.), state, &cap, 13.);
+    badge(
+        ui,
+        label.right_center() + vec2(21., 0.),
+        state,
+        &cap,
+        choose.left() - 8.,
+    );
     p.galley(pos + vec2(0., 17.5), desc, pal().muted);
     if action(ui, choose, caption, ("open-sources", g), None, pal().muted) {
         access.popup = Some(Popup::Sources(g))
@@ -322,33 +343,30 @@ fn section_row(ui: &Ui, rect: Rect, g: Group, cfg: &mut V, access: &mut AccessUi
 }
 pub(super) fn issue_button(ui: &Ui, r: Rect, s: &Source) -> bool {
     let title = source_title(s);
-    let res = hit(
-        ui,
-        r,
-        ("fix", &s.id),
-        &format!("{title} · {}", tr(s.state.label())),
-    );
+    let status = tr(s.state.label());
+    let label = format!("{title} · {status}");
+    let res = hit(ui, r, ("fix", &s.id), &label);
     let p = ui.painter();
     if res.hovered() {
         p.rect_filled(r, 7, pal().blend(pal().warn, 0.08));
     }
+    let right = r.right() - 22.;
+    let at = pos2(
+        right - badge_width(p, status).max(84.).min(r.width() * 0.52),
+        r.center().y,
+    );
     let t = clipped(
         p,
         &title,
         FontId::proportional(13.),
         pal().text,
-        r.width() - 125.,
+        (at.x - r.left() - 18.).max(1.),
     );
     p.galley(r.left_center() - vec2(0., t.size().y / 2.), t, pal().text);
-    badge(
-        p,
-        r.right_center() - vec2(106., 0.),
-        s.state,
-        tr(s.state.label()),
-        13.,
-    );
+    badge(ui, at, s.state, status, right);
     glyph(p, r.right_center() - vec2(8., 0.), Glyph::Next, pal().muted);
-    res.on_hover_text(s.path.display().to_string()).clicked()
+    res.on_hover_text(format!("{label}\n{}", s.path.display()))
+        .clicked()
 }
 fn attention(ui: &mut Ui, access: &mut AccessUi, cfg: &V, compact: bool) {
     let Some(report) = access.report.as_ref() else {
@@ -373,8 +391,14 @@ fn attention(ui: &mut Ui, access: &mut AccessUi, cfg: &V, compact: bool) {
     p.rect_filled(area, 13, pal().blend(pal().warn, 0.08));
     let r = area.shrink2(vec2(18., 8.));
     let head = Rect::from_min_size(r.min, vec2(r.width(), 32.));
-    badge(p, head.left_center() + vec2(7., 0.), State::Denied, "", 13.);
-    p.text(
+    badge(
+        ui,
+        head.left_center() + vec2(7., 0.),
+        State::Denied,
+        "",
+        head.right(),
+    );
+    let heading = p.text(
         head.left_center() + vec2(23., 0.),
         Align2::LEFT_CENTER,
         msg!("{n} 个来源需要处理", n),
@@ -395,7 +419,7 @@ fn attention(ui: &mut Ui, access: &mut AccessUi, cfg: &V, compact: bool) {
             Rect::from_min_size(r.min + vec2(0., 32. + 36. * i as f32), vec2(r.width(), 36.));
         if single {
             line = head;
-            line.min.x += 165.;
+            line.min.x = heading.right() + 18.;
         }
         if issue_button(ui, line, s) {
             access.popup = Some(Popup::Repair((*s).clone()));
@@ -512,13 +536,14 @@ fn folder_row(ui: &Ui, r: Rect, db: &Store, cfg: &mut V, path: &str, access: &mu
     );
     let s = access.report.as_ref().and_then(|rep| rep.find(&id));
     let pos = r.left_center() + vec2(41., 12.);
-    if !enabled {
-        badge(p, pos, State::Off, tr("已停用"), 13.);
+    let (status, label) = if !enabled {
+        (State::Off, tr("已停用"))
     } else if let Some(s) = s {
-        badge(p, pos, s.state, tr(s.state.label()), 13.);
+        (s.state, tr(s.state.label()))
     } else {
-        badge(p, pos, State::Missing, tr("待检查"), 13.);
-    }
+        (State::Missing, tr("待检查"))
+    };
+    badge(ui, pos, status, label, r.right() - 108.);
     if toggle(
         ui,
         r.right_center() - vec2(70., 0.),

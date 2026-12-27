@@ -100,15 +100,11 @@ const CAUSES: [&str; 7] = [
     "无异常",
 ];
 fn choose(ui: &mut Ui, k: &str, v: &mut usize, options: &[&str]) {
-    ui.horizontal(|ui| {
-        ui.label(k);
-        ComboBox::from_id_salt(k)
-            .selected_text(options[*v])
-            .show_ui(ui, |ui| {
-                for (i, o) in options.iter().enumerate() {
-                    ui.selectable_value(v, i, *o);
-                }
-            });
+    ui.label(k);
+    bounded_combo(ui, k, options[*v], ui.available_width(), |ui| {
+        for (i, o) in options.iter().enumerate() {
+            ui.selectable_value(v, i, *o);
+        }
     });
 }
 fn edit(ui: &mut Ui, s: &mut String, label: &str) {

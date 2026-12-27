@@ -207,7 +207,9 @@ impl App {
                 );
                 let color = [pal().muted, pal().accent, pal().bad][rating];
                 let label = [tr("待核验"), tr("通过"), tr("未通过")][rating];
-                let badge = Rect::from_center_size(pos2(end - 29., y), vec2(58., 24.));
+                let verdict = p.layout_no_wrap(label.into(), FontId::proportional(12.), color);
+                let width = (verdict.size().x + 16.).max(58.);
+                let badge = Rect::from_center_size(pos2(end - width * 0.5, y), vec2(width, 24.));
                 p.rect_filled(
                     badge,
                     6,
@@ -217,26 +219,19 @@ impl App {
                         color.gamma_multiply(0.11)
                     },
                 );
-                p.text(
-                    badge.center(),
-                    Align2::CENTER_CENTER,
-                    label,
-                    FontId::proportional(12.),
-                    color,
-                );
-                end -= 74.;
+                p.galley(badge.center() - verdict.size() * 0.5, verdict, color);
                 let signal = msg!("{} 条事件", sample.count);
-                p.text(
-                    pos2(end, y),
+                let count = p.text(
+                    pos2(badge.left() - 16., y),
                     Align2::RIGHT_CENTER,
                     signal,
                     FontId::proportional(12.),
                     pal().muted,
                 );
-                end -= 78.;
+                end = count.left() - 16.;
                 let failed = sample.failure.is_some();
                 if r.width() > 480. {
-                    p.text(
+                    let signal = p.text(
                         pos2(end, y),
                         Align2::RIGHT_CENTER,
                         if sample.recovered.is_some() {
@@ -255,7 +250,7 @@ impl App {
                             pal().muted
                         },
                     );
-                    end -= 78.;
+                    end = signal.left() - 16.;
                 }
                 let a = r.left() + 47.;
                 for (title, face, c, dy) in [

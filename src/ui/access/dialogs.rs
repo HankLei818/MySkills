@@ -1,4 +1,4 @@
-use super::panel::{action, badge, hit, issue_button, row, toggle};
+use super::panel::{action, action_width, badge, badge_width, hit, issue_button, row, toggle};
 use super::*;
 use myskills::i18n::{msg, tr};
 
@@ -25,26 +25,23 @@ fn source_block(
             );
             glyph(p, icon, Glyph::Folder, pal().accent);
             let at = r.left_center() + vec2(46., 0.);
+            let state = state.unwrap_or(State::Missing);
+            let caption = if extra.is_empty() {
+                tr(state.label())
+            } else {
+                extra
+            };
+            let width = badge_width(p, caption).max(83.).min(r.width() * 0.5);
+            let status = r.right_center() - vec2(width, 10.);
             let text = clipped(
                 p,
                 title,
                 FontId::new(14., medium()),
                 pal().text,
-                r.width() - 147.,
+                (status.x - at.x - 18.).max(1.),
             );
             p.galley(at - vec2(0., 10. + text.size().y / 2.), text, pal().text);
-            let state = state.unwrap_or(State::Missing);
-            badge(
-                p,
-                r.right_center() - vec2(83., 10.),
-                state,
-                if extra.is_empty() {
-                    tr(state.label())
-                } else {
-                    extra
-                },
-                13.,
-            );
+            badge(ui, status, state, caption, r.right());
             let label = display_path(db, &path.to_string_lossy());
             let g = clipped(
                 p,
@@ -56,7 +53,10 @@ fn source_block(
             p.galley(at + vec2(0., 12. - g.size().y / 2.), g, pal().muted);
             let click = hit(ui, r, "copy-path", tr("复制目录路径"));
             if click
-                .on_hover_text(msg!("{label}\n点击复制完整路径", label))
+                .on_hover_text(format!(
+                    "{title} · {caption}\n{}",
+                    msg!("{label}\n点击复制完整路径", label)
+                ))
                 .clicked()
             {
                 ui.ctx().copy_text(path.display().to_string());
@@ -210,19 +210,36 @@ fn source_row(ui: &mut Ui, src: &Source, group: Group, db: &Store, cfg: &mut V) 
         &src.name
     };
     let title = at + vec2(24., -11.);
-    p.text(
-        title,
-        Align2::LEFT_CENTER,
+    let state = if on { src.state } else { State::Off };
+    let caption = if key == "skills|源码库" && !enabled {
+        tr("项目未开启")
+    } else if on && state == State::Off {
+        tr("待检查")
+    } else {
+        tr(state.label())
+    };
+    let width = if state.issue() {
+        action_width(p, caption, false)
+    } else {
+        badge_width(p, caption)
+    }
+    .max(82.)
+    .min(r.width() * 0.46);
+    let right = r.right() - 56.;
+    let action_at = pos2(right - width, r.center().y);
+    let click = Rect::from_min_max(
+        pos2(title.x, r.top() + 9.),
+        pos2(action_at.x - 18., r.bottom() - 9.),
+    );
+    let text = clipped(
+        p,
         label,
         FontId::new(14., medium()),
         pal().text,
+        click.width(),
     );
-    let state = if on { src.state } else { State::Off };
-    let action_at = r.right_center() - vec2(138., 0.);
-    let click = Rect::from_min_max(
-        pos2(title.x, r.top() + 9.),
-        pos2(action_at.x - 10., r.bottom() - 9.),
-    );
+    let short_title = text.elided;
+    p.galley(title - vec2(0., text.size().y / 2.), text, pal().text);
     let mut hint = display_path(db, &src.path.to_string_lossy());
     if src.paths.len() > 1 {
         hint = msg!("{} 处 · {hint}", src.paths.len(), hint);
@@ -246,6 +263,9 @@ fn source_row(ui: &mut Ui, src: &Source, group: Group, db: &Store, cfg: &mut V) 
     if select
         .on_hover_ui(|ui| {
             ui.set_max_width(470.);
+            if short_title {
+                ui.label(label);
+            }
             ui.label(tr("点击复制完整路径"));
             for path in src.paths.iter().take(6) {
                 muted(ui, display_path(db, &path.to_string_lossy()));
@@ -261,8 +281,8 @@ fn source_row(ui: &mut Ui, src: &Source, group: Group, db: &Store, cfg: &mut V) 
     if state.issue() {
         if action(
             ui,
-            Rect::from_center_size(action_at + vec2(38., 0.), vec2(84., 36.)),
-            tr(state.label()),
+            Rect::from_center_size(action_at + vec2(width / 2., 0.), vec2(width, 36.)),
+            caption,
             ("repair", key),
             None,
             pal().warn,
@@ -270,14 +290,7 @@ fn source_row(ui: &mut Ui, src: &Source, group: Group, db: &Store, cfg: &mut V) 
             return Some(Popup::Repair(src.clone()));
         }
     } else {
-        let caption = if key == "skills|源码库" && !enabled {
-            tr("项目未开启")
-        } else if on && state == State::Off {
-            tr("待检查")
-        } else {
-            tr(state.label())
-        };
-        badge(p, action_at, state, caption, 13.);
+        badge(ui, action_at, state, caption, right);
     }
     if toggle(
         ui,

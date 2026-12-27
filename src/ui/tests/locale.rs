@@ -125,3 +125,45 @@ fn compact_windows_keep_translated_navigation_and_actions_in_view() -> Result<()
     }
     Ok(())
 }
+
+#[test]
+fn translated_labels_leave_room_for_adjacent_actions_and_values() -> Result<()> {
+    fn separate(frame: FullOutput, a: &str, b: &str) {
+        let find = |label| {
+            frame
+                .shapes
+                .iter()
+                .rev()
+                .find_map(|s| {
+                    if let Shape::Text(t) = &s.shape
+                        && t.galley.text() == label
+                    {
+                        let ink = t.visual_bounding_rect();
+                        if s.clip_rect.intersects(ink) {
+                            return Some(ink);
+                        }
+                    }
+                    None
+                })
+                .unwrap_or_else(|| panic!("missing {label}"))
+        };
+        assert!(!find(a).intersects(find(b)), "{a} overlaps {b}");
+    }
+    let mut h = Harness::new()?;
+    for language in Locale::ALL {
+        h.app.shell.language = language;
+        h.size = vec2(960., 660.);
+        h.app.go(Page::Replay);
+        separate(h.settle(), tr("按会话归组"), tr("读取标题"));
+        h.app.open(Dialog::Review("alpha".into()));
+        separate(h.settle(), tr("未知"), tr("问题来源"));
+        h.app.dialog = Dialog::None;
+        h.size = vec2(1360., 868.);
+        h.app.go(Page::Labs);
+        separate(h.settle(), "A", tr("基准组"));
+        separate(h.settle(), "B", tr("候选组"));
+        h.app.go(Page::Compare);
+        separate(h.settle(), tr("推断读取"), &msg!("{} 条事件", 1));
+    }
+    Ok(())
+}

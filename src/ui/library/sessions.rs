@@ -193,7 +193,9 @@ impl App {
             .lib
             .session_view
             .layout(&self.threads, &rows, self.nav.flat_threads, open);
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
+            // Keep each control intact when the localized captions need a second row.
+            ui.style_mut().wrap_mode = Some(TextWrapMode::Extend);
             ui.add_space(6.);
             let mut grouped = !self.nav.flat_threads;
             if ui
@@ -213,10 +215,7 @@ impl App {
                         .color(pal().muted),
                 );
             }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.add_space(6.);
-                self.title_control(ui);
-            });
+            self.title_control(ui);
         });
         ui.separator();
         if rows.is_empty() {

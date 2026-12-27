@@ -350,15 +350,33 @@ impl App {
         if self.settings["assistant"].is_null() {
             selected = a.selected;
         }
-        let narrow = ui.available_width() < 640.;
-        let cols = if narrow { 2 } else { 4 };
-        let w = (ui.available_width() - 9. * (cols - 1) as f32) / cols as f32;
         let options = [
             Some(Kind::Codex),
             Some(Kind::FreeHand),
             Some(Kind::Pi),
             None,
         ];
+        let label = |option: Option<Kind>| option.map_or(tr("暂不启用"), Kind::name);
+        // Keep the badge, the translated label and the selection mark in separate slots.
+        let card_width = options
+            .into_iter()
+            .map(|option| {
+                ui.painter()
+                    .layout_no_wrap(label(option).into(), FontId::new(14.5, medium()), t.text)
+                    .size()
+                    .x
+                    + 78.
+            })
+            .fold(153., f32::max);
+        let narrow = ui.available_width() < card_width * 4. + 27.;
+        let cols = if !narrow {
+            4
+        } else if ui.available_width() >= card_width * 2. + 9. {
+            2
+        } else {
+            1
+        };
+        let w = (ui.available_width() - 9. * (cols - 1) as f32) / cols as f32;
         for (i, row) in options.chunks(cols).enumerate() {
             if i > 0 {
                 ui.add_space(9.);
@@ -366,7 +384,7 @@ impl App {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 9.;
                 for &option in row {
-                    let label = option.map_or(tr("暂不启用"), Kind::name);
+                    let label = label(option);
                     let state = option.map(|kind| a.status_for(kind));
                     let issue = state.is_some_and(Status::needs_fix);
                     let active = selected == option;
@@ -466,21 +484,24 @@ impl App {
             ui.add_space(7.);
         }
         let w = ui.available_width();
-        let button_width = if selected.is_none() {
-            0.
-        } else if issue {
-            136.
+        let action = if issue {
+            tr("查看处理方式")
         } else {
-            106.
+            tr("测试连接")
         };
+        let button_width = selected.map_or(0., |_| {
+            let text =
+                ui.painter()
+                    .layout_no_wrap(action.into(), FontId::proportional(14.), t.text);
+            (text.size().x + 2. * ui.spacing().button_padding.x).max(88.)
+                + ui.spacing().item_spacing.x
+        });
         ui.allocate_ui_with_layout(vec2(w, 38.), Layout::left_to_right(Align::Center), |ui| {
-            let mut width = w - button_width;
             if free && !narrow {
                 effort(ui, &mut quick);
-                width -= 166.;
             }
             ui.allocate_ui_with_layout(
-                vec2(width, 38.),
+                vec2((ui.available_width() - button_width).max(1.), 38.),
                 Layout::left_to_right(Align::Center),
                 |ui| {
                     ui.add(
@@ -498,17 +519,10 @@ impl App {
                     if ui
                         .add_enabled(
                             state != Some(Status::Searching),
-                            Button::new(
-                                RichText::new(if issue {
-                                    tr("查看处理方式")
-                                } else {
-                                    tr("测试连接")
-                                })
-                                .size(14.),
-                            )
-                            .fill(t.panel)
-                            .stroke(Stroke::new(1_f32, t.stroke))
-                            .min_size(vec2(88., 37.)),
+                            Button::new(RichText::new(action).size(14.))
+                                .fill(t.panel)
+                                .stroke(Stroke::new(1_f32, t.stroke))
+                                .min_size(vec2(88., 37.)),
                         )
                         .clicked()
                     {
@@ -590,13 +604,26 @@ fn expand(ui: &mut Ui, label: &str, detail: &str, open: &mut bool, height: f32) 
 }
 fn effort(ui: &mut Ui, quick: &mut bool) {
     let t = pal();
-    let r = ui.allocate_exact_size(vec2(156., 34.), Sense::hover()).0;
+    let modes = [(false, tr("普通模式")), (true, tr("快速模式"))];
+    let width = modes
+        .into_iter()
+        .map(|(_, name)| {
+            ui.painter()
+                .layout_no_wrap(name.into(), FontId::proportional(12.), t.text)
+                .size()
+                .x
+                + 16.
+        })
+        .fold(74., f32::max);
+    let r = ui
+        .allocate_exact_size(vec2(2. * width + 8., 34.), Sense::hover())
+        .0;
     let r = r.shrink(3.);
     ui.painter().rect_filled(r.expand(3.), 9, t.soft);
-    for (fast, name) in [(false, tr("普通模式")), (true, tr("快速模式"))] {
+    for (fast, name) in modes {
         let rect = Rect::from_min_size(
-            r.min + vec2(if fast { 76. } else { 0. }, 0.),
-            vec2(74., 28.),
+            r.min + vec2(if fast { width + 2. } else { 0. }, 0.),
+            vec2(width, 28.),
         );
         let response = ui.interact(rect, ui.id().with(name), Sense::click());
         focus(ui, &response);
@@ -619,6 +646,20 @@ fn effort(ui: &mut Ui, quick: &mut bool) {
     }
 }
 
+fn cell_text(p: &Painter, cell: Rect, name: &str, size: f32, color: C) -> Rect {
+    let mut job = egui::text::LayoutJob::simple(
+        name.into(),
+        FontId::proportional(size),
+        color,
+        cell.width().max(1.),
+    );
+    job.wrap.max_rows = 2;
+    let text = p.layout_job(job);
+    let rect = Rect::from_center_size(cell.center(), text.size());
+    p.galley(rect.min, text, color);
+    rect
+}
+
 impl AdviceUi {
     fn connections_table(
         &mut self,
@@ -630,7 +671,14 @@ impl AdviceUi {
         let t = pal();
         let w = ui.available_width();
         let head = ui.allocate_exact_size(vec2(w, 32.), Sense::hover()).0;
-        let col = |j: usize| head.left() + w * (0.35 + 0.65 * (j as f32 + 0.5) / 3.);
+        let col = |row: Rect, j: usize| {
+            let width = w * 0.65 / 3.;
+            let center = pos2(
+                head.left() + w * 0.35 + width * (j as f32 + 0.5),
+                row.center().y,
+            );
+            Rect::from_center_size(center, vec2(width - 8., row.height() - 4.))
+        };
         ui.painter().rect_filled(head, 8, t.soft);
         ui.painter().text(
             head.left_center() + vec2(12., 0.),
@@ -643,13 +691,7 @@ impl AdviceUi {
             .iter()
             .enumerate()
         {
-            ui.painter().text(
-                pos2(col(j), head.center().y),
-                Align2::CENTER_CENTER,
-                name,
-                FontId::proportional(12.),
-                t.muted,
-            );
+            cell_text(ui.painter(), col(head, j), name, 12., t.muted);
         }
         for &name in rows {
             let row = ui
@@ -671,18 +713,24 @@ impl AdviceUi {
             for (i, kind) in ["skills", "logs"].iter().enumerate() {
                 let id = format!("{kind}|{name}");
                 let state = report.and_then(|r| r.find(&id)).map(|s| s.state);
-                let mut c = pos2(col(i), y);
+                let cell = col(row, i);
                 let (label, color) = match state {
                     Some(State::Ready) => {
-                        tick(p, c - vec2(26., 0.), t.accent);
-                        c.x += 8.;
-                        (tr("可读取"), t.accent)
+                        let text = cell_text(
+                            p,
+                            cell.with_min_x(cell.left() + 18.),
+                            tr("可读取"),
+                            13.,
+                            t.accent,
+                        );
+                        tick(p, text.left_center() - vec2(12., 0.), t.accent);
+                        continue;
                     }
                     Some(s) if s.issue() && report.is_some_and(|r| r.partially_readable(&id)) => {
                         (tr("部分可读"), t.warn)
                     }
                     Some(s) => (
-                        s.label(),
+                        tr(s.label()),
                         if s == State::Error {
                             t.bad
                         } else if s.issue() {
@@ -694,24 +742,14 @@ impl AdviceUi {
                     None if report.is_none() => (tr("待检查"), t.muted),
                     None => ("—", t.muted),
                 };
-                p.text(
-                    c,
-                    Align2::CENTER_CENTER,
-                    label,
-                    FontId::proportional(13.),
-                    color,
-                );
+                cell_text(p, cell, label, 13., color);
             }
-            let center = pos2(col(2), y);
+            let cell = col(row, 2);
             if let Some(kind) = kind_for(name) {
                 let s = self.status_for(kind);
                 let issue = s.needs_fix();
                 if s != Status::Searching {
-                    let button = ui.interact(
-                        Rect::from_center_size(center, vec2(100., 32.)),
-                        ui.id().with(("connect", name)),
-                        Sense::click(),
-                    );
+                    let button = ui.interact(cell, ui.id().with(("connect", name)), Sense::click());
                     focus(ui, &button);
                     if button.hovered() {
                         p.rect_filled(button.rect, 7, t.soft);
@@ -734,31 +772,27 @@ impl AdviceUi {
                     {
                         self.connections.show(kind, false, !issue);
                     }
-                    if issue {
-                        glyph(p, center + vec2(32., 0.), Glyph::Next, s.color());
-                    } else {
-                        p.circle_filled(
-                            center - vec2(if s == Status::Installed { 20. } else { 13. }, 0.),
-                            3.,
-                            t.sea,
-                        );
-                    }
                 }
-                p.text(
-                    center + vec2(if issue { -8. } else { 7. }, 0.),
-                    Align2::CENTER_CENTER,
-                    s.label(),
-                    FontId::proportional(13.),
-                    s.color(),
-                );
+                let body = if issue {
+                    cell.with_max_x(cell.right() - 14.)
+                } else if s != Status::Searching {
+                    cell.with_min_x(cell.left() + 14.)
+                } else {
+                    cell
+                };
+                let text = cell_text(p, body, s.label(), 13., s.color());
+                if issue {
+                    glyph(
+                        p,
+                        text.right_center() + vec2(10., 0.),
+                        Glyph::Next,
+                        s.color(),
+                    );
+                } else if s != Status::Searching {
+                    p.circle_filled(text.left_center() - vec2(10., 0.), 3., t.sea);
+                }
             } else {
-                p.text(
-                    center,
-                    Align2::CENTER_CENTER,
-                    "—",
-                    FontId::proportional(13.),
-                    t.muted,
-                );
+                cell_text(p, cell, "—", 13., t.muted);
             }
         }
     }
@@ -1063,6 +1097,86 @@ mod tests {
         click(&mut app, "暂不启用");
         assert_eq!(app.settings["assistant"], "");
         assert_eq!(app.db.config()?, saved);
+        Ok(())
+    }
+
+    #[test]
+    fn translated_assistant_labels_stay_clear_of_status_icons() -> Result<()> {
+        use myskills::{access::Source, i18n::Locale};
+        let (_tmp, ctx, mut app) = case()?;
+        app.settings["assistant"] = json!("");
+        app.advice
+            .connections
+            .checked
+            .insert("Codex", Status::Failed);
+        app.advice
+            .connections
+            .checked
+            .insert("Pi", Status::Verified);
+        let mut report = Sources::default();
+        for (kind, state) in [("skills", State::Ready), ("logs", State::Denied)] {
+            report.sources.push(Source {
+                id: format!("{kind}|Codex"),
+                name: "Codex".into(),
+                state,
+                path: Default::default(),
+                paths: vec![],
+            });
+        }
+        for locale in Locale::ALL {
+            myskills::i18n::in_locale(locale, || {
+                for (width, dark) in [(480., false), (640., true), (790., false)] {
+                    style::apply(&ctx, dark, width < 640.);
+                    let frame = ctx.run(
+                        RawInput {
+                            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(960., 660.))),
+                            ..Default::default()
+                        },
+                        |ctx| {
+                            CentralPanel::default().show(ctx, |ui| {
+                                let r = Rect::from_min_size(
+                                    ui.max_rect().min,
+                                    vec2(width, ui.available_height()),
+                                );
+                                ui.scope_builder(UiBuilder::new().max_rect(r), |ui| {
+                                    app.assistant_picker(ui, true);
+                                    app.advice.connections_table(
+                                        ui,
+                                        Some(&report),
+                                        &["Codex", "Pi"],
+                                        true,
+                                    );
+                                });
+                            });
+                        },
+                    );
+                    for label in ["暂不启用", "可读取", "连接失败", "可用", "权限不足"]
+                    {
+                        let label = tr(label);
+                        let text = frame
+                            .shapes
+                            .iter()
+                            .find_map(|s| match &s.shape {
+                                Shape::Text(t) if t.galley.text() == label => {
+                                    Some(Rect::from_min_size(t.pos, t.galley.size()))
+                                }
+                                _ => None,
+                            })
+                            .unwrap_or_else(|| panic!("missing {label}"));
+                        assert!(text.right() <= width + 9., "{label} overflows at {width}");
+                        for shape in &frame.shapes {
+                            if matches!(shape.shape, Shape::Path(_) | Shape::Circle(_)) {
+                                let icon = shape.shape.visual_bounding_rect();
+                                assert!(
+                                    !text.intersects(icon),
+                                    "{label} {text:?} overlaps {icon:?} at {width}"
+                                );
+                            }
+                        }
+                    }
+                }
+            });
+        }
         Ok(())
     }
 

@@ -241,13 +241,14 @@ fn paired_diagram(ui: &Ui, bounds: egui::Rect) {
             FontId::proportional((14. * scale).max(12.)),
             pal().on,
         );
-        painter.text(
-            pt(218., y),
-            Align2::CENTER_CENTER,
-            if on { tr("候选组") } else { tr("基准组") },
-            FontId::proportional((14. * scale).max(12.)),
-            if on { pal().accent } else { pal().muted },
+        let color = if on { pal().accent } else { pal().muted };
+        let label = painter.layout(
+            if on { tr("候选组") } else { tr("基准组") }.into(),
+            FontId::proportional((13. * scale).max(11.)),
+            color,
+            78. * scale,
         );
+        painter.galley(pt(218., y) - label.size() * 0.5, label, color);
     }
     // Balanced comparison symbol avoids implying a result before any trial.
     for (y, color) in [(80., pal().blend(pal().accent, 0.43)), (92., pal().accent)] {

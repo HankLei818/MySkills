@@ -211,3 +211,154 @@ fn compact_user_can_change_range_pick_a_source_and_finish_without_scrolling() ->
     assert!(!app.access.is_open());
     Ok(())
 }
+
+#[test]
+fn translated_source_status_stays_clear_of_controls() -> Result<()> {
+    use myskills::i18n::{self, Locale};
+    let (_root, mut app, ctx) = temp_app()?;
+    let path = app.db.home.join("sample");
+    let source = Source {
+        id: "skills|Codex".into(),
+        name: "Codex".into(),
+        paths: vec![path.clone()],
+        path,
+        state: State::Policy,
+    };
+    let mut report = Report::default();
+    report.sources.push(source.clone());
+    report.sources.push(Source {
+        id: "skills|Pi".into(),
+        name: "Pi".into(),
+        state: State::Ready,
+        ..source.clone()
+    });
+    app.access.scope = Some(app.settings.clone());
+    app.access.report = Some(report);
+    let bounds = |out: &FullOutput, label: &str| {
+        out.shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                Shape::Text(t) if t.galley.text() == label => {
+                    let rect = t.visual_bounding_rect();
+                    assert!(
+                        s.clip_rect.expand(1.).contains_rect(rect),
+                        "{label}: {rect:?} outside {:?}",
+                        s.clip_rect
+                    );
+                    // Long source names can use the full-name tooltip. Statuses must fit.
+                    if t.galley.elided {
+                        assert_eq!(label, source_title(&source), "status should fit: {label}");
+                        assert!(rect.width() > 80., "keep the source name readable");
+                    }
+                    Some(rect)
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("missing label: {label}"))
+    };
+    for locale in Locale::ALL {
+        i18n::activate(locale);
+        for (size, dark) in [
+            (vec2(960., 660.), false),
+            (vec2(960., 660.), true),
+            (vec2(1360., 868.), false),
+            (vec2(1360., 868.), true),
+        ] {
+            style::apply(&ctx, dark, size.x < 1000.);
+            let render = |app: &mut App, click: Option<Pos2>| {
+                let mut out = FullOutput::default();
+                for frame in 0..5 {
+                    let mut events = Vec::new();
+                    if let Some(pos) = click
+                        && frame < 2
+                    {
+                        events.push(Event::PointerMoved(pos));
+                        events.push(Event::PointerButton {
+                            pos,
+                            button: PointerButton::Primary,
+                            pressed: frame == 0,
+                            modifiers: Modifiers::NONE,
+                        });
+                    }
+                    out = ctx.run(
+                        RawInput {
+                            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                            events,
+                            ..Default::default()
+                        },
+                        |ctx| {
+                            if !app.access_modal(ctx) {
+                                CentralPanel::default().show(ctx, |ui| {
+                                    let mut rect = ui.available_rect_before_wrap();
+                                    rect.set_width(if size.x < 1000. { 680. } else { 790. });
+                                    ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
+                                        app.access_panel(ui);
+                                    });
+                                });
+                            }
+                        },
+                    );
+                }
+                out
+            };
+            app.access.popup = Some(Popup::Sources(Group::Skills));
+            let out = render(&mut app, None);
+            for state in [State::Ready, State::Policy] {
+                let status = bounds(&out, tr(state.label()));
+                let switch = out
+                    .shapes
+                    .iter()
+                    .find_map(|s| match &s.shape {
+                        Shape::Rect(r)
+                            if r.rect.size() == vec2(39., 23.)
+                                && r.rect.y_range().contains(status.center().y) =>
+                        {
+                            Some(r.rect)
+                        }
+                        _ => None,
+                    })
+                    .expect("source toggle");
+                assert!(
+                    status.right() + 6. <= switch.left(),
+                    "{locale:?} {state:?}: {status:?} reaches switch {switch:?}"
+                );
+            }
+            let out = render(
+                &mut app,
+                Some(bounds(&out, tr(source.state.label())).center()),
+            );
+            assert!(matches!(&app.access.popup, Some(Popup::Repair(s)) if s.id == source.id));
+            let status = bounds(&out, tr(source.state.label()));
+            assert!(bounds(&out, &source_title(&source)).right() + 14. < status.left());
+            app.access.popup = None;
+            let out = render(&mut app, None);
+            let title = bounds(&out, &source_title(&source));
+            let status = bounds(&out, tr(source.state.label()));
+            let warning = bounds(&out, &msg!("{n} 个来源需要处理", 1));
+            assert!(
+                !warning.intersects(title),
+                "{locale:?}: {warning:?} overlaps {title:?}"
+            );
+            assert!(title.right() + 14. < status.left());
+            let arrow = out
+                .shapes
+                .iter()
+                .find_map(|s| match &s.shape {
+                    Shape::Path(path)
+                        if path.points.len() == 3
+                            && path.points[1].x > title.right()
+                            && (path.points[1].y - status.center().y).abs() < 3. =>
+                    {
+                        Some(s.shape.visual_bounding_rect())
+                    }
+                    _ => None,
+                })
+                .expect("repair arrow");
+            assert!(
+                status.right() + 5. < arrow.left(),
+                "{locale:?}: {status:?} reaches {arrow:?}"
+            );
+        }
+    }
+    Ok(())
+}

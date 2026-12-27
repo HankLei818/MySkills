@@ -28,6 +28,13 @@ fn evidence_kind(event: &V) -> &'static str {
     }
 }
 
+fn detail_list(ui: &Ui, id: impl std::hash::Hash) -> ScrollArea {
+    ScrollArea::vertical()
+        .id_salt(id)
+        .max_height(ui.ctx().screen_rect().height() * 0.56)
+        .auto_shrink([false, true])
+}
+
 // Render visible rows only. The coordinate, not the skill and turn alone,
 // identifies a specific repeated read when opening replay.
 fn events(ui: &mut Ui, ds: &Dataset, items: &[EventRef], action: &mut Option<Action>) {
@@ -35,10 +42,11 @@ fn events(ui: &mut Ui, ds: &Dataset, items: &[EventRef], action: &mut Option<Act
         muted(ui, tr("当天没有技能事件。"));
         return;
     }
-    ScrollArea::vertical()
-        .id_salt("home-events")
-        .max_height(ui.available_height())
-        .show_rows(ui, 52., items.len(), |ui, range| {
+    detail_list(ui, ("home-events", items.first(), items.len())).show_rows(
+        ui,
+        52.,
+        items.len(),
+        |ui, range| {
             for &(i, j) in &items[range] {
                 let row = &ds.sessions[i];
                 let event = &row["events"][j];
@@ -91,7 +99,8 @@ fn events(ui: &mut Ui, ds: &Dataset, items: &[EventRef], action: &mut Option<Act
                     *action = Some(Action::Session(i, Some(j)));
                 }
             }
-        });
+        },
+    );
 }
 
 impl App {
@@ -111,8 +120,15 @@ impl App {
         };
         let mut action = None;
         let mut close = false;
-        let res = Modal::new(Id::new("activity-detail")).show(ctx, |ui| {
-            ui.set_width(540.);
+        let modal = Modal::new(Id::new("activity-detail")).frame(
+            Frame::window(&ctx.style())
+                .inner_margin(18)
+                .corner_radius(14),
+        );
+        let res = modal.show(ctx, |ui| {
+            ui.set_width(560.);
+            // Resizing the parent after drawing the header resets egui's cursor.
+            // Limit the scroll area independently so a wrapped summary stays above it.
             ui.set_max_height(ctx.screen_rect().height() - 56.);
             let title = match detail {
                 Detail::Day(d) => msg!("{}的{}", basis(*d), home.metric.name()),
@@ -129,52 +145,38 @@ impl App {
                     }
                 });
             });
-            ui.add_space(6.);
-            let height = ctx.screen_rect().height() * 0.56;
-            ui.set_max_height(height + 52.);
             match detail {
                 Detail::Ranks => {
                     muted(
                         ui,
                         tr("按事件发生日筛选。重复读取按会话去重，点击名称查看技能。"),
                     );
-                    ScrollArea::vertical()
-                        .id_salt("home-rank")
-                        .max_height(height)
-                        .show_rows(ui, 33., w.rank.len(), |ui, range| {
-                            for (slug, n) in &w.rank[range] {
-                                ui.allocate_ui_with_layout(
-                                    vec2(ui.available_width(), 33.),
-                                    Layout::left_to_right(Align::Center),
-                                    |ui| {
-                                        let name = msg!("{slug}    ·    {n} 场会话", slug, n);
-                                        let button = Button::new(
-                                            RichText::new(&name).color(pal().accent).size(14.),
-                                        )
-                                        .frame(false)
-                                        .truncate();
-                                        if ui
-                                            .add_sized(
-                                                vec2(ui.available_width() - 115., 30.),
-                                                button,
-                                            )
-                                            .on_hover_text(&name)
-                                            .clicked()
-                                        {
-                                            action = Some(Action::Open(slug.clone()));
-                                        }
-                                        ui.with_layout(
-                                            Layout::right_to_left(Align::Center),
-                                            |ui| {
-                                                if link(ui, tr("查看事件")) {
-                                                    action = Some(Action::Evidence(slug.clone()));
-                                                }
-                                            },
-                                        );
-                                    },
-                                );
-                            }
-                        });
+                    detail_list(ui, "home-rank").show_rows(ui, 33., w.rank.len(), |ui, range| {
+                        for (slug, n) in &w.rank[range] {
+                            ui.allocate_ui_with_layout(
+                                vec2(ui.available_width(), 33.),
+                                Layout::right_to_left(Align::Center),
+                                |ui| {
+                                    if link(ui, tr("查看事件")) {
+                                        action = Some(Action::Evidence(slug.clone()));
+                                    }
+                                    let name = msg!("{slug}    ·    {n} 场会话", slug, n);
+                                    let button = Button::new(
+                                        RichText::new(&name).color(pal().accent).size(14.),
+                                    )
+                                    .frame(false)
+                                    .truncate();
+                                    if ui
+                                        .add_sized(vec2(ui.available_width(), 30.), button)
+                                        .on_hover_text(&name)
+                                        .clicked()
+                                    {
+                                        action = Some(Action::Open(slug.clone()));
+                                    }
+                                },
+                            );
+                        }
+                    });
                 }
                 Detail::Day(d) if home.metric == Metric::Active => {
                     let rows = &home.days[*d].active;
@@ -185,10 +187,11 @@ impl App {
                             rows.len()
                         ),
                     );
-                    ScrollArea::vertical()
-                        .id_salt(("home-activity", d))
-                        .max_height(height)
-                        .show_rows(ui, 32., rows.len(), |ui, range| {
+                    detail_list(ui, ("home-activity", d)).show_rows(
+                        ui,
+                        32.,
+                        rows.len(),
+                        |ui, range| {
                             for &i in &rows[range] {
                                 let r = &ds.sessions[i];
                                 let source = match text(&r["activitySource"]) {
@@ -215,7 +218,8 @@ impl App {
                                     action = Some(Action::Session(i, None));
                                 }
                             }
-                        });
+                        },
+                    );
                 }
                 Detail::Day(d) => {
                     let day = &home.days[*d];
@@ -241,7 +245,7 @@ impl App {
                         .iter()
                         .find(|(s, _)| s == slug)
                         .map_or(0, |(_, n)| *n);
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         if link(ui, &truncate(slug, 22)) {
                             action = Some(Action::Open(slug.clone()));
                         }
