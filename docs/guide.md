@@ -210,6 +210,12 @@ After selecting a skill in the retrieval preview, choose a client and **Check de
 
 Retrieval creates a draft. Once the files match, the target is free and no script warnings remain, **Preview deployment here** opens a separate confirmation. Check the client name and path before installing.
 
+### Keep changes from both devices
+
+Suppose the repository has a newer shipping rule and your laptop has a fix to the checkout script. In the sync preview, choose **Review and merge file by file**. With a verified common base, MySkills preselects each one-sided change. If both copies changed the same file differently, choose one version for that file. Check the list of omissions before saving.
+
+The result is a third, local draft. Both sources stay unchanged. If no common base can be verified, you can still inspect the differences. If either source changes or ten minutes pass, open a new preview.
+
 ## Data and recovery
 
 An explicit `--data` value takes precedence over `MYSKILLS_DATA`. An executable inside a detected MySkills source tree defaults to `.myskills/` in that tree, even inside `dist/`. A standalone executable uses the system location.

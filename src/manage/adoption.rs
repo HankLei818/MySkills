@@ -62,7 +62,7 @@ fn owned(_: &Path, _: &fs::Metadata) -> Result<[u64; 2]> {
 
 // Fingerprints cover portable contents. This second stamp also binds local
 // permissions, file identities and empty directories to the user's preview.
-pub(super) fn stamp(path: &Path) -> Result<String> {
+pub(crate) fn stamp(path: &Path) -> Result<String> {
     let mut h = Sha256::new();
     for (i, entry) in WalkDir::new(path)
         .follow_root_links(false)

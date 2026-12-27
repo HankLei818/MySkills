@@ -227,6 +227,11 @@ pub(super) fn apply(cwd: &Path, r: &mut Value, data: &Path, body: &Value) -> Res
     r["lastRestore"] = json!(Utc::now().timestamp());
     r["restoredHead"] = info["oid"].clone();
     r["restoreBinding"] = json!(binding(r));
+    for item in &items {
+        let id = field(item, "id");
+        r["restoredPackages"][id]["origin"] = json!({"binding":r["restoreBinding"],"oid":info["oid"],
+            "digest":item["digest"],"portableId":item["portableId"],"id":id});
+    }
     let path = if items.len() == 1 {
         drafts.join(field(&items[0], "batch"))
     } else {

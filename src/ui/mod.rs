@@ -1206,7 +1206,7 @@ impl App {
                         ) {
                             self.task(tr("刷新草稿"), |db, _| {
                                 db.inventory()?;
-                                Ok(tr("已取回到独立草稿").into())
+                                Ok(tr("已保存独立草稿").into())
                             })
                         }
                         if let Some(action) = self.backup.take_migration_action() {

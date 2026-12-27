@@ -19,6 +19,7 @@ pub mod community;
 pub(crate) mod coverage;
 #[cfg(test)]
 pub(crate) mod fixtures;
+mod merge;
 pub mod migration;
 mod portable;
 mod restore;
@@ -1206,6 +1207,8 @@ pub fn handle(action: &str, body: &Value, data: &Path, skills: &[Value]) -> Resu
         }
         "history" => return Ok(json!({"history":history(&cwd,r)?})),
         "restorePreview" => return restore::preview(&cwd, r, data, body),
+        "mergePreview" => return merge::preview(&cwd, r, data, skills, body),
+        "mergeDraft" => return merge::draft(&cwd, r, data, skills, body),
         "restore" => restore::apply(&cwd, r, data, body)?,
 
         "preview" => {
@@ -1296,6 +1299,8 @@ pub fn handle(action: &str, body: &Value, data: &Path, skills: &[Value]) -> Resu
                         &row["remotePackage"]
                     };
                     r["packageBase"][key] = json!(sha(&serde_json::to_vec(package)?));
+                    r["mergeBase"][key] = json!({"binding":binding(r),"oid":oid,"digest":confirmed[key],
+                        "portableId":package["portableId"],"id":row["id"]});
                     if let Some(item) = r["scope"]
                         .as_array_mut()
                         .and_then(|scope| scope.iter_mut().find(|s| s["id"] == row["id"]))

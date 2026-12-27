@@ -18,6 +18,7 @@ mod sandbox;
 mod upgrade;
 #[cfg(windows)]
 pub(crate) use adoption::owned as owned_windows_entry;
+pub(crate) use adoption::stamp as package_stamp;
 pub use adoption::{adopt, preview_adoption};
 pub(crate) use diff::compare_metadata;
 pub use diff::{ChangedLine, FileChange, FileSignature, PackageDiff, compare_packages};

@@ -1,6 +1,7 @@
 //! Native backup workspace; network and Git only run on a worker thread.
 use crate::i18n::{msg, tr};
 use crate::{palette::pal, repository};
+mod merge;
 mod move_plan;
 mod portable;
 mod targets;
@@ -340,6 +341,7 @@ pub struct BackupUi {
     schedule_requested: bool,
     planner: Option<move_plan::Planner>,
     planned: Option<BTreeSet<String>>,
+    merge: Option<merge::Review>,
     target_inspection: targets::Inspector,
     retrieved: Option<targets::Retrieved>,
     migration_action: Option<MigrationAction>,
@@ -402,13 +404,17 @@ impl BackupUi {
         let (tx, rx) = mpsc::channel();
         let ctx = ctx.clone();
         self.pending = action;
+        self.merge = None;
         self.inbox = Some(rx);
-        if matches!(action, "preview" | "apply" | "restorePreview" | "restore") {
+        if matches!(
+            action,
+            "preview" | "apply" | "restorePreview" | "restore" | "mergePreview" | "mergeDraft"
+        ) {
             self.target_inspection.clear();
             self.review = portable::Review::default();
             self.confirm = false;
         }
-        if matches!(action, "preview" | "apply") {
+        if matches!(action, "preview" | "apply" | "mergeDraft") {
             self.preview = Value::Null;
         }
         self.error.clear();
@@ -416,7 +422,10 @@ impl BackupUi {
             self.message.clear()
         }
         let data = data.to_owned();
-        let skills = if matches!(action, "preview" | "configure" | "apply") {
+        let skills = if matches!(
+            action,
+            "preview" | "configure" | "apply" | "mergePreview" | "mergeDraft"
+        ) {
             skills.to_vec()
         } else {
             vec![]
@@ -431,6 +440,7 @@ impl BackupUi {
     fn reset(&mut self) {
         self.planner = None;
         self.planned = None;
+        self.merge = None;
         self.target_inspection.clear();
         if self.retrieved.as_ref().is_some_and(|r| r.repo != self.repo) {
             self.retrieved = None;
@@ -534,6 +544,14 @@ impl BackupUi {
                 );
                 self.loaded = false;
             }
+            "mergePreview" => self.merge = Some(merge::Review::new(v)),
+            "mergeDraft" => {
+                self.message = msg!(
+                    "已另存 {} 的合并草稿，未改动原件或仓库。",
+                    field(&v, "slug")
+                );
+                return true;
+            }
             "restorePreview" => self.review = portable::Review::new(v),
             "restore" => {
                 self.loaded = false;
@@ -598,10 +616,13 @@ impl BackupUi {
         if self.focused.as_deref() != selected {
             self.focused = selected.map(str::to_owned);
             self.planned = None;
-            if self.inbox.is_some() && matches!(self.pending, "preview" | "restorePreview") {
+            if self.inbox.is_some()
+                && matches!(self.pending, "preview" | "restorePreview" | "mergePreview")
+            {
                 // Let an in-flight read finish, but never adopt its old scope.
                 self.pending = "discard-preview";
             }
+            self.merge = None;
             self.target_inspection.clear();
             self.planner = None;
             self.review = portable::Review::default();
@@ -648,6 +669,7 @@ impl BackupUi {
                     self.review = portable::Review::default();
                     self.confirm = false;
                     self.target_inspection.clear();
+                    self.merge = None;
                 }
                 Some(Next::Preview(ids)) => {
                     let request = self.plan_preview(ids);
@@ -762,6 +784,7 @@ impl BackupUi {
                 {
                     if ui.selectable_label(self.tab == i, *label).clicked() {
                         self.tab = i;
+                        self.merge = None;
                         self.target_inspection.clear();
                         self.review = portable::Review::default();
                         self.error.clear();
@@ -792,6 +815,7 @@ impl BackupUi {
                 self.planned = None;
                 self.confirm = false;
                 self.preview = Value::Null;
+                self.merge = None;
                 self.target_inspection.clear();
                 self.review = portable::Review::default();
                 self.restore = Value::Null
@@ -802,7 +826,7 @@ impl BackupUi {
             ui.separator();
         }
         egui::ScrollArea::vertical()
-            .id_salt(("backup", self.tab, &id))
+            .id_salt(("backup", self.tab, &id, self.merge.is_some()))
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 if self.tab == 3 || repo.is_null() {
@@ -913,6 +937,12 @@ impl BackupUi {
                         json!({"confirm":true,"name":self.new_name,"login":self.login,"provider":provider,"path":self.path,"branch":self.branch}),
                     ))
                 }
+            }
+            return;
+        }
+        if let Some(review) = self.merge.as_mut() {
+            if review.show(ui, id, request) {
+                self.merge = None;
             }
             return;
         }
@@ -1111,6 +1141,9 @@ impl BackupUi {
                             }
                             ui.horizontal_wrapped(|ui|{
                                 let available=!field(r,"remote").is_empty();
+                                if !resolved && available && !field(r,"local").is_empty() && ui.button(tr("逐文件核对并合并")).clicked() {
+                                    *request=Some(("mergePreview",merge::preview(id,&self.preview,r)));
+                                }
                                 if repo["mode"]!="pull" && available {
                                     if resolved {
                                         if ui.button(tr("改为跳过")).clicked(){
