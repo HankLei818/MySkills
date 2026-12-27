@@ -369,7 +369,11 @@ impl App {
                         ui.allocate_ui_with_layout(
                             vec2(ui.available_width(), bar.y),
                             Layout::right_to_left(Align::Center),
-                            |ui| self.sidebar_button(ui),
+                            |ui| {
+                                self.sidebar_button(ui);
+                                #[cfg(target_os = "macos")]
+                                mac_menu::titlebar_space(ui, bar.y);
+                            },
                         );
                     }
                 } else {
@@ -739,6 +743,8 @@ impl App {
                         {
                             self.open(Dialog::Index)
                         }
+                        #[cfg(target_os = "macos")]
+                        mac_menu::titlebar_space(ui, height);
                     });
                 });
             });

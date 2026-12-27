@@ -50,6 +50,8 @@ impl App {
                 ui.painter()
                     .vline(b.right() + 12.5, b.y_range(), Stroke::new(1_f32, t.line));
                 if let Some(bar) = titlebar {
+                    #[cfg(target_os = "macos")]
+                    mac_menu::titlebar_space(ui, bar.y);
                     ui.add_space(bar.y);
                 } else {
                     self.sidebar_brand(ui, 86., false);
@@ -127,6 +129,8 @@ impl App {
                         ) {
                             self.switch_theme(ctx)
                         }
+                        #[cfg(target_os = "macos")]
+                        mac_menu::titlebar_space(ui, b.height());
                     });
                 });
             });

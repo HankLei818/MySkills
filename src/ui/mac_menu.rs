@@ -19,6 +19,7 @@ unsafe extern "C" {
     fn ms_menu_commit();
     fn ms_menu_state(enabled: u64, checked: u64);
     fn ms_window_controls(width: *mut f32, height: *mut f32);
+    fn ms_titlebar_click();
 }
 
 /// Reserve space for the native buttons before the first key-window event too.
@@ -30,6 +31,20 @@ pub(super) fn titlebar(ctx: &Context) -> Vec2 {
         unsafe { ms_window_controls(&mut size.x, &mut size.y) };
     }
     (size / ctx.zoom_factor()).max(vec2(64., 36.))
+}
+
+/// Only the space left between the controls belongs to the window.
+pub(super) fn titlebar_space(ui: &Ui, height: f32) {
+    let rect = Rect::from_x_y_ranges(ui.available_rect_before_wrap().x_range(), 0.0..=height);
+    if rect.is_positive()
+        && ui
+            .interact(rect, ui.id().with("titlebar"), Sense::CLICK)
+            .clicked()
+        && MENU.with_borrow(Option::is_some)
+    {
+        // SAFETY: the menu is installed only on the AppKit thread.
+        unsafe { ms_titlebar_click() };
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -35,8 +35,8 @@ static uint64_t commandBit(NSMenuItem *item) {
     if (!self.window && [key isKindOfClass:NSClassFromString(@"WinitWindow")]) {
         self.window = key;
     }
-    // AppKit positions the traffic lights and handles dragging, double-click
-    // and full screen. The content view draws the navigation in the same row.
+    // AppKit positions the traffic lights and handles dragging and full screen.
+    // The content view draws the navigation in the same row.
     if (self.window && !self.window.toolbar) {
         NSWindow *window = self.window;
         if (@available(macOS 11.0, *)) {
@@ -92,6 +92,24 @@ void ms_window_controls(float *width, float *height) {
         *width = MAX(*width, NSMaxX(bounds) + 8);
         *height = 2 * middle;
     }
+}
+
+// AppKit counts clicks using the user's timing and pointer tolerance.
+// Defer resizing until egui has finished drawing the current frame.
+void ms_titlebar_click(void) {
+    NSEvent *event = NSApp.currentEvent;
+    NSWindow *window = target.window;
+    if (event.type != NSEventTypeLeftMouseUp || event.window != window || event.clickCount != 2) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (window != target.window || !target.ownsKeyboard ||
+            (window.styleMask & NSWindowStyleMaskFullScreen)) return;
+        NSString *action = [NSUserDefaults.standardUserDefaults stringForKey:@"AppleActionOnDoubleClick"];
+        if ([action isEqualToString:@"Minimize"]) {
+            [window performMiniaturize:nil];
+        } else if (!action || [action isEqualToString:@"Maximize"] || [action isEqualToString:@"Fill"]) {
+            [window performZoom:nil];
+        }
+    });
 }
 
 static NSString *menuText(const char *value) {

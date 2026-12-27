@@ -378,6 +378,8 @@ impl Recovery {
         CentralPanel::default()
             .frame(Frame::new().fill(pal().bg).inner_margin(30))
             .show(ctx, |ui| {
+                #[cfg(target_os = "macos")]
+                mac_menu::titlebar_space(ui, mac_menu::titlebar(ctx).y);
                 let bounds = ui.max_rect();
                 let size = vec2(bounds.width().min(760.), bounds.height());
                 let area = Rect::from_center_size(bounds.center(), size);
