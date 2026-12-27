@@ -1482,3 +1482,4 @@ mod idle_coverage;
 mod package_diff;
 mod replay_identity;
 mod replay_list;
+mod workbench;

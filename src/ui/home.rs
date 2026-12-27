@@ -3,11 +3,13 @@ use chrono::{Datelike, NaiveDate};
 use myskills::i18n::{msg, tr};
 mod activity;
 mod details;
+mod health;
 mod priorities;
 #[cfg(test)]
 mod tests;
 use activity::{Day, EventRef, Metric, PERIODS, UNKNOWN, WindowData};
 use myskills::lab::database;
+use myskills::organize::workbench::Kind;
 #[derive(Default)]
 pub(super) struct Home {
     pub visible: usize,
@@ -18,6 +20,7 @@ pub(super) struct Home {
     pub failed: Vec<(usize, usize)>,
     pub active: Vec<usize>,
     priorities: priorities::Priorities,
+    health: health::Health,
     show_support: bool,
     event_count: usize,
     pub sources: usize,
@@ -98,7 +101,7 @@ fn group_count(n: usize) -> String {
 }
 impl Home {
     pub fn in_dialog(&self) -> bool {
-        self.detail.is_some()
+        self.detail.is_some() || self.health.view.active.is_some()
     }
     pub fn read_lab(&mut self, db: &Store, ds: &Dataset) {
         self.latest = (|| -> Option<Experiment> {
@@ -132,11 +135,14 @@ impl Home {
         self.read_lab(db, ds);
         self.refresh_labels(ds);
         self.activity(ds);
+        self.health = health::Health::new(ds, db);
+        self.failed = self.health.open_failures();
         self.priorities = priorities::Priorities::new(ds, &self.failed);
     }
     pub(super) fn replace(&mut self, mut ready: Self) {
         ready.metric = self.metric;
         ready.period = self.period;
+        ready.health.view = std::mem::take(&mut self.health.view);
         *self = ready;
     }
     pub(super) fn refresh_labels(&mut self, ds: &Dataset) {
@@ -488,6 +494,7 @@ impl App {
                     self.scan()
                 }
                 self.replay_priorities(ui, pad);
+                self.health_strip(ui, pad);
                 let (r, _) = ui.allocate_exact_size(
                     vec2(width + 2. * pad, height + row_h * 3. + 98.),
                     Sense::hover(),
@@ -800,7 +807,7 @@ impl App {
                         None,
                     ),
                     (
-                        self.org.summary.broken,
+                        self.home.health.count(Kind::Broken),
                         "{n} 个失效链接",
                         tr("原目录已找不到，逐项查看影响范围"),
                         Glyph::Link,
@@ -808,7 +815,7 @@ impl App {
                         Some(0),
                     ),
                     (
-                        self.org.summary.identical,
+                        self.home.health.count(Kind::Identical),
                         "{n} 组内容相同的副本",
                         tr("对照安装位置，选择需要保留的版本"),
                         Glyph::Copy,
@@ -816,7 +823,7 @@ impl App {
                         Some(1),
                     ),
                     (
-                        self.org.summary.divergent,
+                        self.home.health.count(Kind::Divergent),
                         "{n} 组同名不同版本",
                         tr("先对比内容差异，再选择保留版本"),
                         Glyph::Layers,
@@ -890,6 +897,10 @@ impl App {
                     self.nav.tab = 0
                 }
             });
-        self.home_dialog(ui.ctx())
+        if self.home.health.view.active.is_some() {
+            self.health_dialog(ui.ctx())
+        } else {
+            self.home_dialog(ui.ctx())
+        }
     }
 }

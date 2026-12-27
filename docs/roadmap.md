@@ -4,7 +4,7 @@
 
 A report is missing its summary page. Which skill did the agent use? Can a draft fix the omission without breaking an empty report? Could another maintainer check the result?
 
-Starting from **1.0.5**, these 43 proposed releases lead to 11 milestones. Each row describes one change and a way to check it. Finish the earlier checks before testing a whole milestone. Start with 1.0.6 through 1.0.8. Revisit the order after each milestone. Work after 1.3.0 depends on pilot feedback. These are plans, with no fixed release dates.
+**[Released through 1.1.0](../CHANGELOG.md)**. This roadmap starts at 1.0.5. Each row pairs a user problem with a change and a way to check it. Each milestone also has an end-to-end test. The dates and scope of future work depend on feedback.
 
 - **Replay and diagnosis**　[1.0.8 Find the right turn](#108-find-the-right-turn) · [1.1.0 Check skill health](#110-check-skill-health)
 - **Tests and sharing**　[1.2.0 Verify a fix](#120-verify-a-fix) · [1.3.0 Share a test report](#130-share-a-test-report)
@@ -13,7 +13,7 @@ Starting from **1.0.5**, these 43 proposed releases lead to 11 milestones. Each 
 
 ### 1.0.8 Find the right turn
 
-| Version | Problem | Planned change | Acceptance example |
+| Version | Problem | Change | Acceptance example |
 | --- | --- | --- | --- |
 | **1.0.6** | Why does an old success survive a log edit? | Recheck cached records, reread one session and link reads separately from loads. | All nine file changes match a rebuild once stable. Turn 3 links to the read and turn 4 to the load. |
 | **1.0.7** | Can I try it before granting access? | Put the checkout demo on the welcome screen. Offer one-source setup and defer model configuration. | Offline with no permissions, see three sessions and seven events. Leave the demo and find none in personal history. |
@@ -29,7 +29,7 @@ For the nine scan checks, append a late receipt, finish a partial line and trunc
 
 ### 1.1.0 Check skill health
 
-| Version | Problem | Planned change | Acceptance example |
+| Version | Problem | Change | Acceptance example |
 | --- | --- | --- | --- |
 | **1.0.9** | Why is an installed skill missing from replay? | Show installation, client visibility and recorded use separately for each agent. | With only a directory, visibility stays unknown. Removing it preserves historical events. |
 | **1.0.10** | Are two copies actually the same? | List file differences and distinguish independent copies from links to one location. | Two links count as one copy. Changing just a script reveals the changed file. |
@@ -43,7 +43,7 @@ A warning should lead to the original event or file. A gap in log coverage never
 
 ### 1.2.0 Verify a fix
 
-| Version | Problem | Planned change | Acceptance example |
+| Version | Problem | Change | Acceptance example |
 | --- | --- | --- | --- |
 | **1.1.1** | Should I edit the instructions? | Route each case to an installation check, draft edit or tool test based on the evidence. | A load failure leads to installation checks. A file read alone cannot establish an instruction error. |
 | **1.1.2** | Could this fix break another task? | Label the target and a separate previously passing case while planning. Flag missing or duplicate cases immediately. | Repeating one test leaves the guard missing. Adding the distinct empty-table case clears the warning. |
@@ -58,7 +58,7 @@ Use the existing [draft comparison](guide.md#improve-a-skill). A text comparison
 
 ### 1.3.0 Share a test report
 
-| Version | Problem | Planned change | Acceptance example |
+| Version | Problem | Change | Acceptance example |
 | --- | --- | --- | --- |
 | **1.2.1** | How can someone read my test? | Define a versioned fictional pack with cases, rules, paired results and gaps. | Import three cases in order with stable IDs. Reject an unknown format without altering the project. |
 | **1.2.2** | What leaves my machine? | Preview the case pack separately from a public summary that includes only approved fields. | Seed paths, email and raw text. None appears in the public summary. Cancelling creates no file. |
@@ -72,7 +72,7 @@ Offer a GitHub Actions example only if at least two of three pilot projects repr
 
 ### 1.4.0 Move to a second computer
 
-| Version | Problem | Planned change | Acceptance example |
+| Version | Problem | Change | Acceptance example |
 | --- | --- | --- | --- |
 | **1.3.1** | What should move with me? | Make separate checklists for a Git skill backup and a private workspace snapshot. | Select a skill, reviews and experiments. Git gets the skill and approved labels only. Private records stay in the snapshot. |
 | **1.3.2** | Will the move overwrite my installation? | Check each destination for occupied names, missing scripts and permission differences. | An occupied folder and a missing script produce separate warnings. A draft stays inactive. |
@@ -83,7 +83,7 @@ Offer a GitHub Actions example only if at least two of three pilot projects repr
 
 ### 1.5.0 Compare agents fairly
 
-| Version | Problem | Planned change | Acceptance example |
+| Version | Problem | Change | Acceptance example |
 | --- | --- | --- | --- |
 | **1.4.1** | Were these sessions on the same version? | Group historical use by source and version, separating mixed and unknown sessions. | One old, one new, one mixed and one unknown session total four. Current installations never fill history. |
 | **1.4.2** | Are both agents testing the same thing? | Compare tasks, criteria, versions, models and tool permissions before running. | Change only B’s permissions. Identify the field before a model call. Label different models explicitly. |
@@ -94,7 +94,7 @@ Offer a GitHub Actions example only if at least two of three pilot projects repr
 
 ### 1.6.0 Repeat a test independently
 
-| Version | Problem | Planned change | Acceptance example |
+| Version | Problem | Change | Acceptance example |
 | --- | --- | --- | --- |
 | **1.5.1** | What is missing on my machine? | Map the required skill version, fictional inputs and tools to local resources. | Omit a script and see it named as missing. Opening the pack never installs, executes or connects. |
 | **1.5.2** | How do I repeat a test myself? | Create a separate plan from approved material and preview text or external tool execution. | B gets a new run ID for the same case. A’s results stay read-only. A text run makes no tool claim. |
@@ -107,7 +107,7 @@ Offer a GitHub Actions example only if at least two of three pilot projects repr
 
 ### 1.7.0 Review results independently
 
-| Version | Problem | Planned change | Acceptance example |
+| Version | Problem | Change | Acceptance example |
 | --- | --- | --- | --- |
 | **1.6.1** | Can someone review just these cases? | Create a read-only review copy with selected cases, criteria and approved evidence. Omit the verdict entirely. | Inspect the exported file. No original verdict, unselected cases or private answers are present. The source stays intact. |
 | **1.6.2** | What if the evidence is inconclusive? | Allow pass, fail or insufficient evidence. Resume a draft without seeing the author’s decision. | Judge two of three and reopen. One remains unreviewed, distinct from insufficient evidence. |
@@ -117,7 +117,7 @@ Offer a GitHub Actions example only if at least two of three pilot projects repr
 
 ### 1.8.0 Reconcile revisions
 
-| Version | Problem | Planned change | Acceptance example |
+| Version | Problem | Change | Acceptance example |
 | --- | --- | --- | --- |
 | **1.7.1** | Which decisions need another look? | Diff tasks, rules and evidence across revisions. Queue only affected cases for review. | Change the rule for case two of three. One needs review. Previous judgments stay with their revision. |
 | **1.7.2** | What if both people edited offline? | Merge unrelated notes and preserve competing edits for a person to resolve. | Import A’s and B’s edits in either order. Keep both alternatives, even after a repeated import. |
@@ -127,7 +127,7 @@ Offer a GitHub Actions example only if at least two of three pilot projects repr
 
 ### 1.9.0 Reuse a regression set
 
-| Version | Problem | Planned change | Acceptance example |
+| Version | Problem | Change | Acceptance example |
 | --- | --- | --- | --- |
 | **1.8.1** | Must I select the cases again? | Save a versioned set of approved tasks and rules. Copy only the cases and conditions into each plan. | Reuse four tests. The new plan has four tasks and zero prior outcomes. Editing it leaves the old set alone. |
 | **1.8.2** | Did a fixed bug come back? | Track each case across runs. Separate regressions from recurrences and flag changes to cases or rules. | With two runs at 3/4, move the failure from A to B. Call B a recurrence only with a recorded fail, pass, fail history. |
@@ -137,7 +137,7 @@ Offer a GitHub Actions example only if at least two of three pilot projects repr
 
 ### 2.0.0 Complete a shared review
 
-| Version | Problem | Planned change | Acceptance example |
+| Version | Problem | Change | Acceptance example |
 | --- | --- | --- | --- |
 | **1.9.1** | Can I safely open an older workspace? | Rehearse migration on a copy and check reports, cases, reviews, permissions and recovery. | Test copies from 1.0.5 and 1.9.0. Originals stay intact, old reports open and permissions never expand. |
 | **1.9.2** | Can another person pick up after an interruption? | Show material revisions, completed steps, open evidence requests and the next action for each person. | Hand off from A to B. Restart offline at the same pending case. Reimport without rerunning or double counting. |
@@ -161,7 +161,7 @@ Expand beyond 1.9 only if the pilot succeeds. Consider a hosted service separate
 
 一份报告漏了汇总页。当时加载了哪份技能？修改后能补齐总计、保住空表的列名吗？另一位维护者能独立核对这个结论吗？
 
-从 **1.0.5** 出发，共规划 43 个候选版本，分 11 个里程碑。每行写明一版要解决的问题、计划交付的功能和验收示例。每个阶段还要把前面几版连起来验收一次。先做 1.0.6 到 1.0.8，每到一个里程碑再复排。1.3.0 之后的方向取决于试用反馈，版本号表示建议顺序，发布日期未定。
+**[已发布至 1.1.0](../CHANGELOG.md)**。路线图从 1.0.5 开始。每行列出一个使用问题、对应改动和验收方法。每个里程碑还要完整跑一次前面的流程。后续版本会根据使用反馈调整。
 
 - **复盘与诊断**　[1.0.8 找回会话](#108-找回会话) · [1.1.0 技能健康检查](#110-技能健康检查)
 - **修改与分享**　[1.2.0 验证一次修改](#120-验证一次修改) · [1.3.0 共享测试报告](#130-共享测试报告)

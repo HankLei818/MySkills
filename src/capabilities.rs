@@ -100,7 +100,7 @@ fn scope_kind(name: &str) -> &'static str {
     }
 }
 
-fn directory_allowed(config: &V, name: &str, loc: &V) -> bool {
+pub(crate) fn directory_allowed(config: &V, name: &str, loc: &V) -> bool {
     if name == "草稿"
         || loc["scope"] == "草稿"
         || !access::enabled(config, &format!("skills|{name}"))

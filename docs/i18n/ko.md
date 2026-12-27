@@ -1,17 +1,17 @@
 # MySkills 시작하기
 
-[프로젝트 홈](../../README.md) · [1.0.5 다운로드](https://github.com/HankLei818/MySkills/releases/tag/v1.0.5) · [한국어 자막으로 데모 보기](https://hanklei818.github.io/MySkills/?cc=ko#watch)
+[프로젝트 홈](../../README.md) · [1.1.0 다운로드](https://github.com/HankLei818/MySkills/releases/tag/v1.1.0) · [한국어 자막으로 데모 보기](https://hanklei818.github.io/MySkills/?cc=ko#watch)
 
 에이전트가 테스트를 모두 통과했다고 답했습니다. 그 전에 테스트 스킬을 제대로 불러왔을까요? MySkills에서 각 턴의 질문, 스킬 사용 기록, 최종 답변을 함께 확인하세요. 오프라인에서도 계정이나 API 키 없이 사용할 수 있습니다.
 
 ## 설치하기
 
-운영체제에 맞는 파일과 [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/SHA256SUMS)를 받으세요. 다운로드 폴더에서 아래 명령을 실행한 뒤 같은 파일 이름 옆에 적힌 값과 비교하세요. 값이 다르면 파일을 열지 마세요.
+운영체제에 맞는 파일과 [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/SHA256SUMS)를 받으세요. 다운로드 폴더에서 아래 명령을 실행한 뒤 같은 파일 이름 옆에 적힌 값과 비교하세요. 값이 다르면 파일을 열지 마세요.
 
 | 운영체제 | SHA-256 확인 명령 | 확인 후 설치 및 실행 |
 | --- | --- | --- |
 | Apple Silicon Mac | `shasum -a 256 MySkills-macOS.dmg` | 디스크 이미지를 열고 `MySkills.app`을 응용 프로그램 폴더로 드래그한 뒤 이미지를 꺼내세요. 로컬 서명만 있고 Apple 공증은 없습니다. |
-| Windows x64 | PowerShell에서 `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | 게시자 서명이 없는 실행 파일입니다. 실행할 때 `VCRUNTIME140.dll`이 없다는 메시지가 나오면 [릴리스 안내](https://github.com/HankLei818/MySkills/releases/tag/v1.0.5)를 확인하세요. |
+| Windows x64 | PowerShell에서 `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | 게시자 서명이 없는 실행 파일입니다. 실행할 때 `VCRUNTIME140.dll`이 없다는 메시지가 나오면 [릴리스 안내](https://github.com/HankLei818/MySkills/releases/tag/v1.1.0)를 확인하세요. |
 | Linux x64 | `sha256sum MySkills-Linux-x64.tar.gz` | glibc 2.39 이상, OpenGL, X11 또는 Wayland, 한글 글꼴이 필요합니다. 압축을 풀고 `./myskills`를 실행하세요. |
 
 파일 출처가 불분명하면 운영체제의 보호 기능을 그대로 두고 [소스에서 빌드하는 방법](../guide.md#build-from-source)을 확인하세요.
@@ -38,6 +38,10 @@
 **스킬 개요**에서 두 스킬을 비교하고 **타임라인**에서 특정 턴으로 이동할 수 있습니다. FreeHand의 **비회원 결제**에는 파일 읽기 요청만 있고 성공 여부는 남아 있지 않아 **읽기 추정**으로 표시됩니다.
 
 [데모](../demo.md)는 가상의 로그를 만들고 앱을 정상 종료할 때 삭제합니다. 실제 쇼핑몰 테스트는 실행하지 않습니다.
+
+## 스킬 문제 확인하기
+
+대시보드에서 숫자를 누르면 확인할 실패, 끊긴 링크, 중복 사본, 이름은 같지만 내용이 다른 버전을 각각 볼 수 있습니다. 프로젝트나 클라이언트로 검색한 뒤 원래 대화를 확인하세요. 링크를 직접 고쳤다면 재확인 목록에 추가하고 원래 위치를 다시 확인하세요.
 
 ## 데이터 공유 전 확인하기
 

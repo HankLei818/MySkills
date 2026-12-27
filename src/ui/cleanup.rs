@@ -5,6 +5,7 @@ use myskills::{
     organize::{
         Change,
         idle::{self, Assessment, Decision},
+        workbench::{self, Kind},
     },
     recovery::{self, Batch, Target},
 };
@@ -53,6 +54,7 @@ struct Group {
     items: Vec<usize>,
     detail: String,
     alternative: bool,
+    position: Option<usize>,
 }
 enum Overlay {
     Coverage(usize),
@@ -132,93 +134,75 @@ impl CleanupUi {
     fn rebuild(&mut self, ds: &Dataset) {
         self.days = if self.days == 0 { 90 } else { self.days };
         self.groups = Default::default();
-        let mut versions = BTreeMap::<&str, BTreeMap<&str, Vec<usize>>>::new();
-        for (i, s) in ds.skills.iter().enumerate() {
-            let ver = text(&s["version"]);
-            if !ver.is_empty() {
-                versions
-                    .entry(text(&s["slug"]))
-                    .or_default()
-                    .entry(ver)
-                    .or_default()
-                    .push(i)
-            }
-        }
-        let mut add = |tab: usize, items: Vec<usize>, describe: &dyn Fn() -> String| {
-            let mut keys = items
-                .iter()
-                .map(|i| {
-                    let s = &ds.skills[*i];
-                    format!(
-                        "{}:{}:{}",
-                        text(&s["id"]),
-                        text(&s["version"]),
-                        text(&s["locations"][0]["target"])
+        // Build package suggestions from the same filtered snapshot as Home.
+        // Hidden sources and old multi-link rows must retain the same keys.
+        let names = ds
+            .skills
+            .iter()
+            .filter(|s| s["blocked"] != true && !text(&s["version"]).is_empty())
+            .map(|s| text(&s["slug"]))
+            .collect::<HashSet<_>>();
+        for entry in workbench::packages(ds) {
+            let items = entry.skills;
+            let mut alternative = false;
+            let (tab, detail) = match entry.kind {
+                Kind::Broken => {
+                    let Some((i, j)) = entry.location else {
+                        continue;
+                    };
+                    let loc = &ds.skills[i]["locations"][j];
+                    alternative = names.contains(entry.slug.as_str());
+                    let alt = if alternative {
+                        tr("有同名来源")
+                    } else {
+                        tr("未见其他来源")
+                    };
+                    (
+                        0,
+                        format!(
+                            "{} · {} · {alt}",
+                            tr(text(&loc["agent"])),
+                            tr(text(&loc["scope"]))
+                        ),
                     )
-                })
-                .collect::<Vec<_>>();
-            keys.sort();
-            // Older indexes use the original description as part of the keep key.
-            let source = i18n::in_locale(Locale::Zh, describe);
-            let id = catalog::key(&format!("{tab}/{source}/{}", keys.join("\n")));
-            let alternative = tab == 0 && source.ends_with("有同名来源");
-            let detail = if i18n::current() == Locale::Zh {
-                source
-            } else {
-                describe()
-            };
-            self.groups[tab].push(Group {
-                id,
-                items,
-                detail,
-                alternative,
-            });
-        };
-        for (i, s) in ds.skills.iter().enumerate() {
-            if let Some(l) = list(&s["locations"]).iter().find(|l| l["broken"] == true) {
-                let alt = if versions.contains_key(text(&s["slug"])) {
-                    "有同名来源"
-                } else {
-                    "未见其他来源"
-                };
-                add(0, vec![i], &|| {
-                    format!(
-                        "{} · {} · {}",
-                        tr(text(&l["agent"])),
-                        tr(text(&l["scope"])),
-                        tr(alt)
-                    )
-                })
-            }
-        }
-        for by_hash in versions.values() {
-            for (ver, items) in by_hash.iter().filter(|(_, v)| v.len() > 1) {
-                let personal = items
-                    .iter()
-                    .filter(|i| {
-                        list(&ds.skills[**i]["locations"])
-                            .iter()
-                            .any(|l| l["scope"] == "个人" && l["link"] != true)
-                    })
-                    .count();
-                add(1, items.clone(), &|| {
+                }
+                Kind::Identical => {
+                    let ver = text(&ds.skills[items[0]]["version"]);
+                    let personal = items
+                        .iter()
+                        .filter(|&&i| {
+                            list(&ds.skills[i]["locations"])
+                                .iter()
+                                .any(|l| l["scope"] == "个人" && l["link"] != true)
+                        })
+                        .count();
                     let scope = if personal == 0 {
                         tr("仅受保护来源").to_owned()
                     } else {
                         msg!("{personal} 个个人副本", personal)
                     };
-                    msg!("{} 份 · {scope} · {}", items.len(), scope, truncate(ver, 9))
-                })
-            }
-            if by_hash.len() > 1 {
-                let mut items = by_hash.values().flatten().copied().collect::<Vec<_>>();
-                items.sort();
-                add(2, items, &|| {
-                    msg!("{} 个版本 · 按位置查看差异", by_hash.len())
-                })
-            }
+                    (
+                        1,
+                        msg!("{} 份 · {scope} · {}", items.len(), scope, truncate(ver, 9)),
+                    )
+                }
+                Kind::Divergent => {
+                    let versions = items
+                        .iter()
+                        .map(|&i| text(&ds.skills[i]["version"]))
+                        .collect::<HashSet<_>>();
+                    (2, msg!("{} 个版本 · 按位置查看差异", versions.len()))
+                }
+                Kind::Failure => continue,
+            };
+            self.groups[tab].push(Group {
+                id: entry.id,
+                items,
+                detail,
+                alternative,
+                position: entry.location.map(|(_, j)| j),
+            });
         }
-
         self.assessments = idle::inspect(ds, self.days);
         self.unknown = 0;
         for a in &self.assessments {
@@ -235,7 +219,7 @@ impl CleanupUi {
             let agent = text(&loc["agent"]);
             // This description contributes to the existing keep key. Keep its
             // wording stable when the coverage explanation or locale changes.
-            add(3, vec![i], &|| {
+            let describe = || {
                 let when = if let Some(seen) = a.last {
                     msg!("上次记录 {}", shown(&json!(seen)))
                 } else {
@@ -248,6 +232,18 @@ impl CleanupUi {
                     when,
                     text(&loc["path"])
                 )
+            };
+            let source = i18n::in_locale(Locale::Zh, describe);
+            self.groups[3].push(Group {
+                id: workbench::cleanup_key(ds, 3, &[i], &source),
+                items: vec![i],
+                detail: if i18n::current() == Locale::Zh {
+                    source
+                } else {
+                    describe()
+                },
+                alternative: false,
+                position: None,
             });
         }
         if self.unknown == 0 {
@@ -287,7 +283,7 @@ fn manage_search(ui: &mut Ui, query: &mut String) -> bool {
     edit.changed()
 }
 
-fn manage_pages(ui: &mut Ui, page: &mut usize, n: usize) {
+pub(super) fn manage_pages(ui: &mut Ui, page: &mut usize, n: usize) {
     let pages = n.div_ceil(12).max(1);
     *page = (*page).min(pages - 1);
     ui.horizontal(|ui| {
@@ -314,12 +310,16 @@ impl App {
     pub(super) fn show_cleanup(&mut self, tab: usize) {
         self.go(Page::Clean);
         self.nav.tab = tab.min(5);
+        self.nav.focus.clear();
         self.cleanup.show_unknown = false;
         self.cleanup.query.clear();
         self.cleanup.selected.clear();
         self.cleanup.page = 0;
     }
     pub(super) fn cleanup_locations(&mut self, ids: Vec<String>) {
+        self.preview_locations(ids, HashSet::new());
+    }
+    fn preview_locations(&mut self, ids: Vec<String>, paths: HashSet<PathBuf>) {
         if self.task.is_some() {
             self.note(tr("请等当前任务完成，再核对安装位置"));
             return;
@@ -332,7 +332,11 @@ impl App {
         self.cleanup.impact = recovery::impact::Index::read(&ds);
         let (tx, rx) = channel();
         std::thread::spawn(move || {
-            let _ = tx.send(recovery::preview(&db, &ds.skills, &ids));
+            let mut targets = recovery::preview(&db, &ds.skills, &ids);
+            if !paths.is_empty() {
+                targets.retain(|t| t.broken && paths.contains(&t.path));
+            }
+            let _ = tx.send(targets);
         });
         self.cleanup.modal = Some(Overlay::Preparing(rx, None));
     }
@@ -490,6 +494,7 @@ impl App {
                 retained += groups.len() - n;
                 if tab(ui, &format!("{name}  {n}"), self.nav.tab == i) {
                     self.nav.tab = i;
+                    self.nav.focus.clear();
                     self.cleanup.show_unknown = false;
                     self.cleanup.selected.clear();
                     self.cleanup.page = 0;
@@ -497,6 +502,7 @@ impl App {
             }
             if tab(ui, &msg!("已保留  {retained}", retained), self.nav.tab == 4) {
                 self.nav.tab = 4;
+                self.nav.focus.clear();
                 self.cleanup.selected.clear();
                 self.cleanup.page = 0;
             }
@@ -506,6 +512,7 @@ impl App {
                 self.nav.tab == 5,
             ) {
                 self.nav.tab = 5;
+                self.nav.focus.clear();
                 self.cleanup.selected.clear();
                 self.cleanup.page = 0;
                 self.cleanup.query.clear();
@@ -515,6 +522,11 @@ impl App {
         if self.nav.tab == 5 {
             self.recheck_rows(ui);
             return;
+        }
+        if !self.nav.focus.is_empty() && link(ui, tr("显示全部建议")) {
+            self.nav.focus.clear();
+            self.cleanup.selected.clear();
+            self.cleanup.page = 0;
         }
         let current = self.nav.tab.min(4);
         if current == 3 {
@@ -569,6 +581,7 @@ impl App {
             .filter(|(kind, _)| current == 4 || *kind == current)
             .flat_map(|(kind, groups)| groups.iter().map(move |g| (kind, g)))
             .filter(|(_, g)| self.cleanup.kept.contains(&g.id) == (current == 4))
+            .filter(|(_, g)| self.nav.focus.is_empty() || g.id == self.nav.focus)
             .filter(|(_, g)| {
                 needle.is_empty()
                     || g.detail.to_lowercase().contains(&needle)
@@ -589,6 +602,14 @@ impl App {
         let mut keep: Option<Vec<String>> = None;
         let mut unkeep = None;
         let mut preview = None;
+        let mut paths = HashSet::new();
+        let mut restrict_broken = |g: &Group| {
+            if let Some(j) = g.position {
+                paths.insert(PathBuf::from(text(
+                    &ds.skills[g.items[0]]["locations"][j]["path"],
+                )));
+            }
+        };
         let mut register = None;
         let mut compare = None;
         let mut coverage = None;
@@ -604,6 +625,7 @@ impl App {
             Layout::right_to_left(Align::Center),
             |ui| {
                 if manage_search(ui, &mut self.cleanup.query) {
+                    self.nav.focus.clear();
                     self.cleanup.page = 0;
                     self.cleanup.selected.clear();
                 }
@@ -642,6 +664,7 @@ impl App {
                                         rows.iter()
                                             .filter(|(_, g)| self.cleanup.selected.contains(&g.id))
                                             .flat_map(|(_, g)| {
+                                                restrict_broken(g);
                                                 g.items
                                                     .iter()
                                                     .map(|i| text(&ds.skills[*i]["id"]).to_owned())
@@ -749,10 +772,9 @@ impl App {
                                         ui.spacing_mut().item_spacing.y = 3.;
                                         ui.add(Label::new(em(title(s), 14.)).truncate())
                                             .on_hover_text(text(&s["slug"]));
-                                        let detail = if kind == 0 {
+                                        let detail = if let Some(j) = g.position {
                                             list(&s["locations"])
-                                                .iter()
-                                                .find(|l| l["broken"] == true)
+                                                .get(j)
                                                 .map(|l| display_path(&self.db, text(&l["path"])))
                                                 .unwrap_or_else(|| g.detail.clone())
                                         } else {
@@ -767,14 +789,18 @@ impl App {
                                         .on_hover_text(format!("{}\n{detail}", g.detail));
                                         if current <= 2
                                             && g.items.iter().any(|&i| {
-                                                list(&self.data.skills[i]["locations"]).iter().any(
-                                                    |loc| {
-                                                        recovery::recheck::supported(&self.db, loc)
+                                                list(&self.data.skills[i]["locations"])
+                                                    .iter()
+                                                    .enumerate()
+                                                    .any(|(position, loc)| {
+                                                        g.position.is_none_or(|j| j == position)
+                                                            && recovery::recheck::supported(
+                                                                &self.db, loc,
+                                                            )
                                                             && loc["blocked"] != true
                                                             && (loc["broken"] == true)
                                                                 == (kind == 0)
-                                                    },
-                                                )
+                                                    })
                                             })
                                             && ui
                                                 .add_enabled(
@@ -790,7 +816,7 @@ impl App {
                                                 .on_hover_text(tr("只登记所选位置，不移动文件。"))
                                                 .clicked()
                                         {
-                                            register = Some((kind, g.items.clone()));
+                                            register = Some((kind, g.items.clone(), g.position));
                                         }
                                     },
                                 );
@@ -835,6 +861,7 @@ impl App {
                                                 })
                                                 .inner
                                             {
+                                                restrict_broken(g);
                                                 preview = Some(
                                                     g.items
                                                         .iter()
@@ -871,7 +898,9 @@ impl App {
             match recovery::keep(&self.db, &keys) {
                 Ok(()) => {
                     self.cleanup.selected.clear();
-                    self.cleanup.kept.extend(keys)
+                    self.cleanup.kept.extend(keys);
+                    self.nav.focus.clear();
+                    self.home.sync_kept(&self.cleanup.kept);
                 }
                 Err(e) => self.note(e.to_string()),
             }
@@ -880,6 +909,7 @@ impl App {
             match recovery::unkeep(&self.db, &key) {
                 Ok(()) => {
                     self.cleanup.kept.remove(&key);
+                    self.home.sync_kept(&self.cleanup.kept);
                 }
                 Err(e) => self.note(e.to_string()),
             }
@@ -900,8 +930,8 @@ impl App {
             self.nav.id = id;
             self.nav.tab = tab;
         }
-        if let Some((kind, items)) = register {
-            self.choose_original(kind, &items);
+        if let Some((kind, items, position)) = register {
+            self.choose_original(kind, &items, position);
         }
         if let Some(i) = coverage {
             self.cleanup.modal = Some(Overlay::Coverage(i));
@@ -910,7 +940,7 @@ impl App {
             self.compare_installs(&ids, None)
         }
         if let Some(ids) = preview {
-            self.cleanup_locations(ids)
+            self.preview_locations(ids, paths)
         }
     }
 

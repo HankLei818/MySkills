@@ -56,6 +56,18 @@ pub fn verified_access(event: &Value) -> bool {
         && event["failed"] != true
         && event["manual"] != true
 }
+
+/// Match the evidence type after the caller has paired the later receipt
+/// and checked its task. Reading files cannot confirm a native tool load.
+pub fn confirms_recovery(failed: &Value, later: &Value) -> bool {
+    failed["failed"] == true
+        && failed["manual"] != true
+        && !text(&failed["skill"]).is_empty()
+        && failed["skill"] == later["skill"]
+        && verified_access(later)
+        && (later["kind"] == "loaded" || failed["source"] == "entry_read")
+}
+
 pub fn events(row: &Value) -> impl Iterator<Item = &Value> {
     row["events"].as_array().into_iter().flatten()
 }

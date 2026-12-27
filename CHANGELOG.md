@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.1.0](https://github.com/HankLei818/MySkills/releases/tag/v1.1.0) · Trace a failed skill call and check the fix
+
+- Start with a built-in checkout example or connect a single client. Search results explain what matched. Follow a failed request to the exact turn and distinguish a file read from a confirmed load.
+- Open a dashboard count to inspect failures, broken links, duplicate groups or different versions with the same name. Keep one item or compare the files before changing anything.
+- Mark a manual repair for recheck. MySkills checks the original location and keeps the other suggestions in place. Cleanup explains gaps in the scan history before suggesting that a copy has gone unused.
+
+### 从失败轮次查到安装位置
+
+先试内置商店示例，或只接入一个客户端。搜索结果会提示命中原因。点开一次失败，可以回到原始问答，分清后来只是读取了文件，还是确认加载了技能。
+
+工作台分开列出待核对的失败、断链位置、相同副本和同名异版。你可以保留其中一项，或先看文件差异。修好断链后，点「标记为待复查」，再核对原位置。清理建议会列出扫描历史缺了哪几天。
+
 ## [1.0.5](https://github.com/HankLei818/MySkills/releases/tag/v1.0.5) · Mac window controls and navigation
 
 - The red, yellow and green window buttons now share a row with Back and Forward. We removed the duplicate title and MySkills logo.

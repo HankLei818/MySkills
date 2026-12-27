@@ -93,14 +93,15 @@ impl Picker {
 }
 
 impl App {
-    pub(super) fn choose_original(&mut self, kind: usize, group: &[usize]) {
+    pub(super) fn choose_original(&mut self, kind: usize, group: &[usize], exact: Option<usize>) {
         let mut choices = vec![];
         for &index in group {
             for (position, loc) in list(&self.data.skills[index]["locations"])
                 .iter()
                 .enumerate()
             {
-                if (loc["broken"] == true) == (kind == 0)
+                if exact.is_none_or(|j| j == position)
+                    && (loc["broken"] == true) == (kind == 0)
                     && loc["blocked"] != true
                     && recheck::supported(&self.db, loc)
                 {

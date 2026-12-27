@@ -525,7 +525,16 @@ fn reopening_one_suggestion_preserves_unrelated_decisions() -> Result<()> {
 }
 
 pub fn kept(db: &Store) -> Result<HashSet<String>> {
-    let conn = connect(db)?;
+    // The home screen must not initialize recovery tables in new workspaces.
+    let conn = db.db()?;
+    let exists: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='cleanup_kept')",
+        [],
+        |r| r.get(0),
+    )?;
+    if !exists {
+        return Ok(HashSet::new());
+    }
     let mut stmt = conn.prepare("SELECT id FROM cleanup_kept")?;
     Ok(stmt
         .query_map([], |r| r.get(0))?

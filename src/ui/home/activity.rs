@@ -62,7 +62,6 @@ impl WindowData {
 impl Home {
     pub(super) fn activity(&mut self, ds: &Dataset) {
         self.detail = None;
-        self.failed.clear();
         self.active.clear();
         self.event_count = 0;
         self.sources = ds
@@ -93,9 +92,6 @@ impl Home {
             for (j, event) in evidence::events(row).enumerate() {
                 if let Some(d) = slot(&event["time"]) {
                     self.days[d].events.push((i, j));
-                }
-                if event["failed"] == true && grade(row, text(&event["skill"])) == 0 {
-                    self.failed.push((i, j));
                 }
             }
         }

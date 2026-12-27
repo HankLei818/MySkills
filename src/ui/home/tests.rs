@@ -295,3 +295,24 @@ fn activity_detail_keeps_the_header_summary_and_list_separate() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn a_confirmed_retry_keeps_a_replay_shortcut_without_inflating_the_queue() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let db = Store::new(tmp.path().to_owned(), tmp.path().join("state"))?;
+    let mut ds = db.load()?;
+    ds.sessions = vec![
+        json!({"id":"latest","agent":"Codex","turns":1,"events":[{"skill":"x","kind":"read","turn":1}]}),
+        json!({"id":"retry","agent":"Codex","turns":3,"events":[
+            {"skill":"check","kind":"requested","source":"native_tool","failed":true,"turn":2,"line":3,"resultLine":4,"recoveredByLine":6},
+            {"skill":"check","kind":"loaded","turn":3,"line":5,"resultLine":6}
+        ]}),
+    ];
+    let ctx = Context::default();
+    let mut app = App::new(&ctx, db, ds, false);
+    assert!(app.home.failed.is_empty());
+    assert_eq!(app.home.health.count(Kind::Failure), 0);
+    click_priority(&ctx, &mut app, tr("查看已恢复的请求"));
+    assert_replay_target(&ctx, &mut app, "retry", 2);
+    Ok(())
+}

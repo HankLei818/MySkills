@@ -19,6 +19,8 @@ In turn 2, `cart-tests` fails to load. Click **Skill loaded in turn 3** to see t
 
 ## Replay your first session
 
+Choose **Try the demo** to follow the checkout bug without opening personal logs. To find a session of your own, start here.
+
 1. Click **Review my sessions**. Choose one client and a time range. The default is 30 days. Include its skill folders only if you need them.
 2. Click **Confirm and scan**. The dashboard takes you to a failure that needs review or to your latest task.
 3. To find a different session, press `⌘2` or `Ctrl+2`. Search by project or title and click the session. If the text is hidden, click **Show Q&A**.
@@ -26,6 +28,10 @@ In turn 2, `cart-tests` fails to load. Click **Skill loaded in turn 3** to see t
 Can’t find a session? Switch the list to **All sessions**. If a follow-up is missing from a long conversation, select **All turns** inside the session. [More troubleshooting](docs/guide.md#troubleshooting)
 
 MySkills can read logs from Codex, Claude Code, GitHub Copilot, Pi, OpenClaw, FreeHand, Hanako and DeepSeek Harness. The [compatibility guide](docs/guide.md#compatibility) explains what each client records and which clients support skill discovery only.
+
+## Check a skill on your machine
+
+On the dashboard, open a failure to see its turn or a broken link to see its location. For two copies of the same skill, [compare the files](docs/guide.md#are-these-two-installations-the-same) before you remove one. After a repair, recheck the original path.
 
 ## What the log can tell you
 
@@ -37,13 +43,13 @@ If a skill keeps failing to load, check its installation in **Skill library**. I
 
 ## Install
 
-Choose the build for your machine. Check its SHA-256 against the [v1.0.5 checksums](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/SHA256SUMS) before opening it. The [install guide](docs/guide.md#install-and-verify) has the commands.
+Choose the build for your machine. Check its SHA-256 against the [v1.1.0 checksums](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/SHA256SUMS) before opening it. The [install guide](docs/guide.md#install-and-verify) has the commands.
 
 | Platform | Download | Before you start |
 | --- | --- | --- |
-| macOS, Apple Silicon | [DMG](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/MySkills-macOS.dmg) | Open the disk image, drag MySkills.app to Applications and eject the image. The app is ad hoc signed and has no Apple notarization. |
-| Windows x64 | [EXE](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/MySkills-Windows-x64.exe) | Run the unsigned executable. If `VCRUNTIME140.dll` is missing, see the [runtime instructions](https://github.com/HankLei818/MySkills/releases/tag/v1.0.5). |
-| Linux x64 | [tar.gz](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/MySkills-Linux-x64.tar.gz) | Requires glibc 2.39+, OpenGL and X11 or Wayland. Extract and run `./myskills`. For older distributions, [build from source](#build-from-source). |
+| macOS, Apple Silicon | [DMG](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/MySkills-macOS.dmg) | Open the disk image, drag MySkills.app to Applications and eject the image. The app is ad hoc signed and has no Apple notarization. |
+| Windows x64 | [EXE](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/MySkills-Windows-x64.exe) | Run the unsigned executable. If `VCRUNTIME140.dll` is missing, see the [runtime instructions](https://github.com/HankLei818/MySkills/releases/tag/v1.1.0). |
+| Linux x64 | [tar.gz](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/MySkills-Linux-x64.tar.gz) | Requires glibc 2.39+, OpenGL and X11 or Wayland. Extract and run `./myskills`. For older distributions, [build from source](#build-from-source). |
 
 Change the interface language in **Settings → Appearance → Language**. On a Mac, choose **MySkills → About MySkills** to check the installed version.
 
@@ -64,7 +70,7 @@ Install [Rust and the platform build tools](docs/guide.md#build-from-source), th
 ```sh
 git clone https://github.com/HankLei818/MySkills.git
 cd MySkills
-git checkout v1.0.5
+git checkout v1.1.0
 cargo run --release --locked
 ```
 

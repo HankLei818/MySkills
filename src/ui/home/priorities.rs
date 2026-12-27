@@ -171,6 +171,30 @@ impl App {
         {
             jobs.push((recent, tr("最近任务"), Glyph::Chat, pal().sky));
         }
+        if jobs.len() < 2
+            && self.home.failed.is_empty()
+            && let Some((session, index)) = self.home.health.retry
+        {
+            let turn = self.data.sessions[session]["events"][index]["turn"]
+                .as_u64()
+                .unwrap_or(1)
+                .max(1) as usize;
+            if jobs
+                .iter()
+                .all(|(t, ..)| (t.session, t.turn) != (session, turn))
+            {
+                jobs.push((
+                    Target {
+                        session,
+                        turn,
+                        event: Some(index),
+                    },
+                    tr("查看已恢复的请求"),
+                    Glyph::Rewind,
+                    pal().accent,
+                ));
+            }
+        }
         let space = ui.available_width();
         let width = (space - 2. * pad).max(1.);
         let split = jobs.len() > 1 && width >= 560.;
@@ -413,9 +437,12 @@ mod tests {
             ..Default::default()
         };
         ds.retained.insert("c".into());
-        let mut home = Home::default();
-        home.activity(&ds);
-        let priority = Priorities::new(&ds, &home.failed);
+        let failures = myskills::organize::workbench::inspect(&ds)
+            .iter()
+            .filter(|r| r.kind == Kind::Failure)
+            .filter_map(|r| r.event)
+            .collect::<Vec<_>>();
+        let priority = Priorities::new(&ds, &failures);
         assert_eq!(
             priority.failure,
             Some(Target {

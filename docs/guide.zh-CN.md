@@ -4,13 +4,13 @@
 
 ## 安装与校验
 
-在 [v1.0.5 发布页](https://github.com/HankLei818/MySkills/releases/tag/v1.0.5)下载适合自己电脑的文件和同一版本的 [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/SHA256SUMS)。桌面应用无需安装 Python。
+在 [v1.1.0 发布页](https://github.com/HankLei818/MySkills/releases/tag/v1.1.0)下载适合自己电脑的文件和同一版本的 [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/SHA256SUMS)。桌面应用无需安装 Python。
 
 | 系统和下载文件 | 运行条件 | 在下载目录执行校验 |
 |---|---|---|
-| macOS · [MySkills-macOS.dmg](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/MySkills-macOS.dmg) | Apple Silicon。应用使用本机临时签名，未经 Apple 公证 | `shasum -a 256 MySkills-macOS.dmg` |
-| Windows · [MySkills-Windows-x64.exe](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/MySkills-Windows-x64.exe) | x64，图形桌面和可用的显卡驱动。程序未签名 | PowerShell 执行 `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` |
-| Linux · [MySkills-Linux-x64.tar.gz](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/MySkills-Linux-x64.tar.gz) | x64，glibc 2.39 或更高版本，X11 或 Wayland，OpenGL。文件选择器使用桌面门户，中文字体推荐 Noto Sans CJK | `sha256sum MySkills-Linux-x64.tar.gz` |
+| macOS · [MySkills-macOS.dmg](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/MySkills-macOS.dmg) | Apple Silicon。应用使用本机临时签名，未经 Apple 公证 | `shasum -a 256 MySkills-macOS.dmg` |
+| Windows · [MySkills-Windows-x64.exe](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/MySkills-Windows-x64.exe) | x64，图形桌面和可用的显卡驱动。程序未签名 | PowerShell 执行 `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` |
+| Linux · [MySkills-Linux-x64.tar.gz](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/MySkills-Linux-x64.tar.gz) | x64，glibc 2.39 或更高版本，X11 或 Wayland，OpenGL。文件选择器使用桌面门户，中文字体推荐 Noto Sans CJK | `sha256sum MySkills-Linux-x64.tar.gz` |
 
 打开 `SHA256SUMS`，找到文件名相同的那一行。核对完整哈希值，一致后再安装。哈希只能核对文件内容。若系统拦截，请先核实下载来源，也可以[从源码构建](#从源码构建)。
 
@@ -97,6 +97,12 @@
 请用虚构样例[反馈问题](https://github.com/HankLei818/MySkills/issues/new/choose)。若怀疑有数据泄露或安全漏洞，请[私下报告](https://github.com/HankLei818/MySkills/security/advisories/new)。
 
 ## 管理技能
+
+### 先查哪个问题？
+
+工作台上有四个入口。「待核对失败」按请求计数，「断链位置」按位置计数，后两项把相同副本和同名异版分别按组列出。一个技能可能同时出现在几个列表里。
+
+点数字后，可以按项目、客户端或技能名搜索。点「查看原轮次」核对当时的问答。仅凭同名记录无法确定用的是哪份副本。暂时不处理的项可以点「保留」，以后从「已保留」找回。手动改完后，点「标记为待复查」，再去「复查记录」核对原位置。
 
 ### 查位置和使用记录
 

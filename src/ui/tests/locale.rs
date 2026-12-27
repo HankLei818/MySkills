@@ -210,7 +210,6 @@ fn translated_labels_leave_room_for_adjacent_actions_and_values() -> Result<()> 
             );
         }
         separate(h.settle(), tr("常用技能"), tr("会话数"));
-        separate(h.settle(), tr("继续上次工作"), tr("会话复盘"));
         let home = h.settle();
         let periods = [7, 14, 30].map(|d| visible(&home, &msg!("{d} 天", d)));
         for pair in periods.windows(2) {
@@ -219,6 +218,19 @@ fn translated_labels_leave_room_for_adjacent_actions_and_values() -> Result<()> 
                 "{language:?} {pair:?}"
             );
         }
+        // The health shortcuts move the lower actions below the initial
+        // viewport. Check both labels after scrolling to their actual row.
+        h.scroll_main();
+        separate(h.settle(), tr("继续上次工作"), tr("会话复盘"));
+        h.draw(vec![
+            Event::PointerMoved(pos2(600., 480.)),
+            Event::MouseWheel {
+                unit: MouseWheelUnit::Point,
+                delta: vec2(0., 650.),
+                modifiers: Modifiers::NONE,
+            },
+        ]);
+        h.settle();
         h.app.go(Page::Compare);
         separate(
             h.settle(),

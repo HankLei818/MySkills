@@ -1,17 +1,17 @@
 # MySkills · Prise en main
 
-[Accueil](../../README.md) · [Télécharger MySkills 1.0.5](https://github.com/HankLei818/MySkills/releases/tag/v1.0.5) · [Démo sous-titrée en français](https://hanklei818.github.io/MySkills/?cc=fr#watch)
+[Accueil](../../README.md) · [Télécharger MySkills 1.1.0](https://github.com/HankLei818/MySkills/releases/tag/v1.1.0) · [Démo sous-titrée en français](https://hanklei818.github.io/MySkills/?cc=fr#watch)
 
 Votre agent dit que les tests passent. A-t-il chargé le skill de test du premier coup ? MySkills affiche, tour par tour, votre question, les traces d’utilisation des skills et la réponse finale. La relecture fonctionne hors ligne, sans compte ni clé d’API.
 
 ## Installer l’application
 
-Téléchargez le fichier adapté à votre système et [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/SHA256SUMS). Dans le dossier de téléchargement, exécutez la commande indiquée. Si le résultat diffère de la valeur indiquée pour ce fichier dans la liste, ne l’ouvrez pas.
+Téléchargez le fichier adapté à votre système et [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/SHA256SUMS). Dans le dossier de téléchargement, exécutez la commande indiquée. Si le résultat diffère de la valeur indiquée pour ce fichier dans la liste, ne l’ouvrez pas.
 
 | Système | Vérification | Après vérification |
 | --- | --- | --- |
 | Mac avec puce Apple | `shasum -a 256 MySkills-macOS.dmg` | Ouvrez l’image disque, faites glisser `MySkills.app` dans Applications, puis éjectez l’image. La signature est locale et l’application n’est pas notariée par Apple. |
-| Windows x64 | `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` dans PowerShell | Lancez l’exécutable non signé. Si `VCRUNTIME140.dll` manque, consultez les [notes de version](https://github.com/HankLei818/MySkills/releases/tag/v1.0.5). |
+| Windows x64 | `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` dans PowerShell | Lancez l’exécutable non signé. Si `VCRUNTIME140.dll` manque, consultez les [notes de version](https://github.com/HankLei818/MySkills/releases/tag/v1.1.0). |
 | Linux x64 | `sha256sum MySkills-Linux-x64.tar.gz` | Il faut glibc 2.39 ou plus, OpenGL et X11 ou Wayland. Extrayez l’archive et lancez `./myskills`. |
 
 En cas de doute sur la provenance du fichier, gardez les protections du système activées et [compilez l’application](../guide.md#build-from-source).
@@ -38,6 +38,10 @@ Au tour 2, **Échec de la requête** apparaît à côté de `cart-tests`. Aucun 
 Comparez les deux skills dans **Par skill**. Dans la session FreeHand **Achat sans compte**, **Lecture déduite** indique que le journal contient une demande de lecture sans confirmation de réussite.
 
 La [démo](../demo.md) ne teste aucune boutique réelle. Elle efface ses journaux fictifs à la fermeture normale de l’application.
+
+## Retrouver un problème
+
+Cliquez sur un chiffre du tableau de bord pour voir les échecs à examiner, les liens rompus, les copies identiques ou les versions qui portent le même nom. Filtrez par projet ou par client pour retrouver le tour concerné. Après avoir réparé un lien, ajoutez-le aux vérifications et contrôlez son emplacement d’origine.
 
 ## Protéger ses données
 

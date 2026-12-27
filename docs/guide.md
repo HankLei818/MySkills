@@ -6,17 +6,17 @@ Use MySkills to see which skills your coding agent loaded during a conversation.
 
 ## Install and verify
 
-Download the file matching your CPU and operating system from [v1.0.5](https://github.com/HankLei818/MySkills/releases/tag/v1.0.5). Download `SHA256SUMS` from the same release. Compare the hash of the file you received with the line bearing its name.
+Download the file matching your CPU and operating system from [v1.1.0](https://github.com/HankLei818/MySkills/releases/tag/v1.1.0). Download `SHA256SUMS` from the same release. Compare the hash of the file you received with the line bearing its name.
 
 | System | Calculate SHA-256 | Start |
 | --- | --- | --- |
 | Apple Silicon Mac | `shasum -a 256 MySkills-macOS.dmg` | Open the DMG. Drag `MySkills.app` to Applications, eject the disk image and open the app from Applications. |
-| Windows x64, PowerShell | `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | Run the EXE. If `VCRUNTIME140.dll` is missing, see the [runtime instructions](https://github.com/HankLei818/MySkills/releases/tag/v1.0.5). |
+| Windows x64, PowerShell | `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | Run the EXE. If `VCRUNTIME140.dll` is missing, see the [runtime instructions](https://github.com/HankLei818/MySkills/releases/tag/v1.1.0). |
 | Linux x64 | `sha256sum MySkills-Linux-x64.tar.gz` | Run `tar -xzf MySkills-Linux-x64.tar.gz` and then `./myskills`. |
 
 Stop if the file differs. A matching digest checks the downloaded bytes. The macOS bundle uses an ad hoc signature and has no Apple notarization. The Windows executable lacks a publisher signature. If your OS blocks the download, check the provenance or [build the source](#build-from-source). Keep your device protections enabled.
 
-The Linux download needs glibc 2.39 or newer, X11 or Wayland, working OpenGL, a desktop portal for file dialogs and a font such as Noto Sans CJK. See the [release](https://github.com/HankLei818/MySkills/releases/tag/v1.0.5) for exact build and test coverage.
+The Linux download needs glibc 2.39 or newer, X11 or Wayland, working OpenGL, a desktop portal for file dialogs and a font such as Noto Sans CJK. See the [release](https://github.com/HankLei818/MySkills/releases/tag/v1.1.0) for exact build and test coverage.
 
 Change the interface language on the welcome screen or under **Settings → Appearance → Language**.
 
@@ -114,6 +114,12 @@ The list includes scripts and executable permissions. A change to `scripts/cart.
 
 Open **Cleanup** and check **Coverage details**. If the last scan covered 30 days, 60 days are missing. Widen the range in source settings and scan again. MySkills also checks when it first saw this installation and whether the logs were readable. Items with incomplete evidence have a separate list with no archive action.
 
+### Which issue should I check first?
+
+The four dashboard counts open separate lists. **Open failures** counts requests that still need review. **Broken links** counts locations. The last two lists group matching copies and same-name packages with different contents. A skill can appear in more than one list.
+
+Search by project, client or skill. Choose **View turn** to check the original exchange. A matching name alone cannot tell you which copy the agent used. **Keep** puts an item aside. You can bring it back under **Kept**.
+
 ### Did a fix work?
 
 If you repaired a broken link yourself, choose **Mark for recheck** in **Cleanup**. Select the original location if there are several. Moving a copy to recovery adds a pending check automatically.
@@ -181,7 +187,7 @@ On Ubuntu, follow the packages in the [native build workflow](../.github/workflo
 ```sh
 git clone https://github.com/HankLei818/MySkills.git
 cd MySkills
-git checkout v1.0.5
+git checkout v1.1.0
 cargo test --release --locked
 cargo build --release --locked
 python3 scripts/demo.py --check

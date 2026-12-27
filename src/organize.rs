@@ -12,6 +12,7 @@ mod filters;
 mod governance;
 pub mod idle;
 mod related;
+pub mod workbench;
 pub use filters::STATUSES;
 pub(crate) use governance::restore_labels;
 pub use governance::{Rule, RulePreview, normalize_tags};
