@@ -181,6 +181,26 @@ fn legacy_rollback_reconnects_only_its_own_installation() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn legacy_rollback_rejects_a_mismatched_parent_without_consuming_its_copy() -> Result<()> {
+    let (_tmp, db) = setup()?;
+    manage::draft(&db, "summarize", "legacy", None)?;
+    let mut op = manage::install(&db, &db.inventory()?.remove(0), "Codex")?;
+    let old = db.data.join("recovery").join(catalog::text(&op["op"]));
+    fs::create_dir_all(&old)?;
+    let target = std::path::Path::new(catalog::text(&op["path"])).to_owned();
+    fs::rename(&target, old.join("summarize"))?;
+    op["undone"] = serde_json::json!(true);
+    op["parentIdentity"] = serde_json::json!("another directory");
+    db.save_op(&op)?;
+    let item = recovery::entries(&db)?.remove(0);
+    assert!(recovery::restore(&db, &item, false).is_err());
+    assert!(!target.exists());
+    assert_eq!(recovery::entries(&db)?, [item]);
+    assert_eq!(db.load()?.changes, [op]);
+    Ok(())
+}
+
 #[cfg(unix)]
 #[test]
 fn relative_link_restores_only_to_the_previewed_target() -> Result<()> {

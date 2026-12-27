@@ -934,10 +934,15 @@ pub fn restore_with_progress(db: &Store, item: &V, as_draft: bool, p: &Progress)
     } else {
         allowed_parent(db, &original, text(&item["agent"]))?;
         if let Some(identity) = item.get("parentIdentity") {
-            ensure!(
-                identity == &parent_identity(&original)?,
-                "父目录已更改或指向其他位置"
-            );
+            // import_legacy reuses the installation ID. These receipts record
+            // the installer's identity (creation time on Windows), whereas
+            // transfer allocates a new ID and records the volume and file ID.
+            let current = if item["action"] == "回退副本" && item["installOp"] == item["op"] {
+                crate::manage::identity(original.parent().context("位置无父目录")?)?
+            } else {
+                parent_identity(&original)?
+            };
+            ensure!(identity == &current, "父目录已更改或指向其他位置");
         }
         if let Some(raw) = item["stamp"]["raw"].as_str() {
             // Resolve relative links from their eventual installation, never
