@@ -509,11 +509,11 @@ impl LabUi {
         row(
             ui,
             |ui| {
-                let source = self.report["source"].as_str().unwrap_or(tr("来源未知"));
+                let source = self.report["source"].as_str().unwrap_or("来源未知");
                 if source.contains("未知") || source.contains("未确认") {
-                    ui.label(heading(ui, source, 13.).color(pal().warn));
+                    ui.label(heading(ui, tr(source), 13.).color(pal().warn));
                 } else {
-                    badge(ui, source, true);
+                    badge(ui, tr(source), true);
                 }
                 let agents = list(&plan["agents"])
                     .iter()
@@ -579,7 +579,7 @@ impl LabUi {
         };
         let workflow = plan["workflow"] == true;
         if self.report["source"].is_string() {
-            ui.label(heading(ui, text(&self.report["question"]), 15.));
+            ui.label(heading(ui, tr(text(&self.report["question"])), 15.));
             let limit = if workflow {
                 msg!(
                     "已验收 {} / {} 次，单次通过 {} 次",

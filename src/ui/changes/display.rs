@@ -98,7 +98,8 @@ impl Board {
                             } else {
                                 truncate(text(&self.item["slug"]), 22)
                             };
-                            bounded_combo(ui, "tracked-changes", &current, 215., |ui| {
+                            let width = ui.available_width().clamp(88., 215.);
+                            bounded_combo(ui, "tracked-changes", &current, width, |ui| {
                                 for i in items {
                                     let label = format!(
                                         "{}  ·  {}  ·  {}",
@@ -125,7 +126,7 @@ impl Board {
                     "trial" | "kept" | "reverted" => 4,
                     _ => 0,
                 };
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     for (i, label) in [
                         tr("核对问题"),
                         tr("明确改法"),
@@ -191,6 +192,8 @@ impl Board {
                         tr("正在处理本机文件…")
                     } else if self.item.is_null() {
                         tr("仅保留你确认的摘要和证据位置。")
+                    } else if self.item["stage"] == "draft" && self.review.count() > 0 {
+                        tr("试用前请先核对以下问题。")
                     } else if self.item["stage"] == "paused" {
                         tr("搁置不会撤回已安装的版本。")
                     } else {
@@ -246,12 +249,16 @@ impl Board {
             }
             "pending" if primary(ui, tr("逐段改写")) => *cmd = Some(Command::Edit),
             "draft" => {
-                if self.plans.is_empty() {
-                    if primary(ui, tr("创建版本对照")) {
-                        *cmd = Some(Command::Compare);
+                if !self.plans.is_empty() && self.review.ready() {
+                    if primary(ui, tr("核对所选报告")) {
+                        *cmd = Some(Command::Verify);
                     }
-                } else if primary(ui, tr("核对所选报告")) {
-                    *cmd = Some(Command::Verify);
+                } else if self.review.count() > 0 {
+                    if primary(ui, &msg!("定位问题 · {}", self.review.count())) {
+                        self.review.focus_next();
+                    }
+                } else if primary(ui, tr("创建版本对照")) {
+                    *cmd = Some(Command::Compare);
                 }
             }
             "validated" if primary(ui, tr("预览单端试用")) => *cmd = Some(Command::BindTrial),

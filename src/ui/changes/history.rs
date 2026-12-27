@@ -48,7 +48,14 @@ impl Board {
             if state == "validated" {
                 ui.checkbox(&mut self.reselect, tr("重新选择草稿，关联后需重新验证"));
             }
-            if state != "validated" || self.reselect {
+            let linked = state == "draft"
+                && ds.skills.iter().any(|s| {
+                    s["id"] == item["candidateId"]
+                        && s["version"] == item["candidateVersion"]
+                        && s["archived"] != true
+                        && s["locations"][0]["scope"] == "草稿"
+                });
+            if (!linked && state != "validated") || self.reselect {
                 ui.separator();
                 let choices = ds.skills.iter().filter(|s| {
                     s["slug"] == item["slug"]
@@ -65,14 +72,19 @@ impl Board {
                         ui.horizontal_wrapped(|ui| {
                             ui.monospace(short(&s["version"]))
                                 .on_hover_text(text(&s["version"]));
-                            muted(
-                                ui,
-                                msg!(
-                                    "草稿 {} · {}",
-                                    short(&s["id"]),
-                                    truncate(text(&s["description"]), 30)
-                                ),
-                            );
+                            let description = text(&s["description"]);
+                            if description.is_empty() {
+                                muted(ui, short(&s["id"]));
+                            } else {
+                                muted(
+                                    ui,
+                                    msg!(
+                                        "草稿 {} · {}",
+                                        short(&s["id"]),
+                                        truncate(description, 30)
+                                    ),
+                                );
+                            }
                             if s["id"] == item["candidateId"]
                                 && s["version"] == item["candidateVersion"]
                             {
@@ -89,6 +101,18 @@ impl Board {
             }
             if state == "draft" {
                 ui.horizontal_wrapped(|ui| {
+                    if linked
+                        && link(
+                            ui,
+                            if self.reselect {
+                                tr("收起草稿")
+                            } else {
+                                tr("更换草稿")
+                            },
+                        )
+                    {
+                        self.reselect = !self.reselect;
+                    }
                     if link(ui, tr("继续改写")) {
                         *cmd = Some(Command::Edit);
                     }
@@ -142,12 +166,14 @@ impl Board {
             sub(ui, tr("版本对照依据"));
             let picking = state == "draft";
             if picking {
-                muted(
-                    ui,
-                    tr(
-                        "需覆盖原先失败和原先通过的不同用例。同一目标、环境和版本的已完成报告可一起核对。",
-                    ),
-                );
+                if self.plans.is_empty() {
+                    muted(
+                        ui,
+                        tr(
+                            "需覆盖原先失败和原先通过的不同用例。同一目标、环境和版本的已完成报告可一起核对。",
+                        ),
+                    );
+                }
                 let mut agents = std::collections::BTreeSet::new();
                 for report in &self.reports {
                     agents.extend(list(&report["plan"]["agents"]).iter().map(text));
@@ -194,13 +220,20 @@ impl Board {
                         }
                         muted(
                             ui,
-                            msg!("{}  ·  {} 组", text(&r["source"]), list(&r["pairs"]).len()),
+                            msg!(
+                                "{}  ·  {} 组",
+                                tr(text(&r["source"])),
+                                list(&r["pairs"]).len()
+                            ),
                         );
                         if link(ui, tr("打开报告")) {
                             *cmd = Some(Command::Report(uid.to_owned()));
                         }
                     });
                 });
+            }
+            if picking {
+                self.review_selection(ui, cmd);
             }
         }
     }

@@ -5,6 +5,7 @@ use myskills::i18n::{msg, tr};
 use myskills::{changes, lab};
 mod display;
 mod history;
+mod review;
 
 #[derive(Default)]
 pub(super) struct Hub {
@@ -26,6 +27,7 @@ struct Board {
     origin: Option<changes::Origin>,
     observed: V,
     reports: Vec<V>,
+    review: review::Selection,
     plans: HashSet<String>,
     agent: String,
     sandboxes: Vec<V>,
@@ -196,6 +198,7 @@ impl Board {
         self.diagnosis = V::Null;
         self.observed = V::Null;
         self.reports.clear();
+        self.review = review::Selection::default();
         self.confirm = false;
         self.sandboxes = manage::sandboxes(db)?;
         if self.skill.is_empty() {

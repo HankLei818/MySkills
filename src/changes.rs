@@ -9,7 +9,7 @@ use rusqlite::{Connection, TransactionBehavior, params};
 use serde_json::{Value as V, json};
 
 mod assessment;
-pub use assessment::assess;
+pub use assessment::{BlockKind, Blocker, Review, assess, review};
 mod evidence;
 mod triage;
 mod validation;

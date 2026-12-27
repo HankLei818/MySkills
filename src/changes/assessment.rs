@@ -1,122 +1,26 @@
 use super::*;
 use crate::{lab, lab_agent};
-use std::collections::HashSet;
 use std::time::Duration;
 
-/// Apply the same release gate to a single batch and several one-case runs.
-/// The UI may preview it on reports. Saving a decision reloads the original
-/// reports from the lab database and verifies the frozen cases independently.
+mod review;
+pub use review::{BlockKind, Blocker, Review, review};
+
+/// Use the same per-question checks for a trial preview and a saved decision.
+/// Saving still reloads the original reports and verifies the frozen cases.
 pub fn assess(reports: &[V], agent: &str) -> Result<V> {
-    let reference = &reports.first().context("请选择已保存的版本对照报告")?["plan"];
-    let mut plans = Vec::new();
-    let mut guards = HashSet::new();
-    let mut fixes = HashSet::new();
-    for report in reports {
-        let plan = &report["plan"];
-        let uid = text(&plan["uid"]);
-        ensure!(
-            !uid.is_empty() && !plans.contains(&uid),
-            "计划编号缺失或重复"
-        );
-        plans.push(uid);
-        ensure!(
-            lab::comparison(plan) == lab::VERSION
-                && !text(&plan["candidateId"]).is_empty()
-                && !text(&plan["version"]).is_empty()
-                && !text(&plan["candidateVersion"]).is_empty()
-                && plan["candidateVersion"] != plan["version"],
-            "请选择包含旧版及候选草稿的版本对照报告"
-        );
-        ensure!(
-            ["skill", "version", "candidateId", "candidateVersion"]
-                .iter()
-                .all(|&k| plan[k] == reference[k]),
-            "所选报告的技能、旧版或候选不一致"
-        );
-        ensure!(
-            ["model", "environment", "execution", "recipe", "timeout"]
-                .iter()
-                .all(|&k| plan[k] == reference[k]),
-            "所选报告的模型、环境、执行方式或超时设置不一致，不能合并"
-        );
-        let cases = array(&plan["cases"]);
-        lab::cases::validate(cases)?;
-        let repeat = plan["repeat"]
-            .as_u64()
-            .filter(|n| (1..=5).contains(n))
-            .context("计划重复次数无效")?;
-        ensure!(
-            !cases.is_empty()
-                && !agent.is_empty()
-                && array(&plan["agents"]).iter().any(|a| a == agent),
-            "所选 Agent 未参与全部对照，请先补测"
-        );
-        let mut seen = HashSet::new();
-        for p in array(&report["pairs"])
-            .iter()
-            .filter(|p| p["agent"] == agent)
-        {
-            let c = cases
-                .iter()
-                .find(|c| c["uid"] == p["case"])
-                .context("报告含计划外用例")?;
-            let n = p["repeat"]
-                .as_u64()
-                .filter(|n| (1..=repeat).contains(n))
-                .context("报告的重复序号不符")?;
-            ensure!(seen.insert((&c["uid"], n)), "报告包含重复配对");
-            ensure!(
-                p["issue"] == "",
-                "存在无效配对，请先核对环境并复测：{}",
-                text(&p["issue"])
-            );
-            let (old, new) = (&p["off"], &p["on"]);
-            ensure!(
-                old["version"] == plan["version"]
-                    && new["version"] == plan["candidateVersion"]
-                    && old["mode"] == "baseline"
-                    && new["mode"] == "candidate"
-                    && [old, new].iter().all(|r| r["agent"] == agent
-                        && r["case"] == c["uid"]
-                        && r["repeat"] == n
-                        && r["model"] == plan["model"]
-                        && r["environment"] == plan["environment"]
-                        && !text(&r["evidence"]).trim().is_empty()),
-                "报告版本、目标、实验条件或验收依据不完整"
-            );
-            let case = lab::cases::key(c).context("缺少冻结任务或验收规则")?;
-            match (text(&old["outcome"]), text(&new["outcome"])) {
-                ("pass", "pass") => {
-                    ensure!(c["role"] != "fix", "修复题需要旧版失败且候选通过");
-                    guards.insert(case);
-                }
-                ("fail", "pass") => {
-                    ensure!(c["role"] != "guard", "保护题需要旧版和候选都通过");
-                    fixes.insert(case);
-                }
-                ("pass", "fail" | "timeout") => {
-                    bail!("存在退步，原先通过的用例在候选上失败，请先修正再复测")
-                }
-                // A timeout is not a regression here, but by itself cannot
-                // supply the required verified failure case.
-                ("timeout", "pass") if c["role"].is_null() => (),
-                _ => bail!("候选仍有未通过或缺测项，请先改进并复测"),
-            }
-        }
-        ensure!(
-            seen.len() == cases.len() * repeat as usize,
-            "所选 Agent 存在未测用例或配对缺失，请补测"
-        );
+    let result = review(reports, agent);
+    if let Some(problem) = result.problem {
+        bail!("{problem}");
     }
-    ensure!(!fixes.is_empty(), "缺少旧版失败且候选通过的目标用例");
-    ensure!(!guards.is_empty(), "缺少旧版与候选均通过的保护用例");
-    ensure!(
-        fixes.iter().any(|f| guards.iter().any(|g| f != g)),
-        "目标失败和原先通过的保护场景需要两条不同用例，重复运行同一用例不能代替"
-    );
-    Ok(
-        json!({"fixed":fixes.len(),"guards":guards.len(),"textOnly":lab_agent::text_plan(reference),"planUids":plans}),
-    )
+    if let Some(blocker) = result.blockers.first() {
+        bail!("{}", blocker.kind.message());
+    }
+    let plans = reports
+        .iter()
+        .map(|r| &r["plan"]["uid"])
+        .collect::<Vec<_>>();
+    Ok(json!({"fixed":result.fixed,"guards":result.guards,
+        "textOnly":lab_agent::text_plan(&reports[0]["plan"]),"planUids":plans}))
 }
 
 pub(super) fn verify(store: &Store, item: &V, body: &V) -> Result<V> {
