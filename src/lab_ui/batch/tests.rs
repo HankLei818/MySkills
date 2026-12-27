@@ -3,7 +3,7 @@ use crate::{
     lab_agent::tests::fixture,
     lab_ui::local::tests::{click, frame},
 };
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 fn select(screen: &egui::Context, ctx: &Workspace, agent: Agent) -> Result<LabUi> {
     let mut view = LabUi::default();
@@ -24,9 +24,13 @@ fn select(screen: &egui::Context, ctx: &Workspace, agent: Agent) -> Result<LabUi
 }
 
 fn await_worker(screen: &egui::Context, view: &mut LabUi, ctx: &Workspace) {
-    let start = Instant::now();
-    while view.queue.as_ref().unwrap().job.is_some() {
-        assert!(start.elapsed() < Duration::from_secs(12));
+    // Each slot writes and reloads the batch before the next one can start.
+    while let Some(job) = &view.queue.as_ref().unwrap().job {
+        assert!(
+            job.started.elapsed() < Duration::from_secs(12),
+            "batch slot {} stalled",
+            job.index
+        );
         std::thread::sleep(Duration::from_millis(5));
         frame(screen, view, ctx, 960., vec![]);
     }
