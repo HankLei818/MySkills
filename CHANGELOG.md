@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.3.0](https://github.com/HankLei818/MySkills/releases/tag/v1.3.0) · Review a skill change without sharing a session
+
+A $50 order ships free. Should a $49.99 order ship free too? Open the [two checkout reports](https://github.com/HankLei818/MySkills/tree/v1.3.0/examples/review) to see which case regressed and what changed in the fix.
+
+- Choose **Experiments → Offline review** to check both sides of each case. Missing and conflicting results are marked separately.
+- Share counts alone or save a case package. Prompts and criteria stay private unless you approve them one case at a time. Preview exactly what will be copied or saved.
+- Run `myskills --check-report regression.json --markdown` in the example directory. Omit `--markdown` for JSON. The checker works from a file or standard input without model credentials. It reads recorded outcomes and never runs the skill.
+
+### 同事没有你的工作区，也能核对改动
+
+[两份运费报告](https://github.com/HankLei818/MySkills/blob/v1.3.0/examples/review/README.zh-CN.md)只差一条记录。打开「对照实验 → 离线核对」，点第 2 题，就能看到草稿漏收了 49.99 美元那笔订单的运费。
+
+分享结论可以复制公开摘要。要让同事重新核对，另存为用例包。题面和验收规则默认不附带，勾选前可以逐题查看。
+
+也可以在终端核对。退出码 0 表示没发现新增退步，1 表示退步，2 表示记录不全，3 表示输入有误。两边都失败会单独计数。
+
 ## [1.2.0](https://github.com/HankLei818/MySkills/releases/tag/v1.2.0) · Test a skill change before installing it
 
 A report can get its totals back and still lose the column names on an empty table. MySkills shows both outcomes, even when the score stays the same.

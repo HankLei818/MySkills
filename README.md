@@ -43,19 +43,21 @@ If a skill keeps failing to load, check its installation in **Skill library**. I
 
 ## Install
 
-Choose the build for your machine. Check its SHA-256 against the [v1.2.0 checksums](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/SHA256SUMS) before opening it. The [install guide](docs/guide.md#install-and-verify) has the commands.
+Choose the build for your machine. Check its SHA-256 against the [v1.3.0 checksums](https://github.com/HankLei818/MySkills/releases/download/v1.3.0/SHA256SUMS) before opening it. The [install guide](docs/guide.md#install-and-verify) has the commands.
 
 | Platform | Download | Before you start |
 | --- | --- | --- |
-| macOS, Apple Silicon | [DMG](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/MySkills-macOS.dmg) | Open the disk image, drag MySkills.app to Applications and eject the image. The app is ad hoc signed and has no Apple notarization. |
-| Windows x64 | [EXE](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/MySkills-Windows-x64.exe) | Run the unsigned executable. If `VCRUNTIME140.dll` is missing, see the [runtime instructions](https://github.com/HankLei818/MySkills/releases/tag/v1.2.0). |
-| Linux x64 | [tar.gz](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/MySkills-Linux-x64.tar.gz) | Requires glibc 2.39+, OpenGL and X11 or Wayland. Extract and run `./myskills`. For older distributions, [build from source](#build-from-source). |
+| macOS, Apple Silicon | [DMG](https://github.com/HankLei818/MySkills/releases/download/v1.3.0/MySkills-macOS.dmg) | Open the disk image, drag MySkills.app to Applications and eject the image. The app is ad hoc signed and has no Apple notarization. |
+| Windows x64 | [EXE](https://github.com/HankLei818/MySkills/releases/download/v1.3.0/MySkills-Windows-x64.exe) | Run the unsigned executable. If `VCRUNTIME140.dll` is missing, see the [runtime instructions](https://github.com/HankLei818/MySkills/releases/tag/v1.3.0). |
+| Linux x64 | [tar.gz](https://github.com/HankLei818/MySkills/releases/download/v1.3.0/MySkills-Linux-x64.tar.gz) | Requires glibc 2.39+, OpenGL and X11 or Wayland. Extract and run `./myskills`. For older distributions, [build from source](#build-from-source). |
 
 Change the interface language in **Settings → Appearance → Language**. On a Mac, choose **MySkills → About MySkills** to check the installed version.
 
 ## Try the checkout example
 
 Choose **Try the demo** on the welcome screen or in Help. It opens the failed request in turn 2. Follow the retry, then compare the last answer with the evidence. The three fictional sessions disappear when you exit. No personal folders, Python or account required. [Walkthrough](docs/demo.md)
+
+To check a change with someone else, try the [two shipping reports](examples/review/README.md). The original draft misses the fee on a $49.99 order. Select **#2** in **Experiments → Offline review**, or run `myskills --check-report regression.json --markdown` from the example directory.
 
 ## What stays on your computer?
 
@@ -70,7 +72,7 @@ Install [Rust and the platform build tools](docs/guide.md#build-from-source), th
 ```sh
 git clone https://github.com/HankLei818/MySkills.git
 cd MySkills
-git checkout v1.2.0
+git checkout v1.3.0
 cargo run --release --locked
 ```
 

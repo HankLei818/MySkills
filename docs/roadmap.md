@@ -4,7 +4,7 @@
 
 A report is missing its summary page. Which skill did the agent use? Can a draft fix the omission without breaking an empty report? Could another maintainer check the result?
 
-**[Released through 1.2.0](../CHANGELOG.md)**. This roadmap starts at 1.0.5. Each row pairs a user problem with a change and a way to check it. Each milestone also has an end-to-end test. The dates and scope of future work depend on feedback.
+**[Released through 1.3.0](../CHANGELOG.md)**. This roadmap starts at 1.0.5. Each row pairs a user problem with a change and a way to check it. Each milestone also has an end-to-end test. The dates and scope of future work depend on feedback.
 
 - **Replay and diagnosis**　[1.0.8 Find the right turn](#108-find-the-right-turn) · [1.1.0 Check skill health](#110-check-skill-health)
 - **Tests and sharing**　[1.2.0 Verify a fix](#120-verify-a-fix) · [1.3.0 Share a test report](#130-share-a-test-report)
@@ -161,7 +161,7 @@ Expand beyond 1.9 only if the pilot succeeds. Consider a hosted service separate
 
 一份报告漏了汇总页。当时加载了哪份技能？修改后能补齐总计、保住空表的列名吗？另一位维护者能独立核对这个结论吗？
 
-**[已发布至 1.2.0](../CHANGELOG.md)**。路线图从 1.0.5 开始。每行列出一个使用问题、对应改动和验收方法。每个里程碑还要完整跑一次前面的流程。后续版本会根据使用反馈调整。
+**[已发布至 1.3.0](../CHANGELOG.md)**。路线图从 1.0.5 开始。每行列出一个使用问题、对应改动和验收方法。每个里程碑还要完整跑一次前面的流程。后续版本会根据使用反馈调整。
 
 - **复盘与诊断**　[1.0.8 找回会话](#108-找回会话) · [1.1.0 技能健康检查](#110-技能健康检查)
 - **修改与分享**　[1.2.0 验证一次修改](#120-验证一次修改) · [1.3.0 共享测试报告](#130-共享测试报告)

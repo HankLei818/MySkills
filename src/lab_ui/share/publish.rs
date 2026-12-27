@@ -61,7 +61,7 @@ impl Preview {
             self.error = Some("无法保存。请换一个未使用的文件名，并检查写入权限。");
         }
     }
-    fn show(&mut self, ui: &mut Ui, counts: Option<format::Counts>) -> bool {
+    fn header(&mut self, ui: &mut Ui, counts: Option<format::Counts>) -> bool {
         let (title, copy, filename) = match self.kind {
             Kind::Summary => (tr("公开摘要"), tr("复制公开摘要"), "myskills-summary.json"),
             Kind::Package => (tr("用例包"), tr("复制用例包"), "myskills-cases.json"),
@@ -96,36 +96,6 @@ impl Preview {
         if let Some(c) = counts {
             super::details::totals(ui, c);
         }
-        pages(ui, &mut self.page, self.starts.len(), 1);
-        let start = self.starts[self.page];
-        let end = self
-            .starts
-            .get(self.page + 1)
-            .copied()
-            .unwrap_or(self.raw.len());
-        egui::Frame::new()
-            .inner_margin(12)
-            .corner_radius(8)
-            .fill(pal().soft)
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                egui::ScrollArea::vertical()
-                    .id_salt(("share-preview", self.page))
-                    .max_height((ui.ctx().screen_rect().height() * 0.45).clamp(120., 440.))
-                    .auto_shrink([false, true])
-                    .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        ui.add(
-                            egui::Label::new(
-                                egui::RichText::new(&self.raw[start..end])
-                                    .monospace()
-                                    .size(13.),
-                            )
-                            .wrap()
-                            .selectable(false),
-                        );
-                    });
-            });
         ui.horizontal_wrapped(|ui| {
             if primary(ui, copy) {
                 ui.ctx().copy_text(self.raw.clone());
@@ -161,6 +131,71 @@ impl Preview {
         }
         close
     }
+
+    fn contents(&mut self, ui: &mut Ui) {
+        pages(ui, &mut self.page, self.starts.len(), 1);
+        let start = self.starts[self.page];
+        let end = self
+            .starts
+            .get(self.page + 1)
+            .copied()
+            .unwrap_or(self.raw.len());
+        egui::Frame::new()
+            .inner_margin(12)
+            .corner_radius(8)
+            .fill(pal().soft)
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                egui::ScrollArea::vertical()
+                    .id_salt(("share-preview", self.page))
+                    .max_height((ui.ctx().screen_rect().height() * 0.45).clamp(120., 440.))
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.add(
+                            egui::Label::new(
+                                egui::RichText::new(&self.raw[start..end])
+                                    .monospace()
+                                    .size(13.),
+                            )
+                            .wrap()
+                            .selectable(false),
+                        );
+                    });
+            });
+    }
+}
+
+fn case_links(ui: &mut Ui, review: &format::Review) -> Option<u16> {
+    use format::Status;
+    let mut focus = None;
+    rule(ui);
+    caption(ui, tr("选择题号查看对应的两侧结果。"));
+    ui.push_id("markdown-case-links", |ui| {
+        ui.horizontal_wrapped(|ui| {
+            for status in [
+                Status::Regression,
+                Status::Incomplete,
+                Status::Invalid,
+                Status::Improved,
+                Status::Same,
+            ] {
+                let numbers = review.numbers(status);
+                if numbers.is_empty() {
+                    continue;
+                }
+                ui.label(heading(ui, tr(status.label()), 14.));
+                for n in numbers {
+                    // Keep every button in the wrapping layout. Each add gets a
+                    // fresh automatic ID, even if another status uses this number.
+                    if link(ui, &format!("#{n}")) {
+                        focus = Some(n);
+                    }
+                }
+            }
+        });
+    });
+    focus
 }
 
 #[derive(Default)]
@@ -253,35 +288,11 @@ impl Draft {
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 if let Some(preview) = &mut self.preview {
-                    close = preview.show(ui, self.counts);
+                    close = preview.header(ui, self.counts);
                     if let Some(review) = &self.index
                         && !review.rows.is_empty()
                     {
-                        use format::Status;
-                        rule(ui);
-                        caption(ui, tr("选择题号查看对应的两侧结果。"));
-                        for status in [
-                            Status::Regression,
-                            Status::Incomplete,
-                            Status::Invalid,
-                            Status::Improved,
-                            Status::Same,
-                        ] {
-                            let numbers = review.numbers(status);
-                            if numbers.is_empty() {
-                                continue;
-                            }
-                            ui.push_id(status.label(), |ui| {
-                                ui.horizontal_wrapped(|ui| {
-                                    ui.label(heading(ui, tr(status.label()), 14.));
-                                    for n in numbers {
-                                        if link(ui, &format!("#{n}")) {
-                                            self.focus = Some(n);
-                                        }
-                                    }
-                                })
-                            });
-                        }
+                        self.focus = case_links(ui, review);
                     }
                     if self.package.is_some() && link(ui, tr("返回选择")) {
                         if preview.exported {
@@ -289,6 +300,8 @@ impl Draft {
                             self.open = None;
                         }
                         self.preview = None;
+                    } else {
+                        preview.contents(ui);
                     }
                     return;
                 }

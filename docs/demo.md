@@ -10,7 +10,7 @@ Click **Try the demo** on the welcome screen or in Help. It opens the second tur
 
 ### Optional command-line demo
 
-If you [installed MySkills](guide.md#install-and-verify), download [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/demo.py) and check it against [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/SHA256SUMS). The script needs Python 3.8 or newer. You can run the example without an agent, account or API key.
+If you [installed MySkills](guide.md#install-and-verify), download [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.3.0/demo.py) and check it against [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.3.0/SHA256SUMS). The script needs Python 3.8 or newer. You can run the example without an agent, account or API key.
 
 | System | From the folder containing `demo.py` |
 | --- | --- |
@@ -36,6 +36,10 @@ Append `--check` to your launch command. For example, after installing the Mac a
 The script runs the scanner, verifies **3 sessions and 7 events** and exits. It checks that `cart-tests` failed on turn 2 and loaded on turns 3 and 4. Omit `--check` to open the window.
 
 To save only the app’s initial frame on a graphical desktop, use `--capture sample.ppm` with a new filename. The surrounding desktop stays out of the capture.
+
+## Check the fix without running a model
+
+Use the [three shipping cases](../examples/review/README.md) to review a proposed change to the same checkout rule. These separate, fictional reports show the original and revised outcomes. The session demo above shows what the client logged while it worked.
 
 ## What stays on your machine
 

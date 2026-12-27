@@ -43,19 +43,21 @@ MySkills 把每轮对话里的技能记录放在你的提问和 Agent 的回答�
 
 ## 下载与使用
 
-先按系统下载，打开前[计算文件的 SHA-256](docs/guide.zh-CN.md#安装与校验)，与[同一版本的校验清单](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/SHA256SUMS)核对。
+先按系统下载，打开前[计算文件的 SHA-256](docs/guide.zh-CN.md#安装与校验)，与[同一版本的校验清单](https://github.com/HankLei818/MySkills/releases/download/v1.3.0/SHA256SUMS)核对。
 
 | 系统 | 下载 | 运行条件 |
 | --- | --- | --- |
-| macOS，Apple 芯片 | [DMG](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/MySkills-macOS.dmg) | 打开磁盘映像，将 MySkills.app 拖入「应用程序」，弹出映像后启动。应用采用本机临时签名，未经 Apple 公证。 |
-| Windows x64 | [EXE](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/MySkills-Windows-x64.exe) | 直接运行，程序没有发布者签名。若提示缺少 `VCRUNTIME140.dll`，请看[运行库说明](https://github.com/HankLei818/MySkills/releases/tag/v1.2.0)。 |
-| Linux x64 | [tar.gz](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/MySkills-Linux-x64.tar.gz) | 需要 glibc 2.39 及以上、OpenGL、X11 或 Wayland，以及中文字体。解压后运行 `./myskills`。较早的发行版可尝试[从源码构建](docs/guide.zh-CN.md#从源码构建)。 |
+| macOS，Apple 芯片 | [DMG](https://github.com/HankLei818/MySkills/releases/download/v1.3.0/MySkills-macOS.dmg) | 打开磁盘映像，将 MySkills.app 拖入「应用程序」，弹出映像后启动。应用采用本机临时签名，未经 Apple 公证。 |
+| Windows x64 | [EXE](https://github.com/HankLei818/MySkills/releases/download/v1.3.0/MySkills-Windows-x64.exe) | 直接运行，程序没有发布者签名。若提示缺少 `VCRUNTIME140.dll`，请看[运行库说明](https://github.com/HankLei818/MySkills/releases/tag/v1.3.0)。 |
+| Linux x64 | [tar.gz](https://github.com/HankLei818/MySkills/releases/download/v1.3.0/MySkills-Linux-x64.tar.gz) | 需要 glibc 2.39 及以上、OpenGL、X11 或 Wayland，以及中文字体。解压后运行 `./myskills`。较早的发行版可尝试[从源码构建](docs/guide.zh-CN.md#从源码构建)。 |
 
 首次启动可在欢迎页右上角把 English 换成「简体中文」。在 Mac 上，从菜单栏选「MySkills → 关于 MySkills」查看版本号。
 
 ## 不接入个人日志，先试一次复盘
 
 在欢迎页或右上角的帮助里点「先体验示例」，直接从第 2 轮失败看起。再点「查看第 3 轮重试」和「查看第 4 轮结果」，对照技能记录和回答。示例不用登录、安装 Python 或授权个人目录。退出后，三场虚构会话会自动清除。
+
+想让同事帮你核对改动，可以先试[两份运费报告](examples/review/README.zh-CN.md)。在「对照实验 → 离线核对」打开 `regression.json`，点 **#2**，就能看到 49.99 美元的订单漏收了运费。换成 `fixed.json` 再看，只有这道题的结果变了。
 
 ## 哪些数据会发到外面？
 

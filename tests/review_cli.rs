@@ -160,3 +160,30 @@ fn non_unicode_report_paths_are_not_rendered_or_lost() {
         assert_eq!(summary(output, 2)["regressions"], serde_json::json!([2]));
     }
 }
+
+#[test]
+fn both_public_examples_use_the_same_cases_and_change_only_the_second_outcome() {
+    let dir = tempfile::tempdir().unwrap();
+    let original = include_bytes!("../examples/review/regression.json");
+    let fixed = include_bytes!("../examples/review/fixed.json");
+    let mut doc: Value = serde_json::from_slice(original).unwrap();
+    let result = doc["results"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|r| r["number"] == 2 && r["side"] == "candidate")
+        .unwrap();
+    assert_eq!(result["outcome"], "fail");
+    result["outcome"] = Value::from("pass");
+    assert_eq!(doc, serde_json::from_slice::<Value>(fixed).unwrap());
+    for (data, code, regressions) in [
+        (original.as_slice(), 1, serde_json::json!([2])),
+        (fixed.as_slice(), 0, serde_json::json!([])),
+    ] {
+        let report = summary(run(dir.path(), &["--check-report", "-"], data), code);
+        assert_eq!(report["regressions"], regressions);
+        assert_eq!(report["counts"]["cases"], 3);
+        assert_eq!(report["counts"]["improved"], 1);
+        assert_eq!(report["issues"], serde_json::json!([]));
+    }
+}

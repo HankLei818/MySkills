@@ -180,4 +180,4 @@ Codex 和 Pi 以临时会话运行并禁用工具。Codex 通过 `--ignore-user-
 
 [三平台 CI](../.github/workflows/native.yml)配置了 macOS、Windows 和 Ubuntu 的原生测试、构建和命令行示例检查。Linux 还用 Xvfb 检查 10 个窗口能否正常绘制。Windows 桌面交互、Linux 原生 Wayland 会话、系统文件选择器、字体与权限需要在对应系统上另行验证。
 
-[macOS 打包脚本](../scripts/package-macos.sh)生成临时签名的应用包。核验 v1.2.0 的分发版时，打开 `MySkills-macOS.dmg`，将 `MySkills.app` 拖入「应用程序」（Applications），再测试安装后的程序。复验步骤见[发布检查](release-checks.md)。各版本实际通过的检查、签名和未测项目以 [GitHub Releases](https://github.com/HankLei818/MySkills/releases) 为准。
+[macOS 打包脚本](../scripts/package-macos.sh)生成临时签名的应用包。核验 v1.3.0 的分发版时，打开 `MySkills-macOS.dmg`，将 `MySkills.app` 拖入「应用程序」（Applications），再测试安装后的程序。复验步骤见[发布检查](release-checks.md)。各版本实际通过的检查、签名和未测项目以 [GitHub Releases](https://github.com/HankLei818/MySkills/releases) 为准。

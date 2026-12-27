@@ -6,17 +6,17 @@ Use MySkills to see which skills your coding agent loaded during a conversation.
 
 ## Install and verify
 
-Download the file matching your CPU and operating system from [v1.2.0](https://github.com/HankLei818/MySkills/releases/tag/v1.2.0). Download `SHA256SUMS` from the same release. Compare the hash of the file you received with the line bearing its name.
+Download the file matching your CPU and operating system from [v1.3.0](https://github.com/HankLei818/MySkills/releases/tag/v1.3.0). Download `SHA256SUMS` from the same release. Compare the hash of the file you received with the line bearing its name.
 
 | System | Calculate SHA-256 | Start |
 | --- | --- | --- |
 | Apple Silicon Mac | `shasum -a 256 MySkills-macOS.dmg` | Open the DMG. Drag `MySkills.app` to Applications, eject the disk image and open the app from Applications. |
-| Windows x64, PowerShell | `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | Run the EXE. If `VCRUNTIME140.dll` is missing, see the [runtime instructions](https://github.com/HankLei818/MySkills/releases/tag/v1.2.0). |
+| Windows x64, PowerShell | `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | Run the EXE. If `VCRUNTIME140.dll` is missing, see the [runtime instructions](https://github.com/HankLei818/MySkills/releases/tag/v1.3.0). |
 | Linux x64 | `sha256sum MySkills-Linux-x64.tar.gz` | Run `tar -xzf MySkills-Linux-x64.tar.gz` and then `./myskills`. |
 
 Stop if the file differs. A matching digest checks the downloaded bytes. The macOS bundle uses an ad hoc signature and has no Apple notarization. The Windows executable lacks a publisher signature. If your OS blocks the download, check the provenance or [build the source](#build-from-source). Keep your device protections enabled.
 
-The Linux download needs glibc 2.39 or newer, X11 or Wayland, working OpenGL, a desktop portal for file dialogs and a font such as Noto Sans CJK. See the [release](https://github.com/HankLei818/MySkills/releases/tag/v1.2.0) for exact build and test coverage.
+The Linux download needs glibc 2.39 or newer, X11 or Wayland, working OpenGL, a desktop portal for file dialogs and a font such as Noto Sans CJK. See the [release](https://github.com/HankLei818/MySkills/releases/tag/v1.3.0) for exact build and test coverage.
 
 Change the interface language on the welcome screen or under **Settings → Appearance → Language**.
 
@@ -151,7 +151,7 @@ With no verified results, the status stays pending. Keep the change, roll back o
 
 ## Review someone else’s results
 
-In **Experiments**, choose **Offline review**. If you haven’t selected a skill, this view opens directly. Open an order to see its question and criteria, or choose **Try three sample cases** to compare all three. The updated checkout rule fixes free shipping at $50 (#1), drops a required fee at $49.99 (#2) and has no result for the discounted order (#3). In the full list, click a case number to compare its two sides. You can expand the question and criteria there too.
+On first launch you can select **Explore first**. In **Experiments**, choose **Offline review**. If you haven’t selected a skill, this view opens directly. Open an order to see its question and criteria, or choose **Try three sample cases** to compare all three. The updated checkout rule fixes free shipping at $50 (#1), drops a required fee at $49.99 (#2) and has no result for the discounted order (#3). In the full list, click a case number to compare its two sides. You can expand the question and criteria there too.
 
 **Save sample package** writes a new JSON file. **Open case package** accepts `myskills.review/v1` files up to 1 MiB. Case numbers keep their original order. Missing results, duplicate positions and results outside the plan are flagged separately. The viewer won’t run a script, contact a model or add anything to your experiments.
 
@@ -184,6 +184,8 @@ Both commands print one JSON summary. Append `--markdown` for an English Markdow
 | 3 | Check the command, file access or package format. |
 
 The highest code wins. If #2 regressed and #3 is missing, the command returns 2 and lists both. It checks the recorded results without running the skill.
+
+[Try both reports in an empty directory](../examples/review/README.md) to see how one changed result affects the exit code.
 
 ### Optional network features
 
@@ -238,7 +240,7 @@ On Ubuntu, follow the packages in the [native build workflow](../.github/workflo
 ```sh
 git clone https://github.com/HankLei818/MySkills.git
 cd MySkills
-git checkout v1.2.0
+git checkout v1.3.0
 cargo test --release --locked
 cargo build --release --locked
 python3 scripts/demo.py --check

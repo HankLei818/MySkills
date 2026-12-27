@@ -12,7 +12,7 @@ body:
     attributes:
       label: MySkills version, OS and interface language
       description: Include the agent version for log issues. For a layout problem, include the window size and display scale.
-      placeholder: MySkills 1.2.0, Linux x64, English, sample shop at 960 × 660
+      placeholder: MySkills 1.3.0, Linux x64, English, sample shop at 960 × 660
     validations:
       required: true
   - type: textarea

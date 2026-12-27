@@ -254,7 +254,11 @@ fn markdown_and_clipboard_only_have_safe_numbers_and_clicking_one_filters_the_ma
             assert!(has(&output, &msg!("缺少 {} 条单侧结果。", counts.missing)));
             let affected = bounds(&output, "#2");
             let missing = bounds(&output, "#3");
-            assert!(affected.bottom() < missing.top());
+            let copy = bounds(&output, tr("复制 Markdown"));
+            let save = bounds(&output, tr("另存为文件"));
+            assert!(copy.bottom().max(save.bottom()) < affected.top());
+            assert!(!affected.intersects(missing));
+            assert!(affected.bottom() < missing.top() || affected.right() < missing.left());
             let hover = screen.frame(vec![Event::PointerMoved(affected.center())]);
             for marker in [
                 "example.test",
@@ -357,4 +361,69 @@ fn saving_markdown_preserves_the_reviewed_bytes_and_rejects_mixed_formats() {
     preview(&mut summary).save_at(&wrong);
     assert!(preview(&mut summary).error.is_some());
     assert!(!wrong.exists());
+}
+
+#[test]
+fn all_forty_case_links_wrap_and_the_last_one_opens_the_requested_result() {
+    use super::super::tests::bounds;
+    let mut screen = Screen::new();
+    let mut review = format::inspect(format::sample().as_bytes());
+    let case = review.cases[1].clone();
+    let row = review.rows[1];
+    review.cases.clear();
+    review.rows.clear();
+    review.issues.clear();
+    for number in 1..=40 {
+        let mut item = case.clone();
+        item.number = number;
+        review.cases.push(item);
+        let mut result = row;
+        result.number = number;
+        review.rows.push(result);
+    }
+    review.counts = format::Counts {
+        cases: 40,
+        pairs: 40,
+        regressions: 40,
+        ..Default::default()
+    };
+    screen.lab.offline.draft = Some(Draft::markdown(review));
+    let frame = screen.show();
+    let mut visible = Vec::<egui::Rect>::new();
+    for n in 1..=40 {
+        let rect = bounds(&frame, &format!("#{n}"));
+        assert!(visible.iter().all(|prev| !prev.intersects(rect)));
+        visible.push(rect);
+    }
+    assert!(visible[0].bottom() < visible[39].top());
+    screen.click("#40");
+    assert_eq!(
+        screen.lab.offline.document.as_ref().unwrap().focus,
+        Some(40)
+    );
+}
+
+#[test]
+fn both_json_formats_keep_actions_above_large_payloads() {
+    use super::super::tests::bounds;
+    use crate::i18n::{Locale, in_locale};
+    for locale in Locale::ALL {
+        in_locale(locale, || {
+            for (kind, label) in [
+                (Kind::Summary, "复制公开摘要"),
+                (Kind::Package, "复制用例包"),
+            ] {
+                let mut screen = view(kind);
+                if kind == Kind::Package {
+                    screen.click(tr("预览用例包"));
+                }
+                let output = screen.show();
+                let copy = bounds(&output, tr(label));
+                let save = bounds(&output, tr("另存为文件"));
+                assert!(!copy.intersects(save));
+                assert!(copy.bottom().max(save.bottom()) < 320.);
+                assert!(payload(&output).is_none());
+            }
+        });
+    }
 }

@@ -1,17 +1,17 @@
 # MySkills 시작하기
 
-[프로젝트 홈](../../README.md) · [1.2.0 다운로드](https://github.com/HankLei818/MySkills/releases/tag/v1.2.0) · [한국어 자막으로 데모 보기](https://hanklei818.github.io/MySkills/?cc=ko#watch)
+[프로젝트 홈](../../README.md) · [1.3.0 다운로드](https://github.com/HankLei818/MySkills/releases/tag/v1.3.0) · [한국어 자막으로 데모 보기](https://hanklei818.github.io/MySkills/?cc=ko#watch)
 
 에이전트가 테스트를 모두 통과했다고 답했습니다. 그 전에 테스트 스킬을 제대로 불러왔을까요? MySkills에서 각 턴의 질문, 스킬 사용 기록, 최종 답변을 함께 확인하세요. 오프라인에서도 계정이나 API 키 없이 사용할 수 있습니다.
 
 ## 설치하기
 
-운영체제에 맞는 파일과 [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/SHA256SUMS)를 받으세요. 다운로드 폴더에서 아래 명령을 실행한 뒤 같은 파일 이름 옆에 적힌 값과 비교하세요. 값이 다르면 파일을 열지 마세요.
+운영체제에 맞는 파일과 [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.3.0/SHA256SUMS)를 받으세요. 다운로드 폴더에서 아래 명령을 실행한 뒤 같은 파일 이름 옆에 적힌 값과 비교하세요. 값이 다르면 파일을 열지 마세요.
 
 | 운영체제 | SHA-256 확인 명령 | 확인 후 설치 및 실행 |
 | --- | --- | --- |
 | Apple Silicon Mac | `shasum -a 256 MySkills-macOS.dmg` | 디스크 이미지를 열고 `MySkills.app`을 응용 프로그램 폴더로 드래그한 뒤 이미지를 꺼내세요. 로컬 서명만 있고 Apple 공증은 없습니다. |
-| Windows x64 | PowerShell에서 `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | 게시자 서명이 없는 실행 파일입니다. 실행할 때 `VCRUNTIME140.dll`이 없다는 메시지가 나오면 [릴리스 안내](https://github.com/HankLei818/MySkills/releases/tag/v1.2.0)를 확인하세요. |
+| Windows x64 | PowerShell에서 `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | 게시자 서명이 없는 실행 파일입니다. 실행할 때 `VCRUNTIME140.dll`이 없다는 메시지가 나오면 [릴리스 안내](https://github.com/HankLei818/MySkills/releases/tag/v1.3.0)를 확인하세요. |
 | Linux x64 | `sha256sum MySkills-Linux-x64.tar.gz` | glibc 2.39 이상, OpenGL, X11 또는 Wayland, 한글 글꼴이 필요합니다. 압축을 풀고 `./myskills`를 실행하세요. |
 
 파일 출처가 불분명하면 운영체제의 보호 기능을 그대로 두고 [소스에서 빌드하는 방법](../guide.md#build-from-source)을 확인하세요.
@@ -46,6 +46,8 @@
 ## 변경 사항 검증하기
 
 **변경 검증**에서 합계가 빠진 표를 **수정 테스트**로, 빈 표에 열 이름을 유지하는 예시를 **회귀 테스트**로 지정하세요. 전송 전에 요청 수를 확인하세요. **개선 추적**에서 두 결과를 비교하고 시험할 에이전트와 이전 버전의 보관 위치를 확인하세요. 시험 버전을 불러온 기록이 있는 새 작업만 집계됩니다.
+
+**비교 실험 → 오프라인 검토**에서 [배송비 예제](../../examples/review/README.md)를 엽니다. 초안에서 배송비가 빠진 49.99달러 주문은 **#2**입니다. 번호를 눌러 두 결과를 확인한 뒤 Markdown 요약을 복사하세요. 로그인은 필요 없습니다.
 
 ## 데이터 공유 전 확인하기
 

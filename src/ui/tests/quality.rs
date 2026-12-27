@@ -395,3 +395,69 @@ fn recommendation_and_evaluation_actions_fit_at_fractional_scales() -> Result<()
     }
     Ok(())
 }
+
+#[test]
+fn case_review_keeps_problem_numbers_and_copy_visible_on_a_small_display() -> Result<()> {
+    use myskills::i18n::Locale;
+    let mut h = Harness::unconfigured(None)?;
+    h.click_text("先看看工作台");
+    h.wait_idle();
+    let config = h.app.db.config()?;
+    h.click_text("对照实验");
+    h.click_text("体验三题示例");
+    h.click_text("预览 Markdown");
+    for locale in Locale::ALL {
+        h.app.shell.language = locale;
+        for _theme in 0..2 {
+            h.app.switch_theme(&h.ctx);
+            for size in [vec2(960., 660.), vec2(1360., 868.)] {
+                h.size = size;
+                for dpi in [1., 1.25, 1.5] {
+                    frame(&mut h, dpi);
+                    let output = frame(&mut h, dpi);
+                    let mut previous = Vec::<Rect>::new();
+                    for label in [
+                        tr("Markdown 摘要"),
+                        tr("取消"),
+                        "#2",
+                        "#3",
+                        tr("复制 Markdown"),
+                        tr("另存为文件"),
+                    ] {
+                        let (rect, clip) = output
+                            .shapes
+                            .iter()
+                            .find_map(|s| match &s.shape {
+                                Shape::Text(t) if t.galley.text() == label && !t.galley.elided => {
+                                    Some((t.visual_bounding_rect(), s.clip_rect))
+                                }
+                                _ => None,
+                            })
+                            .unwrap_or_else(|| {
+                                panic!("missing {label} at {dpi}x {size:?} {locale:?}")
+                            });
+                        assert!(
+                            clip.expand(2.).contains_rect(rect)
+                                && Rect::from_min_size(Pos2::ZERO, size).contains_rect(rect),
+                            "{label} clipped at {dpi}x {size:?} {locale:?} {rect:?} {clip:?}"
+                        );
+                        assert!(
+                            previous.iter().all(|r| !rect.intersects(*r)),
+                            "{label} overlaps at {dpi}x {size:?} {locale:?}"
+                        );
+                        previous.push(rect);
+                    }
+                    assert!(!output.shapes.iter().any(
+                        |s| matches!(&s.shape, Shape::Text(t) if t.galley.text().contains("$49.99"))
+                    ));
+                }
+            }
+        }
+    }
+    h.app.shell.language = Locale::Zh;
+    h.size = vec2(960., 660.);
+    h.click_text("#2");
+    h.wait_visible_label("查看题面和验收规则");
+    assert_eq!(h.app.db.config()?, config);
+    Ok(())
+}

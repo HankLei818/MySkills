@@ -1,17 +1,17 @@
 # MySkills · Prise en main
 
-[Accueil](../../README.md) · [Télécharger MySkills 1.2.0](https://github.com/HankLei818/MySkills/releases/tag/v1.2.0) · [Démo sous-titrée en français](https://hanklei818.github.io/MySkills/?cc=fr#watch)
+[Accueil](../../README.md) · [Télécharger MySkills 1.3.0](https://github.com/HankLei818/MySkills/releases/tag/v1.3.0) · [Démo sous-titrée en français](https://hanklei818.github.io/MySkills/?cc=fr#watch)
 
 Votre agent dit que les tests passent. A-t-il chargé le skill de test du premier coup ? MySkills affiche, tour par tour, votre question, les traces d’utilisation des skills et la réponse finale. La relecture fonctionne hors ligne, sans compte ni clé d’API.
 
 ## Installer l’application
 
-Téléchargez le fichier adapté à votre système et [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/SHA256SUMS). Dans le dossier de téléchargement, exécutez la commande indiquée. Si le résultat diffère de la valeur indiquée pour ce fichier dans la liste, ne l’ouvrez pas.
+Téléchargez le fichier adapté à votre système et [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.3.0/SHA256SUMS). Dans le dossier de téléchargement, exécutez la commande indiquée. Si le résultat diffère de la valeur indiquée pour ce fichier dans la liste, ne l’ouvrez pas.
 
 | Système | Vérification | Après vérification |
 | --- | --- | --- |
 | Mac avec puce Apple | `shasum -a 256 MySkills-macOS.dmg` | Ouvrez l’image disque, faites glisser `MySkills.app` dans Applications, puis éjectez l’image. La signature est locale et l’application n’est pas notariée par Apple. |
-| Windows x64 | `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` dans PowerShell | Lancez l’exécutable non signé. Si `VCRUNTIME140.dll` manque, consultez les [notes de version](https://github.com/HankLei818/MySkills/releases/tag/v1.2.0). |
+| Windows x64 | `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` dans PowerShell | Lancez l’exécutable non signé. Si `VCRUNTIME140.dll` manque, consultez les [notes de version](https://github.com/HankLei818/MySkills/releases/tag/v1.3.0). |
 | Linux x64 | `sha256sum MySkills-Linux-x64.tar.gz` | Il faut glibc 2.39 ou plus, OpenGL et X11 ou Wayland. Extrayez l’archive et lancez `./myskills`. |
 
 En cas de doute sur la provenance du fichier, gardez les protections du système activées et [compilez l’application](../guide.md#build-from-source).
@@ -46,6 +46,8 @@ Cliquez sur un chiffre du tableau de bord pour voir les échecs à examiner, les
 ## Tester une modification
 
 Dans **Vérifier la modification**, utilisez deux cas. Le premier doit rétablir le total d’un tableau. Le second doit conserver les en-têtes quand le tableau est vide. Vérifiez le nombre de requêtes avant l’envoi. Dans **Suivi des améliorations**, comparez les deux résultats, puis vérifiez l’agent choisi et l’emplacement de l’ancienne version. Seules les nouvelles tâches où l’agent a chargé la version testée entrent dans le bilan.
+
+Dans **Expériences → Vérification hors ligne**, ouvrez [l’exemple de livraison](../../examples/review/README.md). Le brouillon oublie de facturer les frais sur la commande de 49,99 $. Sélectionnez **#2** pour comparer les deux résultats avant de copier le résumé Markdown. Aucun compte n’est nécessaire.
 
 ## Protéger ses données
 
