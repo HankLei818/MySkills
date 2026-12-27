@@ -66,18 +66,27 @@ impl Library {
         Ok(uid.clone())
     }
     fn report(&self, cases: &[(V, &str, &str)], local_text: bool) -> Result<V> {
+        self.report_with_roles(cases, local_text, None)
+    }
+    fn report_with_roles(
+        &self,
+        cases: &[(V, &str, &str)],
+        local_text: bool,
+        roles: Option<V>,
+    ) -> Result<V> {
         let ids = cases.iter().map(|(c, _, _)| c).collect::<Vec<_>>();
         let (model, environment) = if local_text {
             (lab_agent::MODEL, lab_agent::ENVIRONMENT)
         } else {
             ("test-model", "local-copy")
         };
-        let plan = self.lab(
-            "plan",
-            json!({"name":"Pair","version":self.source["version"],"comparison":"version",
+        let mut body = json!({"name":"Pair","version":self.source["version"],"comparison":"version",
             "candidateId":self.draft["id"],"candidateVersion":self.draft["version"],"cases":ids,
-            "model":model,"environment":environment,"agents":["Codex"],"repeat":1,"timeout":90}),
-        )?;
+            "model":model,"environment":environment,"agents":["Codex"],"repeat":1,"timeout":90});
+        if let Some(roles) = roles {
+            body["caseRoles"] = roles;
+        }
+        let plan = self.lab("plan", body)?;
         let uid = &plan["plan"]["uid"];
         let mut data = self.lab("export", json!({"uid":uid}))?;
         for row in data["trials"].as_array_mut().unwrap() {
@@ -153,6 +162,93 @@ fn changed_draft_and_stale_revision_require_reconfirmation() -> Result<()> {
         "changed",
     )?;
     assert!(f.start().is_err());
+    Ok(())
+}
+
+#[test]
+fn coverage_checks_the_actual_question_and_rule_while_editing() {
+    use lab::cases::{coverage, duplicate};
+    use std::collections::BTreeMap;
+    let pool = [
+        json!({"uid":"a","name":"First","task":"Total\nRows","rule":"Keep headers","frozen":true}),
+        json!({"uid":"b","name":"Renamed","task":" Total\r\nRows ","rule":"Keep headers ","frozen":true}),
+        json!({"uid":"c","task":"Empty input","rule":"Keep headers","frozen":true}),
+        json!({"uid":"d","task":"Total\nRows","rule":"Include totals","frozen":false}),
+    ];
+    assert_eq!(duplicate(&pool, "", "", "Keep headers"), None);
+    assert_eq!(duplicate(&pool, "", "Total\nRows", " "), None);
+    assert_eq!(duplicate(&pool, "", "Total\nRows", "Keep headers"), Some(0));
+    assert_eq!(
+        duplicate(&pool, "a", "Total\nRows", "Keep headers"),
+        Some(1)
+    );
+    assert_eq!(duplicate(&pool, "b", "Total\nRows", "New rule"), None);
+    let roles = BTreeMap::from([
+        ("a".into(), "fix".into()),
+        ("b".into(), "guard".into()),
+        ("c".into(), "guard".into()),
+    ]);
+    let same = coverage(&pool, &["a".into(), "b".into()], &roles);
+    assert_eq!(same.duplicates, [(0, 1)]);
+    assert_eq!((same.fixes, same.guards), (1, 0));
+    assert!(!same.ready());
+    let incomplete = coverage(
+        &pool,
+        &["x".into(), "d".into(), "a".into()],
+        &BTreeMap::new(),
+    );
+    assert_eq!((incomplete.missing, incomplete.unassigned), (2, 1));
+    assert!(!incomplete.ready());
+    assert!(coverage(&pool, &["c".into(), "a".into()], &roles).ready());
+}
+
+#[test]
+fn planned_roles_cannot_turn_a_second_fix_into_a_protection_check() -> Result<()> {
+    let f = Library::new()?;
+    let draft = f.draft()?;
+    let fix = f.case("Sum rows")?;
+    let duplicate = f.case("Sum rows")?;
+    let guard = f.case("Empty table")?;
+    let roles = |second: &V| json!({(text(&fix)):"fix",(text(second)):"guard"});
+    let run = |second: &V, a: &str, b: &str, labels| {
+        f.report_with_roles(
+            &[(fix.clone(), a, "pass"), (second.clone(), b, "pass")],
+            false,
+            Some(labels),
+        )
+    };
+    assert!(run(&duplicate, "fail", "pass", roles(&duplicate)).is_err());
+    assert!(run(&guard, "fail", "pass", roles(&duplicate)).is_err());
+    assert!(run(&guard, "fail", "pass", json!({})).is_err());
+    let mut invalid = roles(&guard);
+    invalid[text(&guard)] = json!("fix");
+    assert!(run(&guard, "fail", "pass", invalid).is_err());
+    assert_eq!(f.lab("status", json!({}))?["plans"], json!([]));
+    for (a, b) in [("pass", "fail"), ("fail", "fail"), ("pass", "pass")] {
+        let report = run(&guard, a, b, roles(&guard))?;
+        assert!(changes::assess(&[report], "Codex").is_err());
+    }
+    let good = run(&guard, "fail", "pass", roles(&guard))?;
+    assert_eq!(good["plan"]["cases"][0]["role"], "fix");
+    assert_eq!(good["plan"]["cases"][1]["role"], "guard");
+    let result = update(
+        &f.db,
+        &draft,
+        "plan",
+        json!({"agent":"Codex","planUid":good["plan"]["uid"]}),
+    )?;
+    assert_eq!(result["fixed"], 1);
+    assert_eq!(result["guards"], 1);
+    assert!(
+        f.lab("status", json!({}))?["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|c| c["role"].is_null())
+    );
+    let mut bad = good["plan"].clone();
+    bad["cases"][1]["role"] = json!("other");
+    assert!(lab::database::record(&bad.to_string(), text(&bad["uid"]), "plan").is_err());
     Ok(())
 }
 

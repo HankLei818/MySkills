@@ -9,6 +9,7 @@ use std::{collections::HashSet, fs, path::Path, sync::LazyLock};
 
 pub mod analysis;
 pub mod batch;
+pub mod cases;
 pub mod database;
 
 const FORMAT: &str = "myskills.pairs/v1";
@@ -538,6 +539,7 @@ pub fn handle(action: &str, body: &V, data: &Path, skills: &[V]) -> Result<V> {
                 }
                 cases.push(case);
             }
+            cases::assign(&mut cases, kind, body.get("caseRoles"))?;
             let agents: Vec<_> = list(&body["agents"])
                 .iter()
                 .map(|a| text(a, 64, "Agent"))

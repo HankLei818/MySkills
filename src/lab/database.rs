@@ -168,6 +168,16 @@ pub fn record(raw: &str, uid: &str, kind: &str) -> Result<V> {
         _ => false,
     };
     ensure!(valid, "实验记录不完整，已保留原记录，请核对备份");
+    if kind == "plan" {
+        let cases = list(&v["cases"]);
+        if cases.iter().any(|c| c.get("role").is_some()) {
+            ensure!(
+                comparison(&v) == VERSION,
+                "仅版本对照可以指定修复题和保护题"
+            );
+            cases::validate(cases)?;
+        }
+    }
     Ok(v)
 }
 

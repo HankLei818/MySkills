@@ -5,6 +5,7 @@ use crate::{
     lab, lab_agent,
 };
 mod batch;
+mod coverage;
 mod local;
 mod report;
 mod trial;
@@ -307,6 +308,7 @@ struct Setup {
     model: String,
     environment: String,
     cases: Vec<String>,
+    grouping: coverage::Grouping,
     repeat: i64,
     timeout: i64,
     comparison: String,
@@ -462,6 +464,7 @@ impl LabUi {
                 selected,
                 self.tab,
                 self.setup.is_some(),
+                self.adding_case(),
                 self.editor.is_some(),
                 self.picker.is_some(),
                 self.incoming.is_null(),
@@ -562,6 +565,9 @@ impl LabUi {
         }
         if self.editor.is_some() {
             return self.edit(ui, ctx);
+        }
+        if self.adding_case() {
+            return self.cases_view(ui, ctx);
         }
         if self.setup.is_some() {
             return self.setup_plan(ui, ctx);
@@ -957,6 +963,7 @@ impl LabUi {
     }
 
     fn edit(&mut self, ui: &mut Ui, ctx: &Workspace) -> Result<()> {
+        let adding = self.adding_case();
         let e = self.editor.as_mut().unwrap();
         ui.label(heading(
             ui,
@@ -1023,6 +1030,7 @@ impl LabUi {
                 caption(col, format!("{} / {limit}", s.chars().count()));
             }
         });
+        coverage::duplicate(ui, list(&self.status["cases"]), e);
         ui.checkbox(&mut e.compare_task, tr("添加改写稿，对照两份 Prompt"));
         if e.compare_task {
             ui.add(
@@ -1061,13 +1069,25 @@ impl LabUi {
             let saved = ctx.call("save", body)?;
             let uid = text(&saved["case"]["uid"]).to_owned();
             let prompt = e.compare_task;
+            if adding {
+                self.status = ctx.call("status", json!({}))?;
+                self.review = uid;
+                self.approved = false;
+                self.editor = None;
+                self.error.clear();
+                return Ok(());
+            }
             self.reload(ctx, 1, tr("草稿已保存。核对并冻结后，即可加入复测。"))?;
             self.review = uid.clone();
             if prompt {
                 self.prompt_case = uid;
             }
         } else if back {
-            self.switch(1)
+            if adding {
+                self.finish_adding(None);
+            } else {
+                self.switch(1)
+            }
         }
         Ok(())
     }
@@ -1078,13 +1098,21 @@ impl LabUi {
             .iter()
             .filter(|c| c["frozen"] == true)
             .count();
-        ui.horizontal_wrapped(|ui| {
-            ui.label(heading(ui, tr("验收用例"), 20.));
-            caption(ui, msg!("{frozen} 个已冻结，{} 个草稿", frozen, n - frozen));
-            if secondary(ui, tr("选择已有用例")) {
-                self.choose_cases()
+        let adding = self.adding_case();
+        if adding {
+            if link(ui, tr("返回计划")) {
+                self.finish_adding(None);
+                return Ok(());
             }
-        });
+        } else {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(heading(ui, tr("验收用例"), 20.));
+                caption(ui, msg!("{frozen} 个已冻结，{} 个草稿", frozen, n - frozen));
+                if secondary(ui, tr("选择已有用例")) {
+                    self.choose_cases()
+                }
+            });
+        }
         if n == 0 {
             ui.add_space(56.);
             ui.vertical_centered(|ui| {
@@ -1102,6 +1130,9 @@ impl LabUi {
         let focus = self.focus_case.take();
         for c in list(&self.status["cases"]) {
             let uid = text(&c["uid"]);
+            if adding && self.review != uid {
+                continue;
+            }
             let frozen = c["frozen"] == true;
             if focus.as_deref() == Some(uid) {
                 ui.scroll_to_cursor(Some(egui::Align::Min));
@@ -1169,7 +1200,7 @@ impl LabUi {
                             let clicked = ui
                                 .add_enabled_ui(self.approved, |ui| primary(ui, tr("确认冻结")))
                                 .inner;
-                            if link(ui, tr("取消")) {
+                            if !adding && link(ui, tr("取消")) {
                                 self.review.clear();
                             }
                             clicked
@@ -1184,6 +1215,11 @@ impl LabUi {
                         "freeze",
                         json!({"uid":uid,"rev":c["rev"],"reviewed":self.approved}),
                     )?;
+                    if adding {
+                        self.status = ctx.call("status", json!({}))?;
+                        self.finish_adding(Some(case_id));
+                        return Ok(());
+                    }
                     self.reload(ctx, 1, tr("用例已冻结，可以创建复测计划。"))?;
                     if resume {
                         self.begin(ctx.item()?, None);
@@ -1257,6 +1293,7 @@ impl LabUi {
         self.switch(0);
         let version = !self.next_draft.is_empty() && previous.is_null();
         self.setup = Some(Setup {
+            grouping: coverage::Grouping::from_plan(&previous),
             name: msg!("{}复测", text(&skill["slug"])),
             local,
             workflow,
@@ -1412,6 +1449,7 @@ impl LabUi {
                 );
             });
             candidate = options().find(|d| d["id"] == s.candidate);
+            s.grouping.mode(ui, s.workflow);
             if options().next().is_none() {
                 caption(
                     ui,
@@ -1433,6 +1471,7 @@ impl LabUi {
                     && (s.comparison != lab::PROMPT || c["candidateTask"].is_string())
             })
             .collect();
+        let paired = s.comparison == lab::VERSION && !s.workflow && !s.grouping.explore;
         two_columns(ui, |col, index| {
             col.spacing_mut().item_spacing.x = 12.;
             if index == 0 {
@@ -1474,10 +1513,13 @@ impl LabUi {
                                     .changed()
                                 {
                                     if picked {
-                                        s.cases.push(uid)
+                                        s.cases.push(uid.clone())
                                     } else {
                                         s.cases.retain(|a| *a != uid)
                                     }
+                                }
+                                if picked && paired {
+                                    ui.push_id(&uid, |ui| s.grouping.choice(ui, &uid));
                                 }
                             });
                         }
@@ -1513,6 +1555,18 @@ impl LabUi {
         });
         ui.add_space(10.);
         rule(ui);
+        let sufficient = !paired || s.grouping.summary(ui, pool, &s.cases);
+        if s.grouping.creating.is_some() {
+            self.editor = Some(Editor {
+                base: json!({}),
+                ..Default::default()
+            });
+            self.review.clear();
+            self.approved = false;
+            self.error.clear();
+            self.message.clear();
+            return Ok(());
+        }
         let agents = s.selected_agents();
         let batch = s.local
             && (s.batch || s.workflow || s.cases.len() > 1 || agents.len() > 1 || s.repeat > 1);
@@ -1557,7 +1611,8 @@ impl LabUi {
                 tr("保存前会核对本机包指纹。到待完成列表导出 JSON，在独立环境执行。"),
             );
         }
-        let ready = !s.cases.is_empty()
+        let ready = sufficient
+            && !s.cases.is_empty()
             && !agents.is_empty()
             && (!s.local
                 || agents
@@ -1588,16 +1643,17 @@ impl LabUi {
                 "{}",
                 tr("原版本在编辑期间发生变化，请重新建立计划")
             );
-            let plan = ctx.call(
-                "plan",
-                json!({
-                    "name": s.name, "version": skill["version"], "agents": agents, "cases": s.cases,
-                    "comparison": s.comparison, "candidateId": candidate.map(|c| &c["id"]),
-                    "candidateVersion": candidate.map(|c| &c["version"]),
-                    "environment": environment, "model": model, "repeat": s.repeat, "timeout": s.timeout,
-                    "batch":batch, "workflow":s.workflow, "question":question
-                }),
-            )?;
+            let mut body = json!({
+                "name": s.name, "version": skill["version"], "agents": agents, "cases": s.cases,
+                "comparison": s.comparison, "candidateId": candidate.map(|c| &c["id"]),
+                "candidateVersion": candidate.map(|c| &c["version"]),
+                "environment": environment, "model": model, "repeat": s.repeat, "timeout": s.timeout,
+                "batch":batch, "workflow":s.workflow, "question":question
+            });
+            if paired {
+                body["caseRoles"] = json!(s.grouping.roles);
+            }
+            let plan = ctx.call("plan", body)?;
             self.next_draft.clear();
             if s.local {
                 self.reload(ctx, 2, tr("已保存实验计划，尚未发送。"))?;

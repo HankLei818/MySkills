@@ -133,8 +133,10 @@ Open **Rechecks** and select **Recheck location**. MySkills verifies that one pa
 1. **Identify a copy.** In **Skill library**, compare locations, linked files and package fingerprints. Inspect the actual files before changes. Archiving hides an item in the workspace. Cleanup can move eligible files to the recovery area.
 2. **Define the case.** Record the intended task, expected skill and acceptance criteria in your own words. Use a fictional or redacted case. Keep notes free of confidential input.
 3. **Stage a change.** Edit an independent draft. Compare text, files and executable attributes with the selected original. Review any upstream code before running it.
-4. **Try both versions.** Check capabilities in **Compare agents**. In **Experiments**, freeze the same case, vary one condition, then assess both outputs. Codex and Pi support tool-disabled text trials. FreeHand keeps its own tools and instructions. Treat it as an ordinary workflow. External tools can be evaluated using reviewed JSON plans and imported results.
+4. **Try both versions.** In **Experiments**, choose **Verify a change**. Add a **Fix case** for the failure and a **Regression case** for something that already works. For example, fix the missing total on a populated table and check that an empty table still has column headings. Changing a case ID or repeating the same task and criteria won’t count twice. Use **Explore** to try just one case.
 5. **Install or upgrade.** Preview destinations in **Install & deploy**. Install to empty locations or choose the explicit upgrade flow for eligible, unchanged copies. Review the backup and receipt. Inspect **Changes & rollback** for interrupted actions or rollback. A report does not deploy a draft.
+
+Check **Compare agents** before you run a plan. Codex and Pi support text trials with tools disabled. FreeHand runs its usual workflow with its own tools and instructions. For a test that requires scripts or tool calls, review the exported JSON plan, run it in an isolated environment, then import the results.
 
 ### Optional network features
 

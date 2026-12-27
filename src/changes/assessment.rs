@@ -40,6 +40,7 @@ pub fn assess(reports: &[V], agent: &str) -> Result<V> {
             "所选报告的模型、环境、执行方式或超时设置不一致，不能合并"
         );
         let cases = array(&plan["cases"]);
+        lab::cases::validate(cases)?;
         let repeat = plan["repeat"]
             .as_u64()
             .filter(|n| (1..=5).contains(n))
@@ -83,16 +84,14 @@ pub fn assess(reports: &[V], agent: &str) -> Result<V> {
                         && !text(&r["evidence"]).trim().is_empty()),
                 "报告版本、目标、实验条件或验收依据不完整"
             );
-            let case = (text(&c["task"]).trim(), text(&c["rule"]).trim());
-            ensure!(
-                !case.0.is_empty() && !case.1.is_empty(),
-                "缺少冻结任务或验收规则"
-            );
+            let case = lab::cases::key(c).context("缺少冻结任务或验收规则")?;
             match (text(&old["outcome"]), text(&new["outcome"])) {
                 ("pass", "pass") => {
+                    ensure!(c["role"] != "fix", "修复题需要旧版失败且候选通过");
                     guards.insert(case);
                 }
                 ("fail", "pass") => {
+                    ensure!(c["role"] != "guard", "保护题需要旧版和候选都通过");
                     fixes.insert(case);
                 }
                 ("pass", "fail" | "timeout") => {
@@ -100,7 +99,7 @@ pub fn assess(reports: &[V], agent: &str) -> Result<V> {
                 }
                 // A timeout is not a regression here, but by itself cannot
                 // supply the required verified failure case.
-                ("timeout", "pass") => (),
+                ("timeout", "pass") if c["role"].is_null() => (),
                 _ => bail!("候选仍有未通过或缺测项，请先改进并复测"),
             }
         }
