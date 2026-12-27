@@ -98,6 +98,12 @@ Other clients, including Cursor, Gemini and Windsurf, can appear in the inventor
 
 **Pending** refers to your review of the result. Even after a successful load, you still need to check the work against your requirements. A missing event might reflect missing logs or an unsupported format. Historical records grouped by name may cover different packages. Today's fingerprint cannot establish which version was used in an old session.
 
+### Can this client see the installed skill?
+
+Open **Compare agents → Capabilities by Agent**. Choose a skill, then a client. **Installed at** shows the directory and the exact spelling of its entry file. **Loaded before** means a past session confirmed a load. A folder alone leaves visibility **Unknown**.
+
+If you removed the directory, you can still search the skill name and open the last recorded call in **Call history**. If the logs are off or incomplete, check the source before drawing conclusions about usage.
+
 ## Improve a skill
 
 1. **Identify a copy.** In **Skill library**, compare locations, linked files and package fingerprints. Inspect the actual files before changes. Archiving hides an item in the workspace. Cleanup can move eligible files to the recovery area.

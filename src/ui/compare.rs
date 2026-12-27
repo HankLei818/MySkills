@@ -1,5 +1,7 @@
 //! One observation per session, independent of the number of matching events.
 use super::*;
+#[path = "compare/visibility.rs"]
+mod visibility;
 use crate::ui::library::history::{Counts, LABELS, Sample, UNKNOWN_TIME, timestamp};
 use myskills::evidence::{Window, model};
 use myskills::i18n::{msg, tr};
@@ -292,6 +294,9 @@ impl App {
                 ui,
                 tr("在技能库选择一个技能后查看不同 Agent 的使用和交付情况。"),
             );
+            if outline(ui, tr("各端能力")) {
+                self.open_capabilities();
+            }
             return;
         };
         let slug = text(&selected["slug"]);
@@ -515,127 +520,6 @@ impl App {
                 self.comparison.limit += 20;
             }
         });
-    }
-}
-
-impl App {
-    pub(crate) fn open_capabilities(&mut self) {
-        let agents = self
-            .advice
-            .lab_agents(&self.db)
-            .iter()
-            .map(|a| a.kind.name())
-            .collect::<Vec<_>>();
-        let name = self.skill().map(|s| text(&s["slug"])).unwrap_or_default();
-        self.open(Dialog::Capabilities(myskills::capabilities::snapshot(
-            &self.data, name, &agents,
-        )));
-    }
-    pub(crate) fn agent_capabilities(&mut self, ui: &mut Ui, report: &V) {
-        heading(ui, tr("各端能力"), 21.);
-        ui.horizontal_wrapped(|ui| {
-            muted(
-                ui,
-                msg!(
-                    "{}  ·  {}   ·   当前目录与历史加载分别核对",
-                    truncate(text(&report["skill"]), 28),
-                    shown(&report["scanned"])
-                ),
-            );
-            if link(ui, tr("检查连接")) {
-                self.go(Page::Settings);
-                self.nav.tab = 4;
-            }
-        });
-        muted(
-            ui,
-            tr("“曾加载”只代表选中技能有明确的历史加载记录。已安装命令行不代表模型服务可用。"),
-        );
-        ui.add_space(6.);
-        // Measure the viewport before the scroll area offers unlimited width.
-        let gap = 10.;
-        let column = ((ui.available_width() - 6. * gap - 18.) / 7.).max(80.);
-        ScrollArea::both()
-            .id_salt("capability-grid")
-            .max_height((ui.ctx().screen_rect().height() * 0.42).min(374.))
-            .show(ui, |ui| {
-                Grid::new("capability-rows")
-                    .striped(true)
-                    .min_col_width(72.)
-                    .max_col_width(column)
-                    .spacing(vec2(gap, 12.))
-                    .show(ui, |ui| {
-                        for label in [
-                            "Agent",
-                            tr("技能目录"),
-                            tr("运行时可见"),
-                            tr("日志"),
-                            tr("分析连接"),
-                            tr("隔离文本"),
-                            tr("完整包"),
-                        ] {
-                            ui.add(Label::new(em(label, 14.)).wrap());
-                        }
-                        ui.end_row();
-                        for r in list(&report["agents"]) {
-                            let name = text(&r["agent"]);
-                            ui.add(Label::new(name).truncate()).on_hover_text(name);
-                            let state = self.advice.execution_state(name);
-                            let isolation = myskills::capabilities::isolation(
-                                name,
-                                self.advice.has_client(name),
-                            );
-                            let dir = if r["directory"] == "已发现" {
-                                msg!("{} 处", r["locations"])
-                            } else {
-                                text(&r["directory"]).into()
-                            };
-                            for (key, value) in [
-                                ("directory", dir.as_str()),
-                                ("runtime", text(&r["runtime"])),
-                                ("logs", text(&r["logs"])),
-                                ("analysis", state.unwrap_or(text(&r["analysis"]))),
-                                ("isolation", isolation),
-                                ("package", text(&r["package"])),
-                            ] {
-                                let color = if ["可用", "曾加载", "可隔离", "可读取"]
-                                    .iter()
-                                    .any(|s| tr(value) == tr(s))
-                                {
-                                    pal().accent
-                                } else if ["登录失效", "受限", "有异常", "连接失败", "普通模式"]
-                                    .iter()
-                                    .any(|s| tr(value) == tr(s))
-                                {
-                                    pal().warn
-                                } else if key == "directory"
-                                    && r["locations"].as_u64().unwrap_or(0) > 0
-                                {
-                                    pal().text
-                                } else {
-                                    pal().muted
-                                };
-                                let rsp = ui
-                                    .add(Label::new(RichText::new(tr(value)).color(color)).wrap());
-                                if key == "runtime" && r["loadEvents"] != 0 {
-                                    rsp.on_hover_text(msg!(
-                                        "{} 条加载证据 · 最近 {}",
-                                        r["loadEvents"],
-                                        shown(&r["lastLoad"])
-                                    ));
-                                }
-                            }
-                            ui.end_row();
-                        }
-                    });
-            });
-        ui.add_space(7.);
-        muted(
-            ui,
-            tr(
-                "FreeHand 保留工具与全局指令，单列普通工作流。检查完整包时先导出任务，在独立环境运行后再导入。",
-            ),
-        );
     }
 }
 

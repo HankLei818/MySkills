@@ -303,17 +303,21 @@ impl App {
         if self.start_setup_view(view) {
             return;
         }
+        if view == "capabilities" {
+            self.go(Page::Compare);
+            if let Some(name) = skill {
+                self.open_capabilities_for(name);
+            } else {
+                self.open_capabilities();
+            }
+            return;
+        }
         if let Some(name) = skill {
             self.open_skill(name, Page::Library);
         }
         if view == "backup-plan" {
             self.go(Page::Backup);
             self.nav.focus = "schedule".into();
-            return;
-        }
-        if view == "capabilities" {
-            self.go(Page::Compare);
-            self.open_capabilities();
             return;
         }
         if view == "changes" {
@@ -467,6 +471,9 @@ impl App {
         // publishing an updated scan responsive while the old snapshot drops.
         if old.sessions.len() >= 5000 && Arc::strong_count(&old) == 1 {
             std::thread::spawn(move || drop(old));
+        }
+        if matches!(self.dialog, Dialog::Capabilities(_)) {
+            self.dialog = Dialog::None;
         }
         self.load_picks();
         self.cleanup.invalidate();

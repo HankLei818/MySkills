@@ -359,6 +359,9 @@ impl App {
                     490.
                 });
                 ui.horizontal(|ui| {
+                    if matches!(active, Dialog::Capabilities(_)) {
+                        heading(ui, tr("各端能力"), 21.);
+                    }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if link(ui, tr("关闭  ×")) {
                             close = true

@@ -9,7 +9,8 @@ use std::{
     fs::{self, File},
     io::{Read, Write},
     path::{Path, PathBuf},
-    sync::LazyLock,
+    sync::{LazyLock, Mutex},
+    thread,
 };
 use walkdir::WalkDir;
 
@@ -274,6 +275,27 @@ fn metadata(path: &Path) -> (String, String) {
     )
 }
 
+// A case-insensitive volume may resolve "SKILL.md" to a differently spelled file.
+// On case-sensitive volumes two names may coexist. Prefer the exact spelling.
+fn entry_in(files: &[PathBuf]) -> Option<&PathBuf> {
+    files
+        .iter()
+        .filter(|p| name(p).eq_ignore_ascii_case("SKILL.md"))
+        .min_by_key(|p| name(p) != "SKILL.md")
+}
+
+fn has_entry(dir: &Path) -> bool {
+    dir.join("SKILL.md").is_file()
+        || fs::read_dir(dir).is_ok_and(|files| {
+            files.flatten().any(|f| {
+                f.file_name()
+                    .to_str()
+                    .is_some_and(|n| n.eq_ignore_ascii_case("SKILL.md"))
+                    && f.file_type().is_ok_and(|kind| kind.is_file())
+            })
+        })
+}
+
 type Root = (String, PathBuf, String);
 
 fn roots(home: &Path, data: &Path, tracker: &mut Tracker<'_>) -> Vec<Root> {
@@ -342,7 +364,7 @@ fn roots(home: &Path, data: &Path, tracker: &mut Tracker<'_>) -> Vec<Root> {
                         continue;
                     };
                     let p = pkg.path();
-                    if p.join("SKILL.md").is_file() {
+                    if has_entry(p) {
                         add(agent, p.to_owned(), "插件缓存")
                     }
                     for sub in ["skills", "experts", "func-rule"] {
@@ -365,7 +387,7 @@ fn roots(home: &Path, data: &Path, tracker: &mut Tracker<'_>) -> Vec<Root> {
                             vec![group]
                         };
                         for pkg in dirs {
-                            if pkg.join("SKILL.md").is_file() {
+                            if has_entry(&pkg) {
                                 add(agent, pkg.clone(), "插件缓存")
                             }
                             for sub in ["skills", "skill", "lib/tools/skills"] {
@@ -485,16 +507,30 @@ impl Scan<'_, '_> {
         let broken = link && target.is_err();
         let dst = target.unwrap_or_else(|_| folder.read_link().unwrap_or_else(|_| folder.clone()));
         let blocked = link && !broken && !self.allowed.iter().any(|b| dst.starts_with(b));
-        let entry = folder.join("SKILL.md");
-        let skill = if broken || blocked {
-            false
+        let mut paths = if broken || blocked {
+            Vec::new()
         } else {
-            match fs::symlink_metadata(&entry) {
+            match fs::read_dir(&folder).and_then(|it| {
+                it.map(|e| e.map(|item| item.path()))
+                    .collect::<std::io::Result<Vec<_>>>()
+            }) {
+                Ok(paths) => paths,
+                Err(err) => {
+                    self.tracker.error(id, &folder, &err);
+                    return;
+                }
+            }
+        };
+        paths.sort();
+        let mut readable = None;
+        let skill = if let Some(entry) = entry_in(&paths) {
+            match fs::symlink_metadata(entry) {
                 Ok(meta) if meta.is_file() && !linked_meta(&meta) => {
-                    if let Err(err) = access::readable_file(&entry) {
+                    if let Err(err) = access::readable_file(entry) {
                         self.tracker.error(id, &folder, &err);
                         return;
                     }
+                    readable = Some(entry);
                     true
                 }
                 Ok(meta) => linked_meta(&meta),
@@ -504,6 +540,8 @@ impl Scan<'_, '_> {
                     return;
                 }
             }
+        } else {
+            false
         };
         if broken || blocked || skill {
             let sid = key(if broken || blocked { &folder } else { &dst }
@@ -515,27 +553,28 @@ impl Scan<'_, '_> {
                     .or_insert_with(|| json!({"id":sid,"slug":name(&folder)}));
                 return;
             }
-            let row=self.rows.entry(sid.clone()).or_insert_with(||{
-                let (mut title,desc)=if broken||blocked||linked(&entry).unwrap_or(true){Default::default()}else{metadata(&entry)};
-                if title.is_empty(){title=name(&folder).to_string()}
-                let slug=if title.eq_ignore_ascii_case(name(&dst)){name(&dst)}else{&title};
-                let version=if broken||blocked{String::new()}else{fingerprint(&dst)};
-                json!({"id":sid,"name":title,"slug":slug,"desc":desc,"version":version,"locations":[]})
-            });
-            let loc = json!({"path":folder,"target":dst,"scope":scope,"agent":agent,"broken":broken,"blocked":blocked,"link":link||via_link,"version":row["version"]});
-            row["locations"].as_array_mut().unwrap().push(loc);
-        } else if folder.is_dir() {
-            let mut paths = match fs::read_dir(&folder).and_then(|it| {
-                it.map(|e| e.map(|item| item.path()))
-                    .collect::<std::io::Result<Vec<_>>>()
-            }) {
-                Ok(paths) => paths,
-                Err(err) => {
-                    self.tracker.error(id, &folder, &err);
-                    return;
+            let row = self.rows.entry(sid.clone()).or_insert_with(|| {
+                let (mut title, desc) = readable
+                    .filter(|p| !linked(p).unwrap_or(true))
+                    .map(|p| metadata(p))
+                    .unwrap_or_default();
+                if title.is_empty() {
+                    title = name(&folder).to_string()
                 }
-            };
-            paths.sort();
+                let slug = if title.eq_ignore_ascii_case(name(&dst)) {
+                    name(&dst)
+                } else {
+                    &title
+                };
+                json!({"id":sid,"name":title,"slug":slug,"desc":desc,"version":"","locations":[]})
+            });
+            let loc = json!({
+                "path":folder,"target":dst,"scope":scope,"agent":agent,
+                "broken":broken,"blocked":blocked,"link":link||via_link,"version":row["version"],
+                "entryName":readable.map(|p|name(p)),
+            });
+            row["locations"].as_array_mut().unwrap().push(loc);
+        } else {
             for sub in paths {
                 let n = name(&sub);
                 if (n == ".system"
@@ -585,5 +624,70 @@ pub(crate) fn collect(
         scan.visit(&id, &a, p, &t, 0, false)
     }
     let problems = scan.tracker.problems();
-    (scan.rows.into_values().collect(), problems)
+    // One row per physical target. Finish discovery before opening any package assets.
+    let mut rows: Vec<_> = scan.rows.into_values().collect();
+    if !preview {
+        fill_versions(&mut rows, fingerprint);
+    }
+    (rows, problems)
 }
+
+/// Keep file reads independent from publishing the catalog. No version survives a new scan.
+fn fill_versions(rows: &mut [Value], calculate: impl Fn(&Path) -> String + Sync) {
+    struct Job {
+        index: usize,
+        root: PathBuf,
+        version: String,
+    }
+    let mut jobs: Vec<_> = rows
+        .iter()
+        .enumerate()
+        .filter_map(|(index, row)| {
+            let loc = &row["locations"][0];
+            if loc["broken"] == true || loc["blocked"] == true {
+                return None;
+            }
+            Some(Job {
+                index,
+                root: PathBuf::from(loc["target"].as_str()?),
+                version: String::new(),
+            })
+        })
+        .collect();
+    let read = |job: &mut Job| {
+        // A directory may have been replaced with a link while waiting in the queue.
+        if job.root.canonicalize().is_ok_and(|path| path == job.root) {
+            job.version = calculate(&job.root);
+        }
+    };
+    if jobs.len() < 8 {
+        jobs.iter_mut().for_each(read);
+    } else {
+        let queue = Mutex::new(jobs.iter_mut());
+        let worker = || loop {
+            let Some(job) = queue.lock().unwrap().next() else {
+                break;
+            };
+            read(job);
+        };
+        thread::scope(|scope| {
+            // Include this thread in the bound. It drains any work left if spawning fails.
+            for _ in 1..4 {
+                if thread::Builder::new().spawn_scoped(scope, worker).is_err() {
+                    break;
+                }
+            }
+            worker();
+        });
+    }
+    for Job { index, version, .. } in jobs {
+        let row = &mut rows[index];
+        for loc in row["locations"].as_array_mut().unwrap() {
+            loc["version"] = Value::String(version.clone());
+        }
+        row["version"] = Value::String(version);
+    }
+}
+
+#[cfg(test)]
+mod parallel_tests;
