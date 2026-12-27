@@ -1084,8 +1084,7 @@ impl App {
         }
         ui.spacing_mut().item_spacing.y = 8.;
         if let Some((sid, index)) = jump {
-            self.session(sid, slug);
-            self.replay.focus_index(sid, index)
+            self.open_replay_event(sid, slug, Some(index));
         }
     }
 

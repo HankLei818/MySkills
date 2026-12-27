@@ -225,6 +225,64 @@ pub(super) struct SessionIndex {
     dataset: Weak<Dataset>,
     key: Option<SessionKey>,
     rows: Arc<Vec<usize>>,
+    pub(super) scheduled: Scheduled,
+}
+
+#[derive(Clone, Copy, Default)]
+pub(super) struct Scheduled {
+    pub total: usize,
+    failures: usize,
+    pub first: Option<usize>,
+    pub failed_event: Option<usize>,
+}
+
+impl Scheduled {
+    pub(super) fn summary(self) -> String {
+        msg!("{} 场巡检，{} 场有失败", self.total, self.failures)
+    }
+
+    fn collect(app: &App, rows: &mut Vec<usize>) -> Self {
+        let ds = &app.data;
+        let mut pure = HashSet::new();
+        for &i in rows.iter() {
+            if ds.sessions[i]["scheduledOnly"] == true {
+                pure.insert(app.threads.root(i));
+            }
+        }
+        if pure.is_empty() {
+            return Self::default();
+        }
+        // A filtered-out child can still contain a human reply. Check every
+        // member of the actual family, independently of the current grouping.
+        for (i, row) in ds.sessions.iter().enumerate() {
+            let root = app.threads.root(i);
+            if row["scheduledOnly"] != true
+                || ds.retained.contains(text(&row["id"]))
+                || (i == root && !text(&row["parent"]).is_empty())
+            {
+                pure.remove(&root);
+            }
+        }
+        let mut summary = Self::default();
+        rows.retain(|&i| {
+            if !pure.contains(&app.threads.root(i)) {
+                return true;
+            }
+            summary.total += 1;
+            summary.first.get_or_insert(i);
+            if let Some((j, _)) =
+                scoped_events(&ds.sessions[i], &app.nav).find(|(_, event)| event["failed"] == true)
+            {
+                summary.failures += 1;
+                if summary.failed_event.is_none() {
+                    summary.first = Some(i);
+                    summary.failed_event = Some(j);
+                }
+            }
+            !app.nav.fold_scheduled
+        });
+        summary
+    }
 }
 #[derive(PartialEq)]
 struct SessionKey {
@@ -234,6 +292,7 @@ struct SessionKey {
     project: String,
     model: String,
     skill: Option<String>,
+    fold_scheduled: bool,
 }
 impl App {
     pub(super) fn session_entries(&mut self) -> Arc<Vec<usize>> {
@@ -245,6 +304,7 @@ impl App {
             project: nav.project.clone(),
             model: nav.model.clone(),
             skill: (nav.mode == 1).then(|| nav.focus.clone()),
+            fold_scheduled: nav.fold_scheduled,
         };
         let cache = &self.lib.sessions;
         let dataset = Arc::downgrade(&self.data);
@@ -252,6 +312,7 @@ impl App {
             return Arc::clone(&cache.rows);
         }
         let indexed = !key.query.is_empty() && !event_scoped(nav) && !key.query.contains('\n');
+        let verify_event = matches!(nav.filter.as_str(), "有失败回执" | "待核验" | "补录预期");
         let mut rows = self
             .data
             .sessions
@@ -260,7 +321,7 @@ impl App {
             .filter_map(|(i, r)| {
                 if indexed && let Some(terms) = self.threads.terms.get(i) {
                     return ((terms.contains(&key.query) || self.matches_title(i, &key.query))
-                        && self.matches_session(r, ""))
+                        && self.matches_session(r, if verify_event { &key.query } else { "" }))
                     .then_some(i);
                 }
                 self.matches_session(r, &key.query).then_some(i)
@@ -276,9 +337,11 @@ impl App {
                 )
             });
         }
+        let scheduled = Scheduled::collect(self, &mut rows);
         let rows = Arc::new(rows);
         self.lib.sessions = SessionIndex {
             dataset,
+            scheduled,
             key: Some(key),
             rows: Arc::clone(&rows),
         };

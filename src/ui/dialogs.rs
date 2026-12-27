@@ -450,22 +450,15 @@ impl App {
             .take(if global { 7 } else { 500 })
             .map(|item| (true, item))
             .collect::<Vec<_>>();
+        let scope = Nav {
+            query: query.clone(),
+            ..Default::default()
+        };
         if global {
             items.extend(
                 data.sessions
                     .iter()
-                    .filter(|r| {
-                        self.names.matches(r, &query)
-                            || query
-                                .strip_prefix('#')
-                                .is_some_and(|id| text(&r["id"]).starts_with(id))
-                            || ["agent", "project", "model", "id"]
-                                .iter()
-                                .any(|k| text(&r[*k]).to_lowercase().contains(&query))
-                            || r["stats"].as_object().is_some_and(|a| {
-                                a.keys().any(|x| x.to_lowercase().contains(&query))
-                            })
-                    })
+                    .filter(|r| self.global_match(r, &scope))
                     .take(12)
                     .map(|r| (false, r)),
             );
@@ -593,14 +586,22 @@ impl App {
                     };
                     (
                         format!("{}   ·   {}", labels.name(item), labels.reference(item)),
-                        format!("{}    {}", text(&item["agent"]), shown(&item["time"])),
+                        self.search_reason(item, &scope).unwrap_or_else(|| {
+                            format!("{}    {}", text(&item["agent"]), shown(&item["time"]))
+                        }),
                     )
                 };
-                let caption = p.text(
-                    r.right_center() - vec2(10., 0.),
-                    Align2::RIGHT_CENTER,
-                    desc,
+                let caption = clipped(
+                    p,
+                    &desc,
                     FontId::proportional(12.5),
+                    pal().muted,
+                    r.width() * 0.4,
+                );
+                let caption_x = r.right() - 10. - caption.size().x;
+                p.galley(
+                    pos2(caption_x, r.center().y - caption.size().y / 2.),
+                    caption,
                     pal().muted,
                 );
                 let main = clipped(
@@ -608,7 +609,7 @@ impl App {
                     &name,
                     FontId::new(14.5, medium()),
                     pal().text,
-                    (caption.left() - r.left() - 58.).max(65.),
+                    (caption_x - r.left() - 58.).max(65.),
                 );
                 p.galley(
                     r.left_center() + vec2(43., -main.size().y / 2.),
@@ -632,8 +633,7 @@ impl App {
             }
             let (skill, item) = items[i - commands.len()];
             if !skill {
-                self.go(Page::Replay);
-                self.session(text(&item["id"]), "");
+                self.open_search_hit(item, scope);
                 return true;
             }
             if add {

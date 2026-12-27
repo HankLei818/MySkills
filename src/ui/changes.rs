@@ -333,8 +333,7 @@ impl App {
                     "{}",
                     tr("索引已变化，请重新核对事件")
                 );
-                self.session(sid, slug);
-                self.replay.focus_index(sid, n);
+                self.open_replay_event(sid, slug, Some(n));
                 return Ok(true);
             }
             Command::Task(id) => {

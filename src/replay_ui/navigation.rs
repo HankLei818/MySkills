@@ -21,7 +21,7 @@ pub(super) enum Range {
     Conversation,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct Browse {
     pub view: View,
     pub range: Range,
@@ -37,6 +37,7 @@ pub(super) struct Browse {
     pub back_to: Option<Selection>,
 }
 
+#[derive(Clone)]
 pub(super) struct Selection {
     pub range: Range,
     lane: String,
@@ -191,7 +192,53 @@ impl Sequence {
     }
 }
 
+/// One visit to a thread. Navigation never owns a dialogue excerpt, a title or
+/// a reader. On return the current source must still allow a fresh page read.
+#[derive(Clone)]
+pub struct ReplayBookmark {
+    sid: String,
+    focus: String,
+    lane: String,
+    manual: String,
+    cursor: usize,
+    browse: Browse,
+    open: bool,
+}
+
 impl ReplayUi {
+    pub fn bookmark(&self, sid: &str) -> Option<ReplayBookmark> {
+        (!sid.is_empty() && sid == self.sid).then(|| ReplayBookmark {
+            sid: sid.into(),
+            focus: self.focus.clone(),
+            lane: self.lane.clone(),
+            manual: self.manual.clone(),
+            cursor: self.cursor,
+            browse: self.browse.clone(),
+            open: self.answers.open,
+        })
+    }
+
+    pub fn restore(&mut self, place: ReplayBookmark) {
+        self.close_answers();
+        self.pending = None;
+        self.next_at = None;
+        self.evidence = false;
+        self.scroll_up = false;
+        self.sid = place.sid;
+        self.focus = place.focus;
+        self.lane = place.lane;
+        self.manual = place.manual;
+        self.cursor = place.cursor;
+        self.browse = place.browse;
+        self.browse.reveal = false;
+        self.browse.restore_scroll = Some(self.browse.scroll_offset);
+        if place.open && !self.concealed {
+            self.answers.open = true;
+        } else {
+            self.close_answers();
+        }
+    }
+
     pub(super) fn current(&self, logs: &[Value]) -> usize {
         self.browse
             .manual_turn

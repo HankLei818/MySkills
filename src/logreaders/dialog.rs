@@ -297,6 +297,82 @@ fn user_text(s: &str) -> bool {
         .any(|prefix| s.starts_with(prefix))
 }
 
+// Session summaries use the same envelope parser as replay, but an assistant
+// receipt, context injection or a quoted XML example cannot prove the origin.
+// The first manual or ambiguous turn permanently rules out folding this log.
+#[derive(Default)]
+pub(super) struct Schedule {
+    confirmed: usize,
+    turn_id: String,
+    rejected: bool,
+}
+
+impl Schedule {
+    pub(super) fn observe(&mut self, row: &Value, turns: usize) {
+        if self.rejected {
+            return;
+        }
+        let p = &row["payload"];
+        let kind = (text(&row["type"]), text(&p["type"]));
+        if kind == ("event_msg", "task_started") {
+            self.rejected = self.confirmed + 1 != turns;
+            self.turn_id.clear();
+            self.turn_id.push_str(text(&p["turn_id"]));
+            return;
+        }
+        if p["isMeta"] == true {
+            return;
+        }
+        match kind {
+            ("event_msg", "user_message") => self.input(p, turns, &p["message"], false),
+            ("response_item", "message") if p["role"] == "user" => {
+                let parts = array(&p["content"]);
+                self.rejected = parts.is_empty();
+                for part in parts.iter().filter(|b| b["isMeta"] != true) {
+                    if part["type"] != "input_text" {
+                        self.rejected = true;
+                        break;
+                    }
+                    self.input(p, turns, &part["text"], true);
+                    if self.rejected {
+                        break;
+                    }
+                }
+            }
+            ("event_msg", "task_aborted" | "turn_aborted") => self.rejected = true,
+            _ => (),
+        }
+    }
+
+    fn input(&mut self, p: &Value, turns: usize, value: &Value, may_be_context: bool) {
+        let raw = text(value);
+        // Tool-injected skill and environment blocks can accompany the prompt.
+        // An interactive question reply is still human input, even though its
+        // wire representation is deliberately omitted from the visible Q&A.
+        if may_be_context
+            && !raw.trim().is_empty()
+            && !user_text(raw)
+            && !raw.contains("<send_user_message_question_reply")
+        {
+            return;
+        }
+        if turns == 0
+            || (!self.turn_id.is_empty()
+                && p["turn_id"].as_str().is_some_and(|id| id != self.turn_id))
+            || !automation::complete_trigger(raw)
+        {
+            self.rejected = true;
+        } else {
+            // Codex can mirror the same prompt in two forms within one turn.
+            self.confirmed = turns;
+        }
+    }
+
+    pub(super) fn only(&self, turns: usize) -> bool {
+        !self.rejected && turns != 0 && self.confirmed == turns
+    }
+}
+
 fn codex_row(r: &mut Reader, row: &Value) {
     let p = &row["payload"];
     let kind = text(&p["type"]);

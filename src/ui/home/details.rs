@@ -288,10 +288,7 @@ impl App {
                 let row = &ds.sessions[i];
                 let sid = text(&row["id"]);
                 let slug = event.map_or("", |j| text(&row["events"][j]["skill"]));
-                self.session(sid, slug);
-                if let Some(j) = event {
-                    self.replay.focus_index(sid, j);
-                }
+                self.open_replay_event(sid, slug, event);
             }
             None => (),
         }

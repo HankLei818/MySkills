@@ -970,6 +970,7 @@ fn open_log(source: &Source) -> Result<Box<dyn Read>> {
 fn inspect_with(source: &Source, running: impl Fn() -> bool) -> Result<Observation> {
     let mut reader = BufReader::with_capacity(128 * 1024, open_log(source)?);
     let mut r = Record::default();
+    let mut schedule = dialog::Schedule::default();
     if source.format == "freehand"
         && let Some(m) = metadata(&source.path)
     {
@@ -1007,6 +1008,7 @@ fn inspect_with(source: &Source, running: impl Fn() -> bool) -> Result<Observati
                     continue;
                 }
                 codex(&mut r, &row);
+                schedule.observe(&row, r.turns);
                 if r.skip {
                     return Ok(Observation {
                         kind: "skipped",
@@ -1027,7 +1029,11 @@ fn inspect_with(source: &Source, running: impl Fn() -> bool) -> Result<Observati
         }
     }
     let valid = r.valid;
-    let record = if nonempty { r.finish(source) } else { None };
+    let scheduled_only = !damaged && !r.fork && !r.id.is_empty() && schedule.only(r.turns);
+    let mut record = if nonempty { r.finish(source) } else { None };
+    if scheduled_only && let Some(row) = &mut record {
+        row["scheduledOnly"] = json!(true);
+    }
     let kind = if damaged {
         "damaged"
     } else if !nonempty {

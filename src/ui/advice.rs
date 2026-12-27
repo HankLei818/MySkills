@@ -1624,7 +1624,7 @@ impl App {
             }
             Follow::Source(Target::Session { sid, slug }, turn) => {
                 if self.data.sessions.iter().any(|r| r["id"] == sid) {
-                    self.session(&sid, &slug);
+                    self.open_replay_event(&sid, &slug, None);
                     if let Some(n) = turn {
                         self.replay.focus_event(&sid, &slug, n);
                     }

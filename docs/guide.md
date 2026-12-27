@@ -32,9 +32,11 @@ You can pause, resume or cancel. Cancelling keeps the previous completed index. 
 
 ### How do I find last week’s session?
 
-Press `⌘2` or `Ctrl+2`. Search by title, project, skill or model. If a project has several similar conversations, check the time and the short ID. To search for a specific ID, include the `#`. Select **All sessions** to include conversations without skill events.
+Press `⌘2` or `Ctrl+2`. Search by title, project, time, skill or model. Each result tells you which field matched. If a project has several similar conversations, check the time and the short ID. To search for a specific ID, include the `#`. Select **All sessions** to include conversations without skill events.
 
-Click a title or **Show Q&A**. Highlighting a search result with the keyboard keeps the text private. Related threads can appear together, but each has its own turn numbers.
+Click a title or **Show Q&A**. Highlighting a search result with the keyboard keeps the text private. Each related thread has its own turn numbers. Use Back after following a link to return to the same turn and scroll position.
+
+Choose **Group routine checks** to collapse sessions that only contain scheduled checks. The summary shows how many had failures. Click it to find the first failure. Threads with human follow-ups stay in the list.
 
 If the log changed, click **Reload** in the session header. It rereads that one session from the enabled source and keeps your reviews. If the file has moved or is no longer readable, check the source and run a scan.
 

@@ -619,6 +619,51 @@ fn turn_without_any_skill_and_switches_clear_private_text() -> Result<()> {
 }
 
 #[test]
+fn global_search_opens_the_same_failed_call_and_never_restores_revoked_text() -> Result<()> {
+    let mut h = scheduled_fixture()?;
+    h.size = vec2(960., 660.);
+    let sid = h.app.nav.sid.clone();
+    h.app.nav.query = "daily".into();
+    h.settle();
+    h.app.open(Dialog::Search);
+    h.app.form.name = "alpha".into();
+    let hits = h.settle();
+    assert!(seen(&hits, "命中技能 · alpha"));
+    let row = h
+        .app
+        .data
+        .sessions
+        .iter()
+        .find(|r| r["id"] == sid)
+        .unwrap()
+        .clone();
+    h.app.open_search_hit(
+        &row,
+        Nav {
+            query: "alpha".into(),
+            ..Default::default()
+        },
+    );
+    wait_for_text(&mut h, "问题第136份");
+    assert_eq!(h.app.replay.selected_turn(&sid), Some(136));
+    h.app.prev();
+    h.settle();
+    assert_eq!(h.app.nav.query, "daily");
+    h.app.next();
+    wait_for_text(&mut h, "问题第136份");
+    assert_eq!(h.app.replay.selected_turn(&sid), Some(136));
+    h.app.go(Page::Library);
+    h.settle();
+    let mut ds = h.app.db.load()?;
+    ds.config["noLogs"] = json!(["Codex"]);
+    h.app.load(ds);
+    h.app.prev();
+    let frame = h.settle();
+    assert!(!h.app.replay.answers_open() && !seen(&frame, "问题第136份"));
+    Ok(())
+}
+
+#[test]
 fn retained_or_disabled_data_cannot_be_revealed_from_the_panel() -> Result<()> {
     let mut h = exchange_fixture(true)?;
     h.click_text("显示问答");
@@ -666,9 +711,13 @@ fn child_link_opens_the_exact_parent_turn_including_a_turn_without_skills() -> R
             assert!(seen(&f, &format!("核对第{n}份样例")) && !seen(&f, "子线程答复"));
             assert_eq!(seen(&f, "本轮未记录技能事件"), n == 2);
             h.app.prev();
-            h.settle();
+            let back = wait_for_text(&mut h, "子线程答复");
             assert_eq!(h.app.nav.sid, child);
-            assert!(!h.app.replay.answers_open());
+            assert!(!seen(&back, "核对第"));
+            h.app.next();
+            let again = wait_for_text(&mut h, &format!("第{n}份核对完成"));
+            assert!(!seen(&again, "子线程答复"));
+            assert_eq!(h.app.replay.selected_turn(&h.app.nav.sid), Some(n));
         } else {
             let f = wait_for_text(&mut h, "未找到对应轮次");
             assert!(seen(&f, "子线程答复") && !seen(&f, "核对第"));
@@ -800,6 +849,15 @@ fn returning_to_failures_keeps_the_clicked_link_at_its_original_pixel_after_rere
         .unwrap();
     let target: usize = label.split_whitespace().nth(1).unwrap().parse()?;
     assert!(target > 2);
+    h.app.go(Page::Library);
+    assert!(!seen(&h.settle(), "库存检查第"));
+    h.app.prev();
+    wait_for_text(&mut h, &format!("库存检查第{}轮", target - 1));
+    let restored = h.label(&label);
+    assert!(
+        (restored.y - pos.y).abs() < 2.,
+        "lost failure list position {pos} → {restored}"
+    );
     h.click(pos);
     wait_for_text(&mut h, &format!("第 {target} 轮证据"));
     h.click_text("返回失败筛选");
@@ -981,6 +1039,14 @@ fn scrolling_page_updates_the_active_round_and_paging_drops_previous_content() -
     h.click_text("下一页");
     let next = wait_for_text(&mut h, "办理第13份完毕");
     assert!(!seen(&next, "问题第1份"));
+    let selected = h.app.replay.selected_turn(&h.app.nav.sid);
+    assert_eq!(selected, Some(13));
+    h.app.go(Page::Home);
+    assert!(!seen(&h.settle(), "问题第13份"));
+    h.app.prev();
+    let back = wait_for_text(&mut h, "办理第13份完毕");
+    assert_eq!(h.app.replay.selected_turn(&h.app.nav.sid), selected);
+    assert!(!seen(&back, "问题第1份"));
     h.click_text("上一页");
     wait_for_text(&mut h, "办理第1份完毕");
     Ok(())

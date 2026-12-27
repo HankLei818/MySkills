@@ -21,7 +21,7 @@ pub(super) struct View {
     flat: bool,
     lines: Arc<Vec<Line>>,
     groups: usize,
-    filters: Option<(String, String, String)>,
+    filters: Option<(String, String, String, String)>,
 }
 
 impl View {
@@ -112,9 +112,11 @@ impl App {
                     &mut self.search_next,
                 )
             })
-            .inner;
+            .inner
+            .on_hover_text(tr("搜索标题、编号、时间、项目、技能或模型"));
         if resp.changed() {
             self.reveal = true;
+            self.nav.session_scroll = None;
         }
         ui.horizontal(|ui| {
             ui.add_space(7.);
@@ -168,6 +170,7 @@ impl App {
                 }
             });
             if previous.0 != self.nav.agent || previous.1 != self.nav.filter {
+                self.nav.session_scroll = None;
                 self.reveal = true
             }
             if tool(
@@ -187,12 +190,43 @@ impl App {
             self.go(Page::Replay);
             return;
         }
-        let rows = self.session_entries();
+        let mut rows = self.session_entries();
+        let scheduled = self.lib.sessions.scheduled;
+        if scheduled.total > 0 {
+            let folded = self.nav.fold_scheduled;
+            let summary = scheduled.summary();
+            let (caption, tip) = if folded {
+                (summary.as_str(), tr("展开巡检，优先定位失败"))
+            } else {
+                (tr("收起纯巡检"), summary.as_str())
+            };
+            let response = ui.add(
+                Button::new(RichText::new(caption).size(12.5).color(pal().accent))
+                    .min_size(vec2(ui.available_width(), 26.))
+                    .wrap(),
+            );
+            if response
+                .on_hover_cursor(CursorIcon::PointingHand)
+                .on_hover_text(tip)
+                .clicked()
+            {
+                if folded {
+                    self.expand_scheduled();
+                } else {
+                    self.nav.fold_scheduled = true;
+                    self.nav.session_scroll = None;
+                    self.reveal = true;
+                }
+                rows = self.session_entries();
+                ui.ctx().request_repaint();
+            }
+        }
         let open = self.threads.get(&self.nav.open_thread);
-        let lines = self
-            .lib
-            .session_view
-            .layout(&self.threads, &rows, self.nav.flat_threads, open);
+        let had_titles = !self.names.titles.is_empty();
+        let mut lines =
+            self.lib
+                .session_view
+                .layout(&self.threads, &rows, self.nav.flat_threads, open);
         ui.horizontal_wrapped(|ui| {
             // Keep each control intact when the localized captions need a second row.
             ui.style_mut().wrap_mode = Some(TextWrapMode::Extend);
@@ -206,6 +240,7 @@ impl App {
                 .changed()
             {
                 self.nav.flat_threads = !grouped;
+                self.nav.session_scroll = None;
                 self.reveal = true;
             }
             if grouped && self.lib.session_view.groups < rows.len() {
@@ -217,16 +252,28 @@ impl App {
             }
             self.title_control(ui);
         });
+        if had_titles && self.names.titles.is_empty() {
+            // Do not render a result matched only by a title on the frame
+            // that revokes access to those titles.
+            self.nav.session_scroll = None;
+            rows = self.session_entries();
+            lines = self
+                .lib
+                .session_view
+                .layout(&self.threads, &rows, self.nav.flat_threads, open);
+        }
         ui.separator();
         if rows.is_empty() {
             self.no_match = true;
             return;
         }
         let current = self.threads.get(&self.nav.sid).filter(|i| rows.contains(i));
+        let query = self.nav.query.trim().to_lowercase();
         let filters = (
             self.nav.sid.clone(),
             self.nav.filter.clone(),
             self.nav.model.clone(),
+            query.clone(),
         );
         let changed = self
             .lib
@@ -244,16 +291,26 @@ impl App {
         let by = move_by(ui.ctx(), &resp, self);
         let i = (selected.unwrap_or(0) as i32 + by).clamp(0, lines.len() as i32 - 1) as usize;
         if by != 0 || selected.is_none() {
+            self.nav.session_scroll = None;
             self.reveal = true;
             self.pick_sidebar(&ds.sessions[lines[i].index]);
         } else if changed && let Some(current) = current {
             self.pick_sidebar(&ds.sessions[current]);
         }
+        let explain = !query.is_empty()
+            || event_scoped(&self.nav)
+            || !self.nav.agent.is_empty()
+            || !self.nav.project.is_empty()
+            || matches!(
+                self.nav.filter.as_str(),
+                "有失败回执" | "待核验" | "补录预期"
+            );
+        let extra = if explain { 20. } else { 0. };
         let h = if ui.ctx().screen_rect().height() < 720. {
             70.
         } else {
             77.
-        };
+        } + extra;
         ui.spacing_mut().item_spacing.y = 2.;
         let mut scroll = ScrollArea::vertical()
             .id_salt("sessions")
@@ -261,10 +318,16 @@ impl App {
         if self.reveal {
             let step = h + 2.;
             let preceding = (ui.available_height() * 0.35 / step).round() as usize;
-            scroll = scroll.vertical_scroll_offset(i.saturating_sub(preceding) as f32 * step);
+            let offset = self
+                .nav
+                .session_scroll
+                .as_ref()
+                .filter(|(sid, _)| *sid == self.nav.sid)
+                .map_or_else(|| i.saturating_sub(preceding) as f32 * step, |(_, y)| *y);
+            scroll = scroll.vertical_scroll_offset(offset);
             self.reveal = false;
         }
-        scroll.show_rows(ui, h, lines.len(), |ui, range| {
+        let viewport = scroll.show_rows(ui, h, lines.len(), |ui, range| {
             for idx in range {
                 let line = lines[idx];
                 let active = i == idx;
@@ -278,7 +341,7 @@ impl App {
                 let (r, resp) =
                     ui.allocate_exact_size(vec2(ui.available_width() - 2., h), Sense::click());
                 let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
-                let c = r.left_center();
+                let c = r.left_center() - vec2(0., extra * 0.5);
                 if active || resp.hovered() {
                     p.rect_filled(r, 9, if active { pal().tint } else { pal().soft });
                 }
@@ -313,10 +376,14 @@ impl App {
                     title_right = number.left() - 6.;
                 }
                 let child = !text(&row["parent"]).is_empty();
+                let hit = explain.then(|| self.session_hit(row, &query)).flatten();
+                let event = hit.and_then(|h| h.event());
                 let labels = SessionLabels {
                     titles: &self.names.titles,
                     widths: &self.threads.widths,
-                    skill: matching_skill(row, &self.nav),
+                    skill: event
+                        .map(|j| text(&row["events"][j]["skill"]))
+                        .or_else(|| matching_skill(row, &self.nav)),
                 };
                 let name = labels.with_skill(row, labels.skill);
                 let root_name = labels.name(root);
@@ -400,8 +467,19 @@ impl App {
                     pal().muted,
                 );
                 let id = labels.reference(row);
+                let reason = hit.map(|h| h.explanation(row, labels, &self.nav));
+                if let Some(reason) = &reason {
+                    draw_text(
+                        &p,
+                        pos2(left, c.y + 20.),
+                        right - left,
+                        reason,
+                        FontId::proportional(12.),
+                        pal().accent,
+                    );
+                }
                 let code = p.text(
-                    pos2(right, c.y + 20.),
+                    pos2(right, c.y + 20. + extra),
                     Align2::RIGHT_CENTER,
                     &id,
                     FontId::proportional(11.5),
@@ -416,7 +494,7 @@ impl App {
                 };
                 draw_text(
                     &p,
-                    pos2(left, c.y + 20.),
+                    pos2(left, c.y + 20. + extra),
                     code.left() - left - 6.,
                     &detail,
                     FontId::proportional(12.),
@@ -458,6 +536,23 @@ impl App {
                     hint.on_hover_ui(|ui| {
                         ui.set_max_width(360.);
                         ui.strong(&name);
+                        if let Some(reason) = &reason {
+                            ui.colored_label(pal().accent, reason);
+                        }
+                        if let Some(j) = event {
+                            let entry = &row["events"][j];
+                            if entry["failed"] == true {
+                                ui.colored_label(
+                                    pal().bad,
+                                    msg!("第 {} 轮请求失败", entry["turn"]),
+                                );
+                                for (_, caption) in FollowUps::new(row).links(j) {
+                                    ui.label(caption);
+                                }
+                            } else {
+                                ui.label(msg!("第 {} 轮", entry["turn"]));
+                            }
+                        }
                         if target != line.root {
                             ui.label(msg!("主会话 · {root_name}", root_name));
                         }
@@ -501,5 +596,6 @@ impl App {
                 }
             }
         });
+        self.nav.session_scroll = Some((self.nav.sid.clone(), viewport.state.offset.y));
     }
 }

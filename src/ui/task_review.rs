@@ -293,10 +293,7 @@ impl App {
                 let slug = event
                     .map(|n| text(&r["events"][n]["skill"]))
                     .unwrap_or_default();
-                self.session(id, slug);
-                if let Some(n) = event {
-                    self.replay.focus_index(id, n);
-                }
+                self.open_replay_event(id, slug, event);
                 return;
             }
             Command::Case(i, slug, n) => {

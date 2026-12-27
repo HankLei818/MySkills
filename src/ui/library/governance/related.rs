@@ -230,8 +230,7 @@ impl App {
         section(ui);
         muted(ui, tr("仅提供核对建议，不会自动合并、拆分或修改任何技能。"));
         if let Some((sid, slug, event)) = replay {
-            self.session(&sid, &slug);
-            self.replay.focus_index(&sid, event);
+            self.open_replay_event(&sid, &slug, Some(event));
             return true;
         }
         if let Some(id) = open_peer

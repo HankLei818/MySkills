@@ -71,6 +71,9 @@ struct Nav {
     page: Page,
     id: String,
     sid: String,
+    fold_scheduled: bool,
+    session_scroll: Option<(String, f32)>,
+    bookmark: Option<Box<myskills::replay_ui::ReplayBookmark>>,
     flat_threads: bool,
     open_thread: String,
     focus: String,
@@ -407,6 +410,10 @@ impl App {
             || ds.sessions.is_empty()
         {
             self.names.reset(false);
+            // Event indexes belong to a single scan and permission scope.
+            for entry in self.back.iter_mut().chain(&mut self.forward) {
+                entry.bookmark = None;
+            }
         }
         self.threads = ready.threads;
         if self
@@ -486,6 +493,26 @@ impl App {
         self.dialog = d;
         self.notice = None;
     }
+    fn nav_entry(&self) -> Nav {
+        let mut entry = self.nav.clone();
+        if entry.page == Page::Replay && !self.no_match && !self.privacy_busy() {
+            entry.bookmark = self.replay.bookmark(&entry.sid).map(Box::new);
+        }
+        entry
+    }
+    fn revisit(&mut self, mut target: Nav) -> Nav {
+        let previous = self.nav_entry();
+        if let Some(place) = target.bookmark.take()
+            && !self.privacy_busy()
+            && self.threads.get(&target.sid).is_some()
+            && !self.data.retained.contains(&target.sid)
+        {
+            self.lib.resume_session();
+            self.replay.restore(*place);
+        }
+        self.nav = target;
+        previous
+    }
     fn go(&mut self, page: Page) {
         if self.guard_settings(setup::Destination::Page(page)) {
             return;
@@ -497,7 +524,7 @@ impl App {
         let matrix =
             page == Page::Matrix && matches!(self.nav.page, Page::Library | Page::Collection);
         if self.nav.page != page {
-            self.back.push(self.nav.clone());
+            self.back.push(self.nav_entry());
             self.forward.clear();
         }
         self.reveal = true;
@@ -543,7 +570,8 @@ impl App {
         self.org.picked.clear();
         self.reveal = true;
         if let Some(nav) = self.back.pop() {
-            self.forward.push(std::mem::replace(&mut self.nav, nav));
+            let current = self.revisit(nav);
+            self.forward.push(current);
             if matches!(self.nav.page, Page::Home | Page::Organize) {
                 self.home.read_lab(&self.db, &self.data);
             }
@@ -593,7 +621,7 @@ impl App {
                 .find(|r| r["id"] == id)
                 .is_some_and(|r| !self.matches_session(r, &self.nav.query.to_lowercase()))
         {
-            self.back.push(self.nav.clone());
+            self.back.push(self.nav_entry());
             self.go(Page::Replay);
         }
         self.reveal = true;
@@ -729,6 +757,16 @@ impl App {
         .then(|| (sid.clone(), *n))
     }
 
+    fn open_replay_event(&mut self, sid: &str, slug: &str, event: Option<usize>) {
+        self.session(sid, slug);
+        if self.nav.page == Page::Replay {
+            if let Some(index) = event {
+                self.replay.focus_index(sid, index);
+            }
+            self.replay.read_selected(sid);
+        }
+    }
+
     fn open_replay_turn(&mut self, sid: &str, n: usize) {
         self.session(sid, "");
         if self.nav.page == Page::Replay {
@@ -810,7 +848,7 @@ impl App {
             Action::Analyze => self.run_advisor(),
             Action::Task(turn) => self.review_thread(turn),
             Action::Pick(id) => {
-                let old = self.nav.clone();
+                let old = self.nav_entry();
                 let depth = self.back.len();
                 self.session(&id, "");
                 if old.sid != self.nav.sid && self.back.len() == depth {
@@ -980,6 +1018,17 @@ impl App {
                 if self.no_match {
                     self.replay.close_answers();
                     ui.add_space(80.);
+                    if self.nav.page == Page::Replay
+                        && let Some(summary) = self.folded_summary()
+                    {
+                        ui.vertical_centered(|ui| {
+                            muted(ui, summary);
+                            if outline(ui, tr("展开巡检")) {
+                                self.expand_scheduled();
+                            }
+                        });
+                        return;
+                    }
                     ui.vertical_centered(|ui| {
                         heading(ui, tr("没有匹配的记录"), 22.);
                         if self.nav.page == Page::Replay
@@ -1028,7 +1077,7 @@ impl App {
                                 self.open(Dialog::Choose);
                             }
                             if let Some((sid, slug, turn)) = self.lab.take_source() {
-                                self.session(&sid, &slug);
+                                self.open_replay_event(&sid, &slug, None);
                                 self.replay.focus_event(&sid, &slug, turn);
                             }
                             if let Some((task, prompt, feedback)) = self.lab.take_prompt_feedback()

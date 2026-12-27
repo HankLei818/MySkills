@@ -23,6 +23,7 @@ pub(super) fn search_terms(row: &V) -> String {
         push(text(&row[key]));
     }
     push(&format!("#{}", text(&row["id"])));
+    push(&replay_search::time_terms(&row["time"]));
     for e in events(row) {
         push(text(&e["skill"]));
         push(model(row, e));
@@ -42,13 +43,16 @@ fn scoped_events<'a>(row: &'a V, nav: &'a Nav) -> impl Iterator<Item = (usize, &
     })
 }
 
+fn matching_events<'a>(row: &'a V, nav: &'a Nav) -> impl Iterator<Item = (usize, &'a V)> {
+    scoped_events(row, nav).filter(|(_, e)| match nav.filter.as_str() {
+        "有失败回执" => e["failed"] == true,
+        "待核验" => grade(row, text(&e["skill"])) == 0,
+        _ => true,
+    })
+}
+
 fn selected_event(row: &V, nav: &Nav) -> Option<usize> {
-    scoped_events(row, nav)
-        .filter(|(_, e)| match nav.filter.as_str() {
-            "有失败回执" => e["failed"] == true,
-            "待核验" => grade(row, text(&e["skill"])) == 0,
-            _ => true,
-        })
+    matching_events(row, nav)
         .max_by_key(|(_, e)| e["time"].as_f64().filter(|t| *t > 0.).map(f64::to_bits))
         .map(|(i, _)| i)
 }
@@ -137,38 +141,39 @@ impl App {
         }
         if (event_scoped(nav)
             || matches!(nav.filter.as_str(), "有技能事件" | "待核验" | "有失败回执"))
-            && !scoped_events(r, nav).any(|(_, e)| match nav.filter.as_str() {
-                "待核验" => grade(r, text(&e["skill"])) == 0,
-                "有失败回执" => e["failed"] == true,
-                _ => true,
-            })
+            && matching_events(r, nav).next().is_none()
         {
             return false;
         }
-        q.is_empty()
-            || q.strip_prefix('#')
-                .is_some_and(|id| text(&r["id"]).starts_with(id))
-            || self
-                .threads
-                .get(text(&r["id"]))
-                .is_some_and(|i| self.matches_title(i, q))
-            || ["project", "agent", "id"]
-                .iter()
-                .any(|k| text(&r[*k]).to_lowercase().contains(q))
-            || scoped_events(r, nav).any(|(_, e)| {
-                text(&e["skill"]).to_lowercase().contains(q)
-                    || model(r, e).to_lowercase().contains(q)
-            })
-            || (!event_scoped(nav)
-                && (manual(r).any(|slug| slug.to_lowercase().contains(q))
-                    || list(&r["events"]).is_empty()
-                        && text(&r["model"]).to_lowercase().contains(q)))
+        q.is_empty() || self.session_hit(r, q).is_some()
+    }
+
+    pub(super) fn folded_summary(&self) -> Option<String> {
+        let scheduled = self.lib.sessions.scheduled;
+        (self.nav.fold_scheduled && scheduled.total != 0).then(|| scheduled.summary())
+    }
+
+    pub(super) fn expand_scheduled(&mut self) {
+        let scheduled = self.lib.sessions.scheduled;
+        self.nav.fold_scheduled = false;
+        self.nav.session_scroll = None;
+        self.reveal = true;
+        let ds = self.data.clone();
+        let Some(i) = scheduled.first else { return };
+        let row = &ds.sessions[i];
+        self.pick_sidebar(row);
+        self.nav.open_thread = text(&ds.sessions[self.threads.root(i)]["id"]).into();
+        if let Some(j) = scheduled.failed_event {
+            self.replay.focus_index(text(&row["id"]), j);
+            self.replay.read_selected(text(&row["id"]));
+        }
     }
 }
 
 mod detail;
 mod governance;
 pub(super) mod history;
+mod replay_search;
 mod rows;
 mod sessions;
 use myskills::organize::Change;
@@ -307,6 +312,9 @@ impl LibraryUi {
     pub(super) fn invalidate_labels(&mut self) {
         self.index = Default::default();
     }
+    pub(super) fn resume_session(&mut self) {
+        self.session_view = Default::default();
+    }
     pub(super) fn invalidate_sessions(&mut self) {
         self.sessions = Default::default();
     }
@@ -416,13 +424,44 @@ impl App {
                 }
             });
     }
+    pub(super) fn search_reason(&self, row: &V, scope: &Nav) -> Option<String> {
+        let labels = myskills::replay_ui::SessionLabels {
+            titles: &self.names.titles,
+            widths: &self.threads.widths,
+            skill: None,
+        };
+        self.session_hit_in(row, &scope.query, scope)
+            .map(|hit| hit.explanation(row, labels, scope))
+    }
+
+    pub(super) fn global_match(&self, row: &V, scope: &Nav) -> bool {
+        scope.query.is_empty() || self.session_hit_in(row, &scope.query, scope).is_some()
+    }
+
+    pub(super) fn open_search_hit(&mut self, row: &V, scope: Nav) {
+        if self.nav.page == Page::Replay {
+            self.back.push(self.nav_entry());
+            self.forward.clear();
+        }
+        self.go(Page::Replay);
+        self.nav.query = scope.query;
+        self.nav.filter.clear();
+        self.pick_sidebar(row);
+        self.replay.read_selected(text(&row["id"]));
+    }
+
     fn pick_sidebar(&mut self, row: &V) {
         let sid = text(&row["id"]);
+        let hit = self.session_hit(row, &self.nav.query.trim().to_lowercase());
         self.nav.sid = sid.into();
         if self.nav.mode != 1 {
             self.nav.focus.clear();
         }
-        if self.nav.filter == "补录预期" && !event_scoped(&self.nav) {
+        if let Some(replay_search::Hit::Manual(slug)) = hit {
+            self.nav.focus = slug.into();
+        } else if let Some(i) = hit.and_then(|h| h.event()) {
+            self.replay.focus_index(sid, i);
+        } else if self.nav.filter == "补录预期" && !event_scoped(&self.nav) {
             self.nav.focus = manual(row).next().unwrap_or_default().into();
         } else if (event_scoped(&self.nav)
             || matches!(self.nav.filter.as_str(), "有失败回执" | "待核验"))

@@ -238,7 +238,8 @@ impl App {
             return;
         }
         if let Some(n) = self.forward.pop() {
-            self.back.push(std::mem::replace(&mut self.nav, n));
+            let current = self.revisit(n);
+            self.back.push(current);
             if matches!(self.nav.page, Page::Home | Page::Organize) {
                 self.home.read_lab(&self.db, &self.data);
             }

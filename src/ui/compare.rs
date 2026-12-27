@@ -278,8 +278,7 @@ impl App {
                     .clicked()
                 {
                     let target = text(&row["id"]);
-                    self.session(target, slug);
-                    self.replay.focus_index(target, event_index);
+                    self.open_replay_event(target, slug, Some(event_index));
                 }
             }
         });

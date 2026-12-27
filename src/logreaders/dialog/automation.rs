@@ -67,13 +67,25 @@ pub(super) fn control_block(raw: &str) -> bool {
 }
 
 pub(super) fn trigger(raw: &str) -> Option<Automation> {
+    parse_trigger(raw, false)
+}
+
+// Replay may explain partial scheduler evidence. Hiding a whole session
+// requires an unambiguous ID and a valid timestamp on every trigger.
+pub(super) fn complete_trigger(raw: &str) -> bool {
+    parse_trigger(raw, true).is_some()
+}
+
+fn parse_trigger(raw: &str, strict: bool) -> Option<Automation> {
     let fields = envelope(trimmed(raw))?;
     let at = fields
         .time
         .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok());
+    let id = fields.id.unwrap_or_default();
     if fields.decision.is_some()
         || fields.message.is_some()
-        || (fields.id.unwrap_or_default().is_empty() && at.is_none())
+        || (id.is_empty() && at.is_none())
+        || strict && (id.is_empty() || id.contains(['<', '>']) || at.is_none())
     {
         return None;
     }

@@ -67,9 +67,11 @@ impl App {
                     if link(ui, name) {
                         self.pick_action(s, ResponseAction::Click);
                         let sid = text(&ex["sid"]);
-                        self.session(sid, text(&s["slug"]));
-                        self.replay
-                            .focus_index(sid, ex["event"].as_u64().unwrap_or(0) as usize);
+                        self.open_replay_event(
+                            sid,
+                            text(&s["slug"]),
+                            ex["event"].as_u64().map(|i| i as usize),
+                        );
                     }
                     let tags = list(&ex["terms"])
                         .iter()

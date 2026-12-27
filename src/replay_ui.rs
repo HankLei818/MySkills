@@ -15,6 +15,7 @@ mod overview;
 use answers::Answers;
 pub use follow_up::FollowUps;
 use follow_up::{FailureSummary, FollowUp};
+pub use navigation::ReplayBookmark;
 use navigation::{Browse, Range, TurnMap, View};
 
 use chrono::{DateTime, Local};
