@@ -191,29 +191,37 @@ impl Report {
         &self.json
     }
     pub fn save(&self, path: &Path) -> Result<()> {
-        let name = path.file_name().context("请使用新的 JSON 文件名。")?;
         ensure!(
-            !name.eq_ignore_ascii_case(crate::migration::MANIFEST)
-                && path
-                    .extension()
-                    .is_some_and(|v| v.eq_ignore_ascii_case("json")),
+            path.extension()
+                .is_some_and(|v| v.eq_ignore_ascii_case("json")),
             "请保存为新的 JSON 文件。"
         );
-        let dir = path
-            .parent()
-            .filter(|p| !p.as_os_str().is_empty())
-            .unwrap_or_else(|| Path::new("."))
-            .canonicalize()?;
-        ensure!(!crate::migration::is_snapshot(&dir), "快照只读。");
-        let target = dir.join(name);
-        let mut temp = tempfile::NamedTempFile::new_in(dir)?;
-        temp.write_all(self.json.as_bytes())?;
-        temp.as_file().sync_all()?;
-        temp.persist_noclobber(target)
-            .map_err(|e| e.error)
-            .context("未写入文件，请选择新的文件名和可写位置。")?;
-        Ok(())
+        save_new(path, self.json.as_bytes())
     }
+}
+
+pub(crate) fn save_new(path: &Path, bytes: &[u8]) -> Result<()> {
+    let name = path
+        .file_name()
+        .context("未写入文件，请选择新的文件名和可写位置。")?;
+    ensure!(
+        !name.eq_ignore_ascii_case(crate::migration::MANIFEST),
+        "快照只读。"
+    );
+    let dir = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."))
+        .canonicalize()?;
+    ensure!(!crate::migration::is_snapshot(&dir), "快照只读。");
+    let target = dir.join(name);
+    let mut temp = tempfile::NamedTempFile::new_in(dir)?;
+    temp.write_all(bytes)?;
+    temp.as_file().sync_all()?;
+    temp.persist_noclobber(target)
+        .map_err(|e| e.error)
+        .context("未写入文件，请选择新的文件名和可写位置。")?;
+    Ok(())
 }
 
 pub fn export(store: &Store, path: &Path) -> Result<()> {

@@ -149,6 +149,12 @@ Return to **Improvement tracking**. A task counts if it started after the change
 
 With no verified results, the status stays pending. Keep the change, roll back or wait for more evidence. A decision saves the counts, report references and an optional note on this device. Later scans leave the decision intact.
 
+## Review someone else’s results
+
+In **Experiments**, choose **Offline review**. If you haven’t selected a skill, this view opens directly. Open an order to see its question and criteria, or choose **Try three sample cases** to compare all three. The updated checkout rule fixes free shipping at $50 (#1), drops a required fee at $49.99 (#2) and has no result for the discounted order (#3). In the full list, click a case number to compare its two sides. You can expand the question and criteria there too.
+
+**Save sample package** writes a new JSON file. **Open case package** accepts `myskills.review/v1` files up to 1 MiB. Case numbers keep their original order. Missing results, duplicate positions and results outside the plan are flagged separately. The viewer won’t run a script, contact a model or add anything to your experiments.
+
 ### Optional network features
 
 Local replay is independent of these features. Model advice or experiments can transmit input to providers via your signed-in CLI and consume quota. Check the recipient and exact prompt before sending. FreeHand may access tools and keep its own history. Stopping a wait cannot recall an already sent request.

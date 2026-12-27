@@ -23,6 +23,7 @@ pub mod privacy;
 pub mod recovery;
 pub mod replay_ui;
 pub mod repository;
+pub mod share;
 pub mod store;
 pub mod suggestions;
 pub mod tasks;

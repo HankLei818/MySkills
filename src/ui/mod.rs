@@ -1157,7 +1157,7 @@ impl App {
                                 self.trial.bind(request);
                             }
                         } else {
-                            ui.label(tr("请先选择技能。"));
+                            self.lab.show(ui, &self.db.data, &self.data.skills, "");
                         }
                     }
                     Page::Backup => {

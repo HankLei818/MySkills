@@ -978,6 +978,26 @@ fn sample_can_reopen_from_help_without_changing_an_existing_workspace() -> Resul
 }
 
 #[test]
+fn offline_review_works_from_the_sidebar_without_enabling_a_source() -> Result<()> {
+    let mut h = Harness::unconfigured(None)?;
+    h.size = vec2(960., 660.);
+    h.click_text("先看看工作台");
+    h.wait_idle();
+    let config = h.app.db.config()?;
+    h.click_text("对照实验");
+    h.click_text("体验三题示例");
+    h.wait_visible_label("记录不全");
+    h.click_text("#2");
+    h.click_text("查看题面和验收规则");
+    h.wait_visible_label("Check shipping for a $49.99 order.");
+    h.click_text("关闭");
+    assert_eq!(h.app.db.config()?, config);
+    assert_eq!(h.app.db.setup_state()?, "skipped");
+    assert!(h.app.data.skills.is_empty() && h.app.data.sessions.is_empty());
+    Ok(())
+}
+
+#[test]
 fn onboarding_skip_is_durable_and_can_be_revisited() -> Result<()> {
     let mut h = Harness::unconfigured(None)?;
     h.size = vec2(960., 660.);

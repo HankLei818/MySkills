@@ -11,6 +11,7 @@ use std::{
 };
 
 mod report;
+pub(crate) use report::save_new;
 pub use report::{Report, diagnostics, diagnostics_at, export};
 
 const FEEDBACK: &str = "suggestion_feedback";

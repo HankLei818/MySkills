@@ -8,6 +8,7 @@ mod batch;
 mod coverage;
 mod local;
 mod report;
+mod share;
 mod trial;
 use crate::palette::pal;
 use anyhow::{Context, Result, ensure};
@@ -320,6 +321,7 @@ struct Setup {
 #[derive(Default)]
 pub struct LabUi {
     choose: bool,
+    offline: share::Offline,
     source: Option<(String, String, i64)>,
     requested: Option<String>,
     focus_case: Option<String>,
@@ -434,6 +436,7 @@ impl LabUi {
         self.prompt_feedback.take()
     }
     pub fn clear_answers(&mut self) {
+        self.offline = Default::default();
         self.checked_answers = false;
         self.answers = None;
         self.inspect = None;
@@ -454,11 +457,12 @@ impl LabUi {
             skills,
             selected,
         };
-        if let Err(err) = ctx.item() {
-            ui.colored_label(pal().bad, err.to_string());
+        let selected_exists = ctx.item().is_ok();
+        ui.spacing_mut().item_spacing = egui::vec2(10., 10.);
+        if self.offline.active || !selected_exists {
+            self.offline.show(ui, selected_exists);
             return;
         }
-        ui.spacing_mut().item_spacing = egui::vec2(10., 10.);
         let result = egui::ScrollArea::vertical()
             .id_salt((
                 "lab_page",
@@ -557,6 +561,10 @@ impl LabUi {
             && self.incoming.is_null()
         {
             self.navigation(ui, skill, counts, ctx)?;
+            if link(ui, tr("离线核对")) {
+                self.offline.active = true;
+                return Ok(());
+            }
         }
         if !self.error.is_empty() {
             ui.colored_label(pal().bad, tr(&self.error));
