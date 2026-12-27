@@ -66,11 +66,15 @@ impl Board {
         ds: &Dataset,
         items: &[V],
         busy: bool,
+        labels: SessionLabels<'_>,
     ) -> Option<Command> {
+        if let Some(choice) = self.decision {
+            return self.confirm_decision(ctx, ds, busy, choice);
+        }
         let mut cmd = None;
         let space = ctx.screen_rect();
-        let w = (space.width() - 108.).min(850.);
-        let h = (space.height() - 251.).clamp(220., 554.);
+        let w = (space.width() - 80.).clamp(240., 850.);
+        let narrow = w < 670.;
         let m = Modal::new(Id::new("improvement-tracker"))
             .frame(
                 Frame::window(&ctx.style())
@@ -79,8 +83,40 @@ impl Board {
             )
             .show(ctx, |ui| {
                 ui.set_width(w);
+                ui.set_max_height((space.height() - 72.).max(260.));
                 ui.spacing_mut().item_spacing.y = 9.;
-                ui.horizontal(|ui| {
+                let actions = |ui: &mut Ui, cmd: &mut Option<Command>| {
+                    if !self.item.is_null() && link(ui, tr("新建改进")) {
+                        *cmd = Some(Command::New);
+                    }
+                    if !items.is_empty() {
+                        let current = if self.item.is_null() {
+                            msg!("已保存  {}", items.len())
+                        } else {
+                            truncate(text(&self.item["slug"]), 22)
+                        };
+                        let width = ui.available_width().clamp(88., 215.);
+                        bounded_combo(ui, "tracked-changes", &current, width, |ui| {
+                            for i in items {
+                                let label = format!(
+                                    "{}  ·  {}  ·  {}",
+                                    stage(i),
+                                    text(&i["slug"]),
+                                    truncate(text(&i["summary"]), 27)
+                                );
+                                if ui
+                                    .selectable_label(i["id"] == self.item["id"], label)
+                                    .clicked()
+                                {
+                                    *cmd = Some(Command::Open(i.clone()));
+                                    ui.close_menu();
+                                }
+                            }
+                        });
+                    }
+                };
+                let inline = w >= 780.;
+                ui.horizontal_wrapped(|ui| {
                     heading(ui, tr("改进跟踪"), 21.);
                     if !self.item.is_null() {
                         ui.colored_label(pal().accent, stage(&self.item));
@@ -89,36 +125,14 @@ impl Board {
                         if link(ui, tr("关闭  ×")) {
                             cmd = Some(Command::Close);
                         }
-                        if !self.item.is_null() && link(ui, tr("新建改进")) {
-                            cmd = Some(Command::New);
-                        }
-                        if !items.is_empty() {
-                            let current = if self.item.is_null() {
-                                msg!("已保存  {}", items.len())
-                            } else {
-                                truncate(text(&self.item["slug"]), 22)
-                            };
-                            let width = ui.available_width().clamp(88., 215.);
-                            bounded_combo(ui, "tracked-changes", &current, width, |ui| {
-                                for i in items {
-                                    let label = format!(
-                                        "{}  ·  {}  ·  {}",
-                                        stage(i),
-                                        text(&i["slug"]),
-                                        truncate(text(&i["summary"]), 27)
-                                    );
-                                    if ui
-                                        .selectable_label(i["id"] == self.item["id"], label)
-                                        .clicked()
-                                    {
-                                        cmd = Some(Command::Open(i.clone()));
-                                        ui.close_menu();
-                                    }
-                                }
-                            });
+                        if inline {
+                            actions(ui, &mut cmd);
                         }
                     });
                 });
+                if !inline && (!items.is_empty() || !self.item.is_null()) {
+                    ui.horizontal_wrapped(|ui| actions(ui, &mut cmd));
+                }
                 let at = match text(&self.item["stage"]) {
                     "pending" => 1,
                     "draft" => 2,
@@ -137,19 +151,35 @@ impl Board {
                     .iter()
                     .enumerate()
                     {
-                        if i > 0 {
+                        if narrow && i != at {
+                            continue;
+                        }
+                        if !narrow && i > 0 {
                             muted(ui, "—");
                         }
                         let tone = if at == i { pal().accent } else { pal().muted };
                         ui.label(
-                            RichText::new(format!("{}  {label}", i + 1))
-                                .size(14.)
-                                .strong()
-                                .color(tone),
+                            RichText::new(if narrow {
+                                format!("{} / 5  ·  {label}", i + 1)
+                            } else {
+                                format!("{}  {label}", i + 1)
+                            })
+                            .size(14.)
+                            .strong()
+                            .color(tone),
                         );
                     }
                 });
                 ui.separator();
+                let stacked = !inline || self.discard || !self.error.is_empty();
+                let footer = if narrow {
+                    144.
+                } else if stacked {
+                    108.
+                } else {
+                    72.
+                };
+                let h = (ui.available_height() - footer).clamp(86., 554.);
                 ui.allocate_ui_with_layout(vec2(w, h), Layout::top_down(Align::Min), |ui| {
                     ScrollArea::vertical()
                         .id_salt((
@@ -164,7 +194,7 @@ impl Board {
                             if self.item.is_null() {
                                 self.create(ui, ds, &mut cmd);
                             } else {
-                                self.details(ui, ds, &mut cmd);
+                                self.details(ui, ds, labels, &mut cmd);
                             }
                             if !self.skill.is_empty() {
                                 self.sandbox_area(ui, ds, &mut cmd, busy);
@@ -172,48 +202,68 @@ impl Board {
                         });
                 });
                 ui.separator();
-                ui.horizontal(|ui| {
-                    if self.discard {
-                        ui.colored_label(pal().warn, tr("尚未保存这段摘要。"));
-                        if link(ui, tr("继续编辑")) {
-                            self.discard = false;
-                            self.pending = None;
+                let layout = if stacked {
+                    Layout::top_down(Align::Min)
+                } else {
+                    Layout::left_to_right(Align::Center)
+                };
+                ui.allocate_ui_with_layout(
+                    vec2(w, if stacked { 68. } else { 38. }),
+                    layout,
+                    |ui| {
+                        if self.discard {
+                            ui.colored_label(pal().warn, tr("尚未保存这段摘要。"));
+                            ui.horizontal_wrapped(|ui| {
+                                if link(ui, tr("继续编辑")) {
+                                    self.discard = false;
+                                    self.pending = None;
+                                }
+                                if outline(ui, tr("放弃并继续")) {
+                                    cmd = self.pending.take();
+                                    self.dirty = false;
+                                    self.discard = false;
+                                }
+                            });
+                            return;
                         }
-                        if outline(ui, tr("放弃并继续")) {
-                            cmd = self.pending.take();
-                            self.dirty = false;
-                            self.discard = false;
-                        }
-                        return;
-                    }
-                    let tip = if !self.error.is_empty() {
-                        &self.error
-                    } else if busy {
-                        tr("正在处理本机文件…")
-                    } else if self.item.is_null() {
-                        tr("仅保留你确认的摘要和证据位置。")
-                    } else if self.item["stage"] == "draft" && self.review.count() > 0 {
-                        tr("试用前请先核对以下问题。")
-                    } else if self.item["stage"] == "paused" {
-                        tr("搁置不会撤回已安装的版本。")
-                    } else {
-                        tr("进度保存在本机，关闭后可继续。")
-                    };
-                    ui.add(
-                        Label::new(RichText::new(truncate(tip, 33)).color(
-                            if self.error.is_empty() {
-                                pal().muted
-                            } else {
-                                pal().bad
+                        let tip = if !self.error.is_empty() {
+                            &self.error
+                        } else if busy {
+                            tr("正在处理本机文件…")
+                        } else if self.item.is_null() {
+                            tr("仅保留你确认的摘要和证据位置。")
+                        } else if self.item["stage"] == "draft" && self.review.count() > 0 {
+                            tr("试用前请先核对以下问题。")
+                        } else if self.item["stage"] == "paused" {
+                            tr("搁置不会撤回已安装的版本。")
+                        } else {
+                            tr("进度保存在本机，关闭后可继续。")
+                        };
+                        let tone = if self.error.is_empty() {
+                            pal().muted
+                        } else {
+                            pal().bad
+                        };
+                        let width = if stacked { w } else { (w * 0.46).min(372.) };
+                        ui.allocate_ui_with_layout(
+                            vec2(width, 24.),
+                            Layout::left_to_right(Align::Center),
+                            |ui| {
+                                ui.add(Label::new(RichText::new(tip).color(tone)).truncate())
+                                    .on_hover_text(tip);
                             },
-                        ))
-                        .truncate(),
-                    )
-                    .on_hover_text(tip);
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.add_enabled_ui(!busy, |ui| self.next_button(ui, ds, &mut cmd));
-                    });
-                });
+                        );
+                        if stacked {
+                            ui.add_enabled_ui(!busy, |ui| {
+                                ui.horizontal_wrapped(|ui| self.next_button(ui, ds, &mut cmd));
+                            });
+                        } else {
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                ui.add_enabled_ui(!busy, |ui| self.next_button(ui, ds, &mut cmd));
+                            });
+                        }
+                    },
+                );
             });
         if m.should_close() && cmd.is_none() && !self.discard {
             cmd = Some(Command::Close);
@@ -270,11 +320,13 @@ impl Board {
                     .any(|op| op["op"] == v["op"] && op["undone"] == true);
                 if undone {
                     if primary(ui, tr("核对撤回结果")) {
-                        *cmd = Some(Command::Reverted);
+                        self.decision_reason.clear();
+                        self.decision = Some(decisions::Decision::Revert);
                     }
                 } else {
                     if state == "trial" && primary(ui, tr("保留当前版本")) {
-                        *cmd = Some(Command::Keep);
+                        self.decision_reason.clear();
+                        self.decision = Some(decisions::Decision::Keep);
                     }
                     if outline(ui, tr("预览回退")) {
                         *cmd = Some(Command::Undo);

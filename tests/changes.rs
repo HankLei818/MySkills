@@ -354,11 +354,50 @@ fn two_text_reports_follow_one_confirmed_upgrade_across_restart_and_undo() -> Re
     fs::write(root.join("SKILL.md"), "external edit")?;
     assert!(update(&reopened, &trial, "keep", V::Null).is_err());
     fs::write(root.join("SKILL.md"), DRAFT)?;
-    let kept = update(&reopened, &trial, "keep", V::Null)?;
+    let mut live = reopened.load()?;
+    let mut fresh = event(
+        trial["trialAt"].as_i64().unwrap(),
+        text(&trial["candidateVersion"]),
+    );
+    fresh["skill"] = trial["slug"].clone();
+    sample(
+        &mut live,
+        "new",
+        "Codex",
+        json!([fresh.clone(), fresh]),
+        json!({"tags":trial["tags"],"first":"pass","final":"pass","evidence":"PRIVATE-EVIDENCE"}),
+    );
+    assert!(changes::decide(&reopened, &live, &trial, "keep", &"x".repeat(401)).is_err());
+    assert!(changes::decide(&reopened, &live, &trial, "pause", "").is_err());
+    let kept = changes::decide(
+        &reopened,
+        &live,
+        &trial,
+        "keep",
+        "Result confirmed by test@example.org",
+    )?;
+    let decision = &kept["decisions"][0];
+    assert_eq!(decision["action"], "keep");
+    assert_eq!(decision["planUids"], plans);
+    assert_eq!(decision["version"], op["version"]);
+    assert_eq!(decision["op"], op["op"]);
+    assert_eq!(decision["after"]["finalPass"], 1);
+    assert_eq!(decision["after"]["taskIds"], json!(["new"]));
+    for secret in ["test@example.org", "PRIVATE-EVIDENCE", "private transcript"] {
+        assert!(!decision.to_string().contains(secret));
+    }
     assert_eq!(kept["stage"], "kept");
     manage::undo(&reopened, &op)?;
     let reverted = update(&reopened, &kept, "revert", V::Null)?;
     assert_eq!(reverted["stage"], "reverted");
+    assert_eq!(&reverted["decisions"][0], decision);
+    assert_eq!(reverted["decisions"][1]["action"], "revert");
+    assert_eq!(reverted["decisions"][1]["after"]["tasks"], 0);
+    let restart = Store::new(f.db.home.clone(), f.db.data.clone())?;
+    assert_eq!(
+        changes::list(&restart)?[0]["decisions"],
+        reverted["decisions"]
+    );
     assert_eq!(reverted["planUids"], plans);
     assert_eq!(fingerprint(root), f.source["version"]);
     assert_eq!(fs::read_to_string(root.join("SKILL.md"))?, ORIGINAL);
@@ -549,6 +588,12 @@ fn observations_never_backfill_versions_or_double_count_tasks() {
     assert_eq!(o["after"]["rework"], 1);
     assert_eq!(o["after"]["elapsedMs"]["median"], 40);
     assert_eq!(o["excluded"], 5);
+    assert_eq!(o["otherAgentIds"], json!(["wrong-agent"]));
+    assert_eq!(o["excludedIds"].as_array().unwrap().len(), 4);
+    assert_eq!(
+        o["unknownIds"],
+        json!(["unknown", "missing-date", "unverified"])
+    );
     assert_eq!(o["unknown"], 3);
     assert_eq!(o["comparable"], true);
     let mut broad = item.clone();
@@ -622,4 +667,22 @@ fn selected_call_survives_another_failure_in_the_same_turn_and_rejects_replaceme
     assert!(save(&f.ds).is_err());
     assert_eq!(changes::list(&f.db)?, persisted);
     Ok(())
+}
+
+#[test]
+fn only_a_new_task_with_a_confirmed_load_counts_as_trial_use() {
+    let mut ds = Dataset::default();
+    let item = json!({"taskId":"source","slug":"demo","agent":"Codex","baseline":"v1","candidateVersion":"v2","trialAt":100});
+    for id in ["source", "continued", "read", "joined", "new"] {
+        sample(&mut ds, id, "Codex", json!([event(120, "v2")]), V::Null);
+    }
+    ds.sessions[1]["created"] = json!(90);
+    ds.sessions[2]["events"][0]["kind"] = json!("read");
+    ds.sessions[3]["events"] = json!([event(120, "v2"), event(130, "v2")]);
+    ds.tasks.items[3].uncertain = true;
+    let o = changes::observe(&ds, &item);
+    assert_eq!(o["after"]["taskIds"], json!(["new"]));
+    assert_eq!(o["excludedIds"], json!(["source", "continued", "joined"]));
+    assert_eq!(o["after"]["finalKnown"], 0);
+    assert_eq!(o["comparable"], false);
 }

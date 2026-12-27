@@ -39,17 +39,17 @@ MySkills 把每轮对话里的技能记录放在你的提问和 Agent 的回答�
 
 在「技能总览」里点一个技能，可以只看它出现过的轮次。[轨迹图](assets/trace-zh.png)能对比几个技能出现的先后顺序。
 
-如果同一个技能反复加载失败，去「技能库」检查安装位置。技能已经加载，回答却总是漏掉同一步？把这个任务改写成不含私人信息的例子，[用同一道题试试原版和草稿](docs/skill-lifecycle.md#从草稿到升级)。
+如果同一个技能反复加载失败，去「技能库」检查安装位置。技能已经加载，回答却总是漏掉同一步？把任务改写成不含私人信息的例子，再配一道原本能做对的题，[对照原版和草稿](docs/guide.zh-CN.md#安装升级和回退)。先看哪道题修好了、哪道题退步了，再选一个客户端试用。
 
 ## 下载与使用
 
-先按系统下载，打开前[计算文件的 SHA-256](docs/guide.zh-CN.md#安装与校验)，与[同一版本的校验清单](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/SHA256SUMS)核对。
+先按系统下载，打开前[计算文件的 SHA-256](docs/guide.zh-CN.md#安装与校验)，与[同一版本的校验清单](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/SHA256SUMS)核对。
 
 | 系统 | 下载 | 运行条件 |
 | --- | --- | --- |
-| macOS，Apple 芯片 | [DMG](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/MySkills-macOS.dmg) | 打开磁盘映像，将 MySkills.app 拖入「应用程序」，弹出映像后启动。应用采用本机临时签名，未经 Apple 公证。 |
-| Windows x64 | [EXE](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/MySkills-Windows-x64.exe) | 直接运行，程序没有发布者签名。若提示缺少 `VCRUNTIME140.dll`，请看[运行库说明](https://github.com/HankLei818/MySkills/releases/tag/v1.1.0)。 |
-| Linux x64 | [tar.gz](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/MySkills-Linux-x64.tar.gz) | 需要 glibc 2.39 及以上、OpenGL、X11 或 Wayland，以及中文字体。解压后运行 `./myskills`。较早的发行版可尝试[从源码构建](docs/guide.zh-CN.md#从源码构建)。 |
+| macOS，Apple 芯片 | [DMG](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/MySkills-macOS.dmg) | 打开磁盘映像，将 MySkills.app 拖入「应用程序」，弹出映像后启动。应用采用本机临时签名，未经 Apple 公证。 |
+| Windows x64 | [EXE](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/MySkills-Windows-x64.exe) | 直接运行，程序没有发布者签名。若提示缺少 `VCRUNTIME140.dll`，请看[运行库说明](https://github.com/HankLei818/MySkills/releases/tag/v1.2.0)。 |
+| Linux x64 | [tar.gz](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/MySkills-Linux-x64.tar.gz) | 需要 glibc 2.39 及以上、OpenGL、X11 或 Wayland，以及中文字体。解压后运行 `./myskills`。较早的发行版可尝试[从源码构建](docs/guide.zh-CN.md#从源码构建)。 |
 
 首次启动可在欢迎页右上角把 English 换成「简体中文」。在 Mac 上，从菜单栏选「MySkills → 关于 MySkills」查看版本号。
 

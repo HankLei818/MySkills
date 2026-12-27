@@ -39,17 +39,17 @@ On the dashboard, open a failure to see its turn or a broken link to see its loc
 
 Select a skill in **Skill overview** to see its turns. The [timeline](assets/trace.png) shows when several skills appeared together.
 
-If a skill keeps failing to load, check its installation in **Skill library**. If it loads and the agent keeps missing a step, [try the original and a draft on the same task](docs/guide.md#improve-a-skill).
+If a skill keeps failing to load, check its installation in **Skill library**. If the agent loads it but misses a step, [test a draft against the original](docs/guide.md#improve-a-skill). Include one task that already works. You’ll see if the fix breaks it before you try the draft on a single agent.
 
 ## Install
 
-Choose the build for your machine. Check its SHA-256 against the [v1.1.0 checksums](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/SHA256SUMS) before opening it. The [install guide](docs/guide.md#install-and-verify) has the commands.
+Choose the build for your machine. Check its SHA-256 against the [v1.2.0 checksums](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/SHA256SUMS) before opening it. The [install guide](docs/guide.md#install-and-verify) has the commands.
 
 | Platform | Download | Before you start |
 | --- | --- | --- |
-| macOS, Apple Silicon | [DMG](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/MySkills-macOS.dmg) | Open the disk image, drag MySkills.app to Applications and eject the image. The app is ad hoc signed and has no Apple notarization. |
-| Windows x64 | [EXE](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/MySkills-Windows-x64.exe) | Run the unsigned executable. If `VCRUNTIME140.dll` is missing, see the [runtime instructions](https://github.com/HankLei818/MySkills/releases/tag/v1.1.0). |
-| Linux x64 | [tar.gz](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/MySkills-Linux-x64.tar.gz) | Requires glibc 2.39+, OpenGL and X11 or Wayland. Extract and run `./myskills`. For older distributions, [build from source](#build-from-source). |
+| macOS, Apple Silicon | [DMG](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/MySkills-macOS.dmg) | Open the disk image, drag MySkills.app to Applications and eject the image. The app is ad hoc signed and has no Apple notarization. |
+| Windows x64 | [EXE](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/MySkills-Windows-x64.exe) | Run the unsigned executable. If `VCRUNTIME140.dll` is missing, see the [runtime instructions](https://github.com/HankLei818/MySkills/releases/tag/v1.2.0). |
+| Linux x64 | [tar.gz](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/MySkills-Linux-x64.tar.gz) | Requires glibc 2.39+, OpenGL and X11 or Wayland. Extract and run `./myskills`. For older distributions, [build from source](#build-from-source). |
 
 Change the interface language in **Settings → Appearance → Language**. On a Mac, choose **MySkills → About MySkills** to check the installed version.
 
@@ -70,7 +70,7 @@ Install [Rust and the platform build tools](docs/guide.md#build-from-source), th
 ```sh
 git clone https://github.com/HankLei818/MySkills.git
 cd MySkills
-git checkout v1.1.0
+git checkout v1.2.0
 cargo run --release --locked
 ```
 

@@ -10,6 +10,8 @@ use serde_json::{Value as V, json};
 
 mod assessment;
 pub use assessment::{BlockKind, Blocker, Review, assess, review};
+mod decision;
+pub use decision::decide;
 mod evidence;
 mod triage;
 mod validation;
@@ -100,6 +102,19 @@ pub fn start_at(
 }
 
 pub fn update(store: &Store, id: &str, rev: i64, action: &str, body: &V) -> Result<V> {
+    let ds = matches!(action, "keep" | "revert")
+        .then(|| store.load())
+        .transpose()?;
+    change(store, id, rev, action, body, ds.as_ref())
+}
+fn change(
+    store: &Store,
+    id: &str,
+    rev: i64,
+    action: &str,
+    body: &V,
+    ds: Option<&Dataset>,
+) -> Result<V> {
     ensure!(
         id.len() == 32 && id.bytes().all(|c| c.is_ascii_hexdigit()) && rev > 0,
         "无效的改进编号或版本"
@@ -129,6 +144,10 @@ pub fn update(store: &Store, id: &str, rev: i64, action: &str, body: &V) -> Resu
             validation::advance(store, &tx, &mut item, action, body)?
         }
         _ => bail!("当前步骤不支持此操作"),
+    }
+    if let Some(ds) = ds {
+        crate::store::check_scope(&tx, &ds.config, ds.scope_revision)?;
+        decision::record(ds, &mut item, action, text(&body["reason"]))?;
     }
     item["rev"] = json!(rev + 1);
     item["updated"] = json!(now());

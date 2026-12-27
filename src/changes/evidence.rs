@@ -388,8 +388,9 @@ impl<'a> Bucket<'a> {
 pub fn observe(ds: &Dataset, item: &V) -> V {
     let mut before = Bucket::default();
     let mut after = Bucket::default();
-    let mut unknown = 0;
-    let mut excluded = 0;
+    let mut unknown = Vec::new();
+    let mut excluded = Vec::new();
+    let mut other_agents = Vec::new();
     let slug = text(&item["slug"]);
     let tags = array(&item["tags"]);
     let trial = item["trialAt"].as_f64().filter(|n| *n > 0.);
@@ -403,12 +404,13 @@ pub fn observe(ds: &Dataset, item: &V) -> V {
         for task in &ds.tasks.items {
             let mut models = BTreeSet::new();
             let mut phases = BTreeSet::new();
-            for s in events(ds, task, slug).filter(Sight::loaded) {
+            // The entry may have been opened for editing or inspection.
+            // Only a confirmed load can link a delivery to the trial.
+            for s in events(ds, task, slug).filter(|s| s.loaded() && s.event["kind"] == "loaded") {
                 let e = s.event;
-                let phase = if s.row["agent"] != item["agent"]
-                    || !matches_tags(tags, task)
-                    || task.uncertain
-                {
+                let phase = if s.row["agent"] != item["agent"] {
+                    "other"
+                } else if !matches_tags(tags, task) || task.uncertain {
                     "excluded"
                 } else if !matches!(text(&e["versionSource"]), "receipt" | "injection")
                     || text(&e["version"]).is_empty()
@@ -434,12 +436,26 @@ pub fn observe(ds: &Dataset, item: &V) -> V {
             if phases.is_empty() {
                 continue;
             }
-            if phases.contains("excluded")
+            // A follow-up in a task that started before the upgrade does
+            // not constitute a new trial task. Separately split later turns
+            // have their own scope, independent of the thread creation date.
+            let existing = phases.contains("after")
+                && (item["taskId"] == task.id
+                    || task.parts.iter().any(|p| {
+                        p.start == 1
+                            && ds.sessions[p.session]["created"]
+                                .as_f64()
+                                .is_some_and(|t| t > 0. && t < at)
+                    }));
+            if phases.contains("other") {
+                other_agents.push(&task.id);
+            } else if existing
+                || phases.contains("excluded")
                 || (phases.contains("before") && phases.contains("after"))
             {
-                excluded += 1;
+                excluded.push(&task.id);
             } else if phases.contains("unknown") {
-                unknown += 1;
+                unknown.push(&task.id);
             } else if phases.contains("before") {
                 before.add(ds, task, models);
             } else {
@@ -476,6 +492,7 @@ pub fn observe(ds: &Dataset, item: &V) -> V {
         && same_scenario
         && before.final_known > 0
         && after.final_known > 0;
-    json!({"before":before.stats(),"after":after.stats(),"unknown":unknown,"excluded":excluded,
+    json!({"before":before.stats(),"after":after.stats(),"unknown":unknown.len(),"excluded":excluded.len() + other_agents.len(),
+        "unknownIds":unknown,"excludedIds":excluded,"otherAgentIds":other_agents,
         "modelChanged":model_changed,"comparable":comparable,"message":message})
 }

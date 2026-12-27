@@ -1,6 +1,6 @@
 # MySkills を使ってみる
 
-[ホーム](../../README.md) · [v1.1.0 のダウンロード](https://github.com/HankLei818/MySkills/releases/tag/v1.1.0) · [日本語字幕付きデモ](https://hanklei818.github.io/MySkills/?cc=ja#watch)
+[ホーム](../../README.md) · [v1.2.0 のダウンロード](https://github.com/HankLei818/MySkills/releases/tag/v1.2.0) · [日本語字幕付きデモ](https://hanklei818.github.io/MySkills/?cc=ja#watch)
 
 ## どのスキルが、どの回答に関わったのか
 
@@ -8,12 +8,12 @@
 
 ## 入手と起動
 
-お使いの環境に合うファイルと [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/SHA256SUMS) をダウンロードします。保存先で以下のコマンドを実行し、同じファイル名の行と照合してください。値が違う場合はファイルを開かないでください。
+お使いの環境に合うファイルと [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/SHA256SUMS) をダウンロードします。保存先で以下のコマンドを実行し、同じファイル名の行と照合してください。値が違う場合はファイルを開かないでください。
 
 | 環境 | SHA-256 の確認 | 確認後の手順 |
 | --- | --- | --- |
 | macOS・Apple Silicon | `shasum -a 256 MySkills-macOS.dmg` | ディスクイメージを開き、`MySkills.app` を「アプリケーション」にドラッグしてからイメージを取り出します。アドホック署名のみで、Apple の公証は受けていません。 |
-| Windows x64 | PowerShell で `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | EXE を開きます。発行元の署名はありません。`VCRUNTIME140.dll` が見つからない場合は[リリースノート](https://github.com/HankLei818/MySkills/releases/tag/v1.1.0)をご覧ください。 |
+| Windows x64 | PowerShell で `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | EXE を開きます。発行元の署名はありません。`VCRUNTIME140.dll` が見つからない場合は[リリースノート](https://github.com/HankLei818/MySkills/releases/tag/v1.2.0)をご覧ください。 |
 | Linux x64 | `sha256sum MySkills-Linux-x64.tar.gz` | glibc 2.39 以上、OpenGL、X11 または Wayland、日本語フォントが必要です。展開先で `./myskills` を実行します。 |
 
 ハッシュ値だけでは配布元を確認できません。入手先に不安がある場合は、OS の保護機能を有効にしたまま[ソースからビルド](../guide.md#build-from-source)できます。
@@ -52,6 +52,10 @@
 ## スキルの問題を確認する
 
 ダッシュボードの件数から、未確認の失敗、リンク切れ、重複したコピー、同名の別バージョンを個別に確認できます。プロジェクト名やクライアント名で絞り込み、元のターンに戻って確認します。リンクを修復したら、再確認に追加して元の場所を調べてください。
+
+## 変更を試す
+
+「変更を検証」で、合計が抜ける表を「修正確認」に、空でも列名を残す表を「回帰テスト」に指定します。送信前にリクエスト数を確認してください。「改善の追跡」で両方の結果を比べ、対象のエージェントと旧版の保存先を確認してから試します。試用版の読み込みが確認できた新しいタスクだけが集計に入ります。
 
 ## ローカル保存と外部送信
 

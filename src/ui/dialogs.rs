@@ -1182,22 +1182,38 @@ impl App {
                     ui,
                     tr("目标指纹和目录身份必须与安装回执一致，手动修改过的副本将保留。"),
                 );
+                let tracked = self
+                    .tracking
+                    .items
+                    .iter()
+                    .find(|v| {
+                        op["op"].is_string()
+                            && v["op"] == op["op"]
+                            && matches!(text(&v["stage"]), "trial" | "kept")
+                    })
+                    .cloned();
+                if let Some(item) = &tracked {
+                    sub(ui, text(&item["summary"]));
+                    muted(
+                        ui,
+                        tr("理由选填，最多 400 字。仅保存在本机，不会发送给模型。"),
+                    );
+                    ui.add(
+                        TextEdit::multiline(&mut self.form.text)
+                            .id(Id::new(("undo-trial", text(&item["id"]))))
+                            .desired_width(f32::INFINITY)
+                            .desired_rows(2)
+                            .char_limit(400),
+                    );
+                }
                 if primary(ui, tr("确认回退")) && self.task.is_none() {
-                    let tracked = self
-                        .tracking
-                        .items
-                        .iter()
-                        .find(|v| {
-                            op["op"].is_string()
-                                && v["op"] == op["op"]
-                                && matches!(text(&v["stage"]), "trial" | "kept")
-                        })
-                        .cloned();
+                    let reason = self.form.text.clone();
                     self.task(tr("回退副本"), move |db, _| {
                         manage::undo(&db, &op)?;
                         db.inventory()?;
                         if let Some(item) = tracked
-                            && let Err(e) = changes::update(&db, &item, "revert", V::Null)
+                            && let Err(e) =
+                                myskills::changes::decide(&db, &data, &item, "revert", &reason)
                         {
                             return Ok(msg!("已回退。请在改进跟踪核对撤回结果。{e}", e));
                         }

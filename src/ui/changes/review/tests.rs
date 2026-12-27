@@ -215,87 +215,103 @@ fn issue_navigation_opens_the_exact_frozen_evidence_and_wraps() {
 }
 
 #[test]
-fn compact_dialog_keeps_the_issue_button_visible_and_scrolls_to_its_evidence() {
+fn scaled_dialog_keeps_the_issue_button_visible_and_scrolls_to_its_evidence() {
     for locale in Locale::ALL {
-        in_locale(locale, || {
-            let mut b = board();
-            b.item = json!({"id":"track","slug":"demo","candidateId":"draft","candidateVersion":"new","stage":"draft","summary":"demo text","baseline":"old"});
-            b.reports[0]["source"] = json!("本机实测");
-            let mut data = Dataset::default();
-            data.skills.push(
-                json!({"id":"draft","slug":"demo","version":"new","locations":[{"scope":"草稿"}]}),
-            );
-            let ctx = Context::default();
-            crate::ui::style::setup(&ctx);
-            let rect = Rect::from_min_size(Pos2::ZERO, vec2(960., 660.));
-            let mut i = 0;
-            let mut paint = |events| {
-                i += 1;
-                ctx.run(
-                    RawInput {
-                        screen_rect: Some(rect),
-                        events,
-                        time: Some(i as f64 / 15.),
-                        ..Default::default()
-                    },
-                    |ctx| {
-                        assert!(b.show(ctx, &data, &[], false).is_none());
-                    },
-                )
-                .shapes
-                .into_iter()
-                .filter_map(|s| {
-                    if let Shape::Text(t) = s.shape {
-                        let bounds = t.visual_bounding_rect();
-                        if rect.intersect(s.clip_rect).expand(1.).contains_rect(bounds) {
-                            return Some((t.galley.text().to_string(), bounds.center()));
-                        }
-                    }
-                    None
-                })
-                .collect::<Vec<_>>()
-            };
-            for _ in 0..4 {
-                paint(vec![]);
+        for dark in [false, true] {
+            for size in [vec2(960., 660.), vec2(1360., 868.)] {
+                for dpi in [1., 1.25, 1.5] {
+                    in_locale(locale, || check_evidence_scroll(locale, size, dpi, dark));
+                }
             }
-            let labels = paint(vec![]);
-            let action = msg!("定位问题 · {}", 2);
-            let point = labels
-                .iter()
-                .find(|(s, _)| s == &action)
-                .unwrap_or_else(|| panic!("{locale:?} missing {action}"))
-                .1;
-            assert!(
-                labels
-                    .iter()
-                    .any(|(s, _)| s == tr("试用前请先核对以下问题。")),
-                "{locale:?} {labels:?}"
-            );
-            assert!(
-                labels.iter().any(|(s, _)| s.contains(tr("本机实测"))),
-                "{locale:?} {labels:?}"
-            );
-            for pressed in [true, false] {
-                paint(vec![
-                    Event::PointerMoved(point),
-                    Event::PointerButton {
-                        pos: point,
-                        button: PointerButton::Primary,
-                        pressed,
-                        modifiers: Modifiers::NONE,
-                    },
-                ]);
+        }
+    }
+}
+fn check_evidence_scroll(locale: Locale, size: Vec2, dpi: f32, dark: bool) {
+    let mut b = board();
+    b.item = json!({"id":"track","slug":"demo","candidateId":"draft","candidateVersion":"new","stage":"draft","summary":"demo text","baseline":"old"});
+    b.reports[0]["source"] = json!("本机实测");
+    let mut data = Dataset::default();
+    data.skills
+        .push(json!({"id":"draft","slug":"demo","version":"new","locations":[{"scope":"草稿"}]}));
+    let ctx = Context::default();
+    crate::ui::style::setup(&ctx);
+    crate::ui::style::apply(&ctx, dark, false);
+    let rect = Rect::from_min_size(Pos2::ZERO, size);
+    let labels = SessionLabels {
+        titles: &Default::default(),
+        widths: &Default::default(),
+        skill: None,
+    };
+    let mut i = 0;
+    let mut paint = |events| {
+        i += 1;
+        let mut input = RawInput {
+            screen_rect: Some(rect),
+            events,
+            time: Some(i as f64 / 15.),
+            ..Default::default()
+        };
+        input
+            .viewports
+            .get_mut(&ViewportId::ROOT)
+            .unwrap()
+            .native_pixels_per_point = Some(dpi);
+        ctx.run(input, |ctx| {
+            assert_eq!(ctx.pixels_per_point(), dpi);
+            assert!(b.show(ctx, &data, &[], false, labels).is_none());
+        })
+        .shapes
+        .into_iter()
+        .filter_map(|s| {
+            if let Shape::Text(t) = s.shape {
+                let bounds = t.visual_bounding_rect();
+                if rect.intersect(s.clip_rect).expand(1.).contains_rect(bounds) {
+                    return Some((t.galley.text().to_string(), bounds.center()));
+                }
             }
-            for _ in 0..12 {
-                paint(vec![]);
-            }
-            let labels = paint(vec![]);
-            for evidence in ["empty baseline evidence", "empty candidate evidence"] {
-                assert!(
-                    labels.iter().any(|(s, _)| s == evidence),
-                    "{locale:?} {labels:?}"
-                );
-            }
-        });
+            None
+        })
+        .collect::<Vec<_>>()
+    };
+    for _ in 0..4 {
+        paint(vec![]);
+    }
+    let labels = paint(vec![]);
+    let action = msg!("定位问题 · {}", 2);
+    let point = labels
+        .iter()
+        .find(|(s, _)| s == &action)
+        .unwrap_or_else(|| panic!("{locale:?} missing {action}"))
+        .1;
+    assert!(
+        labels
+            .iter()
+            .any(|(s, _)| s == tr("试用前请先核对以下问题。")),
+        "{locale:?} {labels:?}"
+    );
+    assert!(
+        labels.iter().any(|(s, _)| s.contains(tr("本机实测"))),
+        "{locale:?} {labels:?}"
+    );
+    for pressed in [true, false] {
+        paint(vec![
+            Event::PointerMoved(point),
+            Event::PointerButton {
+                pos: point,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            },
+        ]);
+    }
+    for _ in 0..12 {
+        paint(vec![]);
+    }
+    let labels = paint(vec![]);
+    for evidence in ["empty baseline evidence", "empty candidate evidence"] {
+        assert!(
+            labels.iter().any(|(s, _)| s == evidence),
+            "{locale:?} {size:?} {dpi} {labels:?}"
+        );
     }
 }

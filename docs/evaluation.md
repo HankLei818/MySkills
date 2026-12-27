@@ -100,4 +100,8 @@ Codex 多通过了两题，但有一道原来能过的题退步了。Pi 的总�
 
 从失败的那一轮创建用例，写清预期结果。比如「满 50 美元免运费，49.99 美元仍收运费」。让原版和草稿各做一次，再选一个以前能通过的不同任务，检查新改动有没有引入问题。保存报告不会部署草稿。准备试用时，先[预览一个 Agent 上的变化和回退方式](skill-lifecycle.md#从草稿到升级)。
 
+以报表为例，原版漏了总计，但空表还有列名。草稿补上了总计，却把空表的列名也删了。两版都只答对一道。此时在「改进跟踪」点「定位问题」，核对空表那道题两侧的输出和验收依据。另有一道缺测时，先补齐记录再判断。
+
+试用后，按任务核对目标端、加载版本和时间。先前任务的追问、其他端和版本不明的记录不能当成新版的独立成绩。只有改前和试用期都有同类、同模型的验收记录，才适合比较。任务构成仍可能不同，不能据此认定改动带来了提升。
+
 方法参考包括 [Agent Skills 评测约定](https://agentskills.io/skill-creation/evaluating-skills)、[NVIDIA 的加载与结果区分](https://docs.nvidia.com/skills/skillevaluator/tier3-results)、[实验方法](https://docs.nvidia.com/skills/skillevaluator/tier3-experiments) 和 [Langfuse 的路由评测](https://langfuse.com/blog/2026-12-01-how-to-evaluate-an-agent-skill)。

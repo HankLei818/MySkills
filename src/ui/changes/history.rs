@@ -2,7 +2,13 @@ use super::display::*;
 use super::*;
 use myskills::i18n::{msg, tr};
 impl Board {
-    pub(super) fn details(&mut self, ui: &mut Ui, ds: &Dataset, cmd: &mut Option<Command>) {
+    pub(super) fn details(
+        &mut self,
+        ui: &mut Ui,
+        ds: &Dataset,
+        labels: SessionLabels<'_>,
+        cmd: &mut Option<Command>,
+    ) {
         let item = &self.item;
         let state = text(&item["stage"]);
         ui.horizontal_wrapped(|ui| {
@@ -39,7 +45,9 @@ impl Board {
             return;
         }
         if matches!(state, "trial" | "kept" | "reverted") {
-            self.observations(ui, cmd);
+            decisions::history(ui, item, &self.reports, cmd);
+            self.observations(ui);
+            self.related_tasks.show(ui, ds, &self.observed, labels, cmd);
         }
         if matches!(state, "pending" | "draft" | "validated") {
             for b in list(&self.diagnosis["blockers"]) {
@@ -237,73 +245,71 @@ impl Board {
             }
         }
     }
-    fn observations(&self, ui: &mut Ui, cmd: &mut Option<Command>) {
+    fn observations(&self, ui: &mut Ui) {
         ui.separator();
         let o = &self.observed;
-        sub(ui, &msg!("{} 上的相似任务", self.agent));
-        muted(
-            ui,
-            msg!(
-                "试用起点 {}  ·  版本不明 {} 项  ·  其他排除 {} 项",
-                shown(&self.item["trialAt"]),
-                amount(&o["unknown"]),
-                amount(&o["excluded"])
-            ),
-        );
-        ui.columns(2, |cols| {
-            for (col, (key, label)) in cols
-                .iter_mut()
-                .zip([("before", tr("改前")), ("after", tr("试用期间"))])
-            {
-                let group = &o[key];
-                panel().show(col, |ui| {
-                    ui.set_width(ui.available_width());
-                    sub(
-                        ui,
-                        &msg!("{label}   ·   {} 项", label, amount(&group["tasks"])),
-                    );
-                    ui.strong(msg!("首验通过   {}", rate(group)));
-                    let retries = if group["correctionsKnown"].as_u64().unwrap_or(0) > 0 {
-                        amount(&group["corrections"])
-                    } else {
-                        tr("未知").into()
-                    };
-                    muted(
-                        ui,
-                        msg!(
-                            "有依据的验收 {} 项  ·  纠正 {} 次",
-                            amount(&group["reviewed"]),
-                            retries
-                        ),
-                    );
-                    let duration = group["elapsedMs"]["median"]
-                        .as_f64()
-                        .map(|n| msg!("{:.1} 秒", format_args!("{:.1}", n / 1000.)))
-                        .unwrap_or_else(|| tr("未知").into());
-                    muted(
-                        ui,
-                        msg!(
-                            "耗时中位数 {duration} · Token {}",
-                            duration,
-                            amount(&group["tokens"]["total"])
-                        ),
-                    );
-                    let models = list(&group["models"])
-                        .iter()
-                        .map(text)
-                        .collect::<Vec<_>>()
-                        .join("、");
-                    if !models.is_empty() {
-                        muted(ui, msg!("模型 {}", truncate(&models, 26)));
+        sub(ui, &msg!("当前记录 · {} 上的相似任务", self.agent));
+        decisions::summary(ui, &self.item, o);
+        let metrics = |ui: &mut Ui, key: &str, label: &str| {
+            let group = &o[key];
+            panel().show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                sub(
+                    ui,
+                    &msg!("{label}   ·   {} 项", label, amount(&group["tasks"])),
+                );
+                ui.strong(msg!("首验通过   {}", rate(group)));
+                let retries = if group["correctionsKnown"].as_u64().unwrap_or(0) > 0 {
+                    amount(&group["corrections"])
+                } else {
+                    tr("未知").into()
+                };
+                muted(
+                    ui,
+                    msg!(
+                        "有依据的验收 {} 项  ·  纠正 {} 次",
+                        amount(&group["reviewed"]),
+                        retries
+                    ),
+                );
+                let duration = group["elapsedMs"]["median"]
+                    .as_f64()
+                    .map(|n| msg!("{:.1} 秒", format_args!("{:.1}", n / 1000.)))
+                    .unwrap_or_else(|| tr("未知").into());
+                muted(
+                    ui,
+                    msg!(
+                        "耗时中位数 {duration} · Token {}",
+                        duration,
+                        amount(&group["tokens"]["total"])
+                    ),
+                );
+                let models = list(&group["models"])
+                    .iter()
+                    .map(text)
+                    .collect::<Vec<_>>()
+                    .join("、");
+                if !models.is_empty() {
+                    muted(ui, msg!("模型 {}", truncate(&models, 26)));
+                }
+            });
+        };
+        CollapsingHeader::new(tr("对比验收与用量"))
+            .id_salt(("trial-metrics", text(&self.item["id"])))
+            .show(ui, |ui| {
+                let phases = [("before", tr("改前")), ("after", tr("试用期间"))];
+                if ui.available_width() < 510. {
+                    for (key, label) in phases {
+                        metrics(ui, key, label);
                     }
-                    if let Some(id) = list(&group["taskIds"]).first()
-                        && link(ui, tr("查看任务"))
-                    {
-                        *cmd = Some(Command::Task(text(id).into()));
-                    }
-                });
-            }
-        });
+                } else {
+                    ui.columns(2, |cols| {
+                        for (col, (key, label)) in cols.iter_mut().zip(phases) {
+                            metrics(col, key, label);
+                        }
+                    });
+                }
+            });
         ui.colored_label(pal().warn, tr(text(&o["message"])));
     }
 }

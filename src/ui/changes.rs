@@ -2,7 +2,8 @@
 use super::*;
 use anyhow::{Context as _, ensure};
 use myskills::i18n::{msg, tr};
-use myskills::{changes, lab};
+use myskills::{changes, lab, replay_ui::SessionLabels};
+mod decisions;
 mod display;
 mod history;
 mod review;
@@ -26,6 +27,9 @@ struct Board {
     diagnosis: V,
     origin: Option<changes::Origin>,
     observed: V,
+    decision_reason: String,
+    decision: Option<decisions::Decision>,
+    related_tasks: decisions::RelatedTasks,
     reports: Vec<V>,
     review: review::Selection,
     plans: HashSet<String>,
@@ -197,6 +201,7 @@ impl Board {
         self.last_read = Some(weak);
         self.diagnosis = V::Null;
         self.observed = V::Null;
+        self.related_tasks = Default::default();
         self.reports.clear();
         self.review = review::Selection::default();
         self.confirm = false;
@@ -260,7 +265,13 @@ impl App {
         if !self.tracking.error.is_empty() {
             b.error.clone_from(&self.tracking.error);
         }
-        let Some(action) = b.show(ctx, &ds, &self.tracking.items, self.task.is_some()) else {
+        let labels = SessionLabels {
+            titles: &self.names.titles,
+            widths: &self.threads.widths,
+            skill: None,
+        };
+        let Some(action) = b.show(ctx, &ds, &self.tracking.items, self.task.is_some(), labels)
+        else {
             self.tracking.board = Some(b);
             return;
         };
@@ -297,8 +308,8 @@ impl App {
             Command::Resume => update(db, v, "resume", V::Null)?,
             Command::Assign(id) => update(db, v, "draft", json!({"candidateId":id}))?,
             Command::Verify => update(db, v, "plan", json!({"agent":b.agent,"planUids":b.plans}))?,
-            Command::Keep => update(db, v, "keep", V::Null)?,
-            Command::Reverted => update(db, v, "revert", V::Null)?,
+            Command::Keep => changes::decide(db, &ds, v, "keep", &b.decision_reason)?,
+            Command::Reverted => changes::decide(db, &ds, v, "revert", &b.decision_reason)?,
             Command::Recover(op) => update(db, v, "trial", json!({"op":op}))?,
             Command::Undo => {
                 let op = ds

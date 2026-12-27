@@ -6,17 +6,17 @@ Use MySkills to see which skills your coding agent loaded during a conversation.
 
 ## Install and verify
 
-Download the file matching your CPU and operating system from [v1.1.0](https://github.com/HankLei818/MySkills/releases/tag/v1.1.0). Download `SHA256SUMS` from the same release. Compare the hash of the file you received with the line bearing its name.
+Download the file matching your CPU and operating system from [v1.2.0](https://github.com/HankLei818/MySkills/releases/tag/v1.2.0). Download `SHA256SUMS` from the same release. Compare the hash of the file you received with the line bearing its name.
 
 | System | Calculate SHA-256 | Start |
 | --- | --- | --- |
 | Apple Silicon Mac | `shasum -a 256 MySkills-macOS.dmg` | Open the DMG. Drag `MySkills.app` to Applications, eject the disk image and open the app from Applications. |
-| Windows x64, PowerShell | `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | Run the EXE. If `VCRUNTIME140.dll` is missing, see the [runtime instructions](https://github.com/HankLei818/MySkills/releases/tag/v1.1.0). |
+| Windows x64, PowerShell | `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | Run the EXE. If `VCRUNTIME140.dll` is missing, see the [runtime instructions](https://github.com/HankLei818/MySkills/releases/tag/v1.2.0). |
 | Linux x64 | `sha256sum MySkills-Linux-x64.tar.gz` | Run `tar -xzf MySkills-Linux-x64.tar.gz` and then `./myskills`. |
 
 Stop if the file differs. A matching digest checks the downloaded bytes. The macOS bundle uses an ad hoc signature and has no Apple notarization. The Windows executable lacks a publisher signature. If your OS blocks the download, check the provenance or [build the source](#build-from-source). Keep your device protections enabled.
 
-The Linux download needs glibc 2.39 or newer, X11 or Wayland, working OpenGL, a desktop portal for file dialogs and a font such as Noto Sans CJK. See the [release](https://github.com/HankLei818/MySkills/releases/tag/v1.1.0) for exact build and test coverage.
+The Linux download needs glibc 2.39 or newer, X11 or Wayland, working OpenGL, a desktop portal for file dialogs and a font such as Noto Sans CJK. See the [release](https://github.com/HankLei818/MySkills/releases/tag/v1.2.0) for exact build and test coverage.
 
 Change the interface language on the welcome screen or under **Settings → Appearance → Language**.
 
@@ -130,19 +130,24 @@ Open **Rechecks** and select **Recheck location**. MySkills verifies that one pa
 
 ## Improve a skill
 
-1. **Identify a copy.** In **Skill library**, compare locations, linked files and package fingerprints. Inspect the actual files before changes. Archiving hides an item in the workspace. Cleanup can move eligible files to the recovery area.
-2. **Define the case.** Record the intended task, expected skill and acceptance criteria in your own words. Use a fictional or redacted case. Keep notes free of confidential input.
-3. **Stage a change.** Edit an independent draft. Compare text, files and executable attributes with the selected original. Review any upstream code before running it.
-4. **Try both versions.** In **Experiments**, choose **Verify a change**. Add a **Fix case** for the failure and a **Regression case** for something that already works. For example, fix the missing total on a populated table and check that an empty table still has column headings. Changing a case ID or repeating the same task and criteria won’t count twice. Use **Explore** to try just one case.
-5. **Install or upgrade.** Preview destinations in **Install & deploy**. Install to empty locations or choose the explicit upgrade flow for eligible, unchanged copies. Review the backup and receipt. Inspect **Changes & rollback** for interrupted actions or rollback. A report does not deploy a draft.
+### Start from a failed turn
 
-In **Improvement tracking**, select the reports and the agent you plan to try. A gain on one task can hide a loss on another. Open **View evidence** on a blocked pair to compare both results with the frozen task and criteria. A missing or canceled result needs another run. If the client doesn’t report the model name, you can verify the chosen configuration only.
+In **Session replay**, open the failed turn and check what happened. If the agent couldn’t load the skill, check the installation in **Skill library**. If a tool failed, verify the tool and its output. If a step was missing from an otherwise valid result, describe the expected result in a fictional or redacted example. Save edits in a separate draft.
 
-To try the draft on one agent, check the affected agents, the install path and the rollback location. If two agents share a folder, give the trial agent an independent copy first. If a file changes after preview, scan again and review the new differences. After an interruption, check **Changes & rollback** before you retry.
+### Check the draft
 
-Before sending, check the total and set the **Batch limit**. Two cases on one agent, two versions and two repeats take eight requests. A limit of three leaves five for later. Cancel before sending to use none. If you stop a running batch, check each receipt before continuing. A request that already left your machine may count against your quota.
+1. In **Experiments**, choose **Verify a change**. Add a **Fix case** for the failure and a **Regression case** for something that already works. Try “include the total” and “keep the column names on an empty table.” Renaming a case or repeating it won’t count twice. Use **Explore** for a single case.
+2. Check **Compare agents**. Codex and Pi support text trials with tools disabled. FreeHand runs its usual workflow with its own tools and instructions. For a test that needs scripts, review the exported JSON plan, run it in an isolated environment and import the results.
+3. Check the request count and set the **Batch limit**. Two cases, two versions and two repeats on one agent take eight requests. A limit of three leaves five for later. Cancel before sending to use none. If you stop a running batch, check the receipts before resuming.
+4. In **Improvement tracking**, select the reports and the target agent. Open **View evidence** on a blocked pair. If the total is now correct but the empty table lost its headings, both versions scored one out of two. You can see which case regressed. Repeat missing or canceled runs. If the client didn’t return a model name, you can verify only the configuration you chose.
 
-Check **Compare agents** before you run a plan. Codex and Pi support text trials with tools disabled. FreeHand runs its usual workflow with its own tools and instructions. For a test that requires scripts or tool calls, review the exported JSON plan, run it in an isolated environment, then import the results.
+### Try it on one agent
+
+A report never deploys a draft. In **Install & deploy**, install to an empty location or upgrade an unchanged, managed copy. Compare the files and executable permissions. Check the affected agents, the install path and the rollback location. If two agents share a folder, give the trial agent an independent copy first. If a file changes after preview, scan again. After an interruption, check **Changes & rollback** before retrying.
+
+Return to **Improvement tracking**. A task counts if it started after the change and the trial agent confirmed loading that exact version. Reading a file alone doesn’t qualify. Follow-ups in the same task count once. Other agents and unknown versions appear separately.
+
+With no verified results, the status stays pending. Keep the change, roll back or wait for more evidence. A decision saves the counts, report references and an optional note on this device. Later scans leave the decision intact.
 
 ### Optional network features
 
@@ -197,7 +202,7 @@ On Ubuntu, follow the packages in the [native build workflow](../.github/workflo
 ```sh
 git clone https://github.com/HankLei818/MySkills.git
 cd MySkills
-git checkout v1.1.0
+git checkout v1.2.0
 cargo test --release --locked
 cargo build --release --locked
 python3 scripts/demo.py --check

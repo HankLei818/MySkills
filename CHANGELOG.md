@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.2.0](https://github.com/HankLei818/MySkills/releases/tag/v1.2.0) · Test a skill change before installing it
+
+A report can get its totals back and still lose the column names on an empty table. MySkills shows both outcomes, even when the score stays the same.
+
+- Start from the failed turn. Check the installation or tool first if the record doesn’t show a problem with the instructions.
+- Test the fix alongside a case that already works. Review the request count before sending. Jump from a regression or a missing result to the exact case and its evidence.
+- Try a draft on one agent. Check which agents share the folder and where the previous version will go. Keep or roll back the change and record why. Tasks with an unknown version are listed separately.
+
+### 先验证，再试用
+
+改好了报表漏算总计的问题，空表却丢了列名。即使总分没变，现在也能直接定位退步的题，核对原版和草稿各自的结果。
+
+从失败的那一轮出发，先查安装位置和工具回执。确实需要改指令时，选一道修复题、一道原本能通过的保护题。发送前可看清本批和剩余请求数。
+
+只想在一端试用，可以先核对共享目录和回退位置。试用后，在「改进跟踪」查看有版本依据的新任务，记录保留或回退的理由。原来的问题和对照报告仍可查。
+
 ## [1.1.0](https://github.com/HankLei818/MySkills/releases/tag/v1.1.0) · Trace a failed skill call and check the fix
 
 - Start with a built-in checkout example or connect a single client. Search results explain what matched. Follow a failed request to the exact turn and distinguish a file read from a confirmed load.

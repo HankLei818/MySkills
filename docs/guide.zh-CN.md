@@ -4,13 +4,13 @@
 
 ## 安装与校验
 
-在 [v1.1.0 发布页](https://github.com/HankLei818/MySkills/releases/tag/v1.1.0)下载适合自己电脑的文件和同一版本的 [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/SHA256SUMS)。桌面应用无需安装 Python。
+在 [v1.2.0 发布页](https://github.com/HankLei818/MySkills/releases/tag/v1.2.0)下载适合自己电脑的文件和同一版本的 [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/SHA256SUMS)。桌面应用无需安装 Python。
 
 | 系统和下载文件 | 运行条件 | 在下载目录执行校验 |
 |---|---|---|
-| macOS · [MySkills-macOS.dmg](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/MySkills-macOS.dmg) | Apple Silicon。应用使用本机临时签名，未经 Apple 公证 | `shasum -a 256 MySkills-macOS.dmg` |
-| Windows · [MySkills-Windows-x64.exe](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/MySkills-Windows-x64.exe) | x64，图形桌面和可用的显卡驱动。程序未签名 | PowerShell 执行 `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` |
-| Linux · [MySkills-Linux-x64.tar.gz](https://github.com/HankLei818/MySkills/releases/download/v1.1.0/MySkills-Linux-x64.tar.gz) | x64，glibc 2.39 或更高版本，X11 或 Wayland，OpenGL。文件选择器使用桌面门户，中文字体推荐 Noto Sans CJK | `sha256sum MySkills-Linux-x64.tar.gz` |
+| macOS · [MySkills-macOS.dmg](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/MySkills-macOS.dmg) | Apple Silicon。应用使用本机临时签名，未经 Apple 公证 | `shasum -a 256 MySkills-macOS.dmg` |
+| Windows · [MySkills-Windows-x64.exe](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/MySkills-Windows-x64.exe) | x64，图形桌面和可用的显卡驱动。程序未签名 | PowerShell 执行 `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` |
+| Linux · [MySkills-Linux-x64.tar.gz](https://github.com/HankLei818/MySkills/releases/download/v1.2.0/MySkills-Linux-x64.tar.gz) | x64，glibc 2.39 或更高版本，X11 或 Wayland，OpenGL。文件选择器使用桌面门户，中文字体推荐 Noto Sans CJK | `sha256sum MySkills-Linux-x64.tar.gz` |
 
 打开 `SHA256SUMS`，找到文件名相同的那一行。核对完整哈希值，一致后再安装。哈希只能核对文件内容。若系统拦截，请先核实下载来源，也可以[从源码构建](#从源码构建)。
 
@@ -173,6 +173,10 @@
 单端试用前，核对受影响的 Agent、安装位置和旧版回退位置。两个客户端共用目录时，先给试用端建一份独立副本。预览后文件有改动，需要重新扫描并核对差异。中途退出，先到「变更与回退」查看回执，确认哪一步已完成。
 
 选择同名草稿。目标必须是工作台安装或已接管的独立个人副本，且之后未被修改。接管自己安装的副本时，先确认路径和版本，备份并回读原包。核对整包差异和执行权限，再点「保存旧版并升级」。需要回退时，到「变更与回退」恢复旧版。接管回执不能用于卸载原包。详见[从草稿到升级](skill-lifecycle.md#从草稿到升级)。
+
+试用后，回到「改进跟踪」。只统计试用开始后新建、且有明确版本加载记录的任务。同一任务里的追问只算一次。只读取文件不算确认加载，其他端和版本不明的记录另列。
+
+没有可核对的终验结果时会显示「待观察」。你可以继续收集结果，也可以保留或回退。在本机记下理由后，以后再扫描，决定记录里当时的数量和报告引用仍会保留。
 
 ### 备份技能和取回旧版
 
