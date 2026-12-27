@@ -868,14 +868,45 @@ impl App {
                     task.resume_answers = resume;
                 }
             }
-            Action::Improve(slug, turn) => {
+            Action::InspectInstall(slug, index) => {
+                let Some(row) = self
+                    .threads
+                    .get(&self.nav.sid)
+                    .and_then(|i| ds.sessions.get(i))
+                    .filter(|row| row["events"][index]["skill"] == slug)
+                else {
+                    self.note(tr("索引已变化，请重新核对事件"));
+                    return;
+                };
+                let agent = text(&row["agent"]);
+                self.open_capabilities_for(&slug);
+                if let Dialog::Capabilities(report) = &self.dialog
+                    && list(&report["agents"]).iter().any(|r| r["agent"] == agent)
+                {
+                    self.form.name = agent.to_owned();
+                }
+            }
+            Action::Improve(slug, turn, index) => {
                 let task_id = self
                     .data
                     .tasks
                     .locate(&self.nav.sid, turn)
                     .map(|i| self.data.tasks.items[i].id.clone())
                     .unwrap_or_default();
-                self.start_change(&task_id, &slug);
+                let origin = index.and_then(|idx| {
+                    self.threads
+                        .get(&self.nav.sid)
+                        .and_then(|i| ds.sessions.get(i))
+                        .filter(|r| {
+                            r["events"][idx]["skill"] == slug && r["events"][idx]["turn"] == turn
+                        })
+                        .and_then(|r| myskills::changes::Origin::from_event(r, idx))
+                });
+                if index.is_some() && (origin.is_none() || task_id.is_empty()) {
+                    self.note(tr("索引已变化，请重新核对事件"));
+                    return;
+                }
+                self.start_change_at(&task_id, &slug, origin);
             }
             Action::Analyze => self.run_advisor(),
             Action::Task(turn) => self.review_thread(turn),

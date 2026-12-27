@@ -114,6 +114,25 @@ fn health_opens_the_failure_without_displaying_bodies_in_the_workbench() -> Resu
 }
 
 #[test]
+fn a_missing_entry_opens_the_installation_for_the_failing_client() -> Result<()> {
+    let mut h = fixture()?;
+    h.size = vec2(1360., 950.);
+    let home = &h.app.db.home;
+    fs::rename(home.join(".codex/skills/alpha"), home.join("moved"))?;
+    h.app.db.inventory()?;
+    h.app.reload();
+    h.app.go(Page::Home);
+    click(&mut h, LABELS[0]);
+    click(&mut h, "查看原轮次");
+    h.wait_idle();
+    click(&mut h, "检查安装");
+    assert_eq!(h.app.form.name, "Codex");
+    assert!(matches!(&h.app.dialog, Dialog::Capabilities(r) if r["skill"] == "alpha"));
+    assert!(!h.app.db.home.join(".codex/skills/alpha").exists());
+    Ok(())
+}
+
+#[test]
 fn keeping_one_problem_leaves_the_other_units_intact_and_is_reversible() -> Result<()> {
     let mut h = fixture()?;
     let before = h.app.home.health_counts();

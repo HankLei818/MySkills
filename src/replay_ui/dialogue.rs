@@ -545,7 +545,7 @@ impl ReplayUi {
                 let manual = self.manual.clone();
                 ui.scope(|ui| {
                     ui.spacing_mut().item_spacing.y = 6.;
-                    self.details(ui, row, map, &manual, action);
+                    self.details(ui, row, map, &manual, None, action);
                 });
                 rule(ui);
             }
@@ -725,7 +725,14 @@ impl ReplayUi {
                                         .inner_margin(12)
                                         .show(ui, |ui| {
                                             ui.set_width(ui.available_width());
-                                            self.details(ui, row, map, s(&e["skill"]), action);
+                                            self.details(
+                                                ui,
+                                                row,
+                                                map,
+                                                s(&e["skill"]),
+                                                source.map(|(_, ds)| ds),
+                                                action,
+                                            );
                                         });
                                     if self.cursor != before {
                                         let target = self.cursor;

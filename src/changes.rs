@@ -11,8 +11,10 @@ use serde_json::{Value as V, json};
 mod assessment;
 pub use assessment::assess;
 mod evidence;
+mod triage;
 mod validation;
-pub use evidence::{diagnose, observe};
+pub use evidence::{Origin, diagnose, diagnose_at, observe};
+pub use triage::{Reason, Route, Triage, triage};
 
 fn array(v: &V) -> &[V] {
     v.as_array().map_or(&[], Vec::as_slice)
@@ -42,6 +44,20 @@ pub fn start(
     skill_id: &str,
     summary: &str,
 ) -> Result<V> {
+    start_at(store, ds, task_id, skill_id, summary, None)
+}
+
+pub fn start_at(
+    store: &Store,
+    ds: &Dataset,
+    task_id: &str,
+    skill_id: &str,
+    summary: &str,
+    origin: Option<&Origin>,
+) -> Result<V> {
+    if origin.is_some() {
+        store.check_sources(ds)?;
+    }
     let db = database(store)?;
     ensure!(
         !summary.trim().is_empty() && summary.chars().count() <= 800 && !summary.contains('\0'),
@@ -57,7 +73,7 @@ pub fn start(
         validation::enabled(&config, &s["locations"][0]),
         "技能来源已停用，请检查扫描设置"
     );
-    let diag = diagnose(ds, task_id, skill_id);
+    let diag = diagnose_at(ds, task_id, skill_id, origin);
     if let Some(issue) = array(&diag["blockers"]).first() {
         bail!("{}", text(issue));
     }

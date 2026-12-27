@@ -23,6 +23,7 @@ struct Board {
     summary: String,
     draft: String,
     diagnosis: V,
+    origin: Option<changes::Origin>,
     observed: V,
     reports: Vec<V>,
     plans: HashSet<String>,
@@ -116,12 +117,21 @@ impl App {
         self.tracking.board = Some(Board {
             skill: text(&item["skillId"]).into(),
             task: text(&item["taskId"]).into(),
+            origin: changes::Origin::from_pointer(&item["signal"]),
             slug: text(&item["slug"]).into(),
             item,
             ..Default::default()
         });
     }
     pub(super) fn start_change(&mut self, task: &str, slug: &str) {
+        self.start_change_at(task, slug, None)
+    }
+    pub(super) fn start_change_at(
+        &mut self,
+        task: &str,
+        slug: &str,
+        origin: Option<changes::Origin>,
+    ) {
         let mut sources = self.data.skills.iter().filter(|s| {
             s["slug"] == slug && s["archived"] != true && s["locations"][0]["scope"] != "草稿"
         });
@@ -133,6 +143,7 @@ impl App {
         };
         self.tracking.board = Some(Board {
             skill: skill.into(),
+            origin,
             task: task.into(),
             slug: slug.into(),
             ..Default::default()
@@ -191,11 +202,10 @@ impl Board {
             return Ok(());
         }
         let v = &self.item;
+        self.diagnosis = changes::diagnose_at(ds, &self.task, &self.skill, self.origin.as_ref());
         if v.is_null() {
-            self.diagnosis = changes::diagnose(ds, &self.task, &self.skill);
             return Ok(());
         }
-        self.diagnosis = changes::diagnose(ds, &self.task, &self.skill);
         self.observed = changes::observe(ds, v);
         self.draft = text(&v["candidateId"]).into();
         self.plans = list(&v["planUids"])
@@ -277,7 +287,9 @@ impl App {
                 return Ok(false);
             }
             Command::Open(item) => item,
-            Command::Start => changes::start(db, &ds, &b.task, &b.skill, &b.summary)?,
+            Command::Start => {
+                changes::start_at(db, &ds, &b.task, &b.skill, &b.summary, b.origin.as_ref())?
+            }
             Command::Pause => update(db, v, "pause", V::Null)?,
             Command::Resume => update(db, v, "resume", V::Null)?,
             Command::Assign(id) => update(db, v, "draft", json!({"candidateId":id}))?,
@@ -329,7 +341,14 @@ impl App {
                     .unwrap_or(&b.slug);
                 let n = e["event"].as_u64().context(tr("没有可跳转的实际事件"))? as usize;
                 ensure!(
-                    r["events"][n]["skill"] == slug && r["events"][n]["turn"] == e["turn"],
+                    r["events"][n]["skill"] == slug
+                        && r["events"][n]["turn"] == e["turn"]
+                        && !ds.retained.contains(sid)
+                        && myskills::access::enabled(
+                            &ds.config,
+                            &format!("logs|{}", text(&r["agent"]))
+                        )
+                        && changes::Origin::from_pointer(&e).is_none_or(|o| o.matches(r, n)),
                     "{}",
                     tr("索引已变化，请重新核对事件")
                 );

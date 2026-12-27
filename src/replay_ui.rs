@@ -12,6 +12,7 @@ mod exchange;
 mod follow_up;
 mod navigation;
 mod overview;
+mod triage;
 use answers::Answers;
 pub use follow_up::FollowUps;
 use follow_up::{FailureSummary, FollowUp};
@@ -35,7 +36,8 @@ pub struct ReplayContext<'a> {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Action {
-    Improve(String, i64),
+    Improve(String, i64, Option<usize>),
+    InspectInstall(String, usize),
     Task(i64),
     Analyze,
     Reread,
@@ -65,6 +67,7 @@ pub struct ReplayUi {
     lane: String,
     next_at: Option<f64>,
     evidence: bool,
+    triage: triage::Advice,
     scroll_up: bool,
     pending: Option<Focus>,
     answers: Answers,
@@ -1082,6 +1085,7 @@ impl ReplayUi {
         row: &Value,
         map: &TurnMap<'_>,
         name: &str,
+        dataset: Option<&Arc<Dataset>>,
         action: &mut Option<Action>,
     ) {
         let logs = map.logs;
@@ -1196,26 +1200,43 @@ impl ReplayUi {
                 });
             }
         }
-        let reason = match event {
-            None => tr("手动补录的预期技能，目前没有匹配的技能事件。").to_owned(),
-            Some(e) if e["failed"] == true => {
-                let note = tr("请求失败与后续访问均不能证明交付结果，请单独核验。");
-                if map.follow_ups.get(self.cursor).is_empty() {
-                    format!("{} {note}", tr("未发现后续读取或加载的确认记录。"))
-                } else {
-                    note.to_owned()
-                }
+        let step = match (dataset, event) {
+            (Some(ds), Some(e)) if !self.read_only => {
+                self.triage.show(ui, ds, s(&row["id"]), self.cursor, e)
             }
-            Some(e) => match s(&e["kind"]) {
-                "loaded" => tr("日志确认已加载或注入技能，交付结果需单独核验。"),
-                "read" => tr("已确认读取 SKILL.md，也可能是在查看或维护技能。"),
-                "inferred" => tr("观察到读取动作，缺少可配对的成功回执。"),
-                _ => tr("记录了请求，尚未确认成功加载。"),
-            }
-            .to_owned(),
+            _ => None,
         };
-        ui.add_space(2.);
-        ui.add(egui::Label::new(rt(reason, 14., pal().muted).line_height(Some(22.))).wrap());
+        if let Some(next) = step {
+            if !matches!(next, triage::Next::Shown) {
+                self.next_at = None;
+            }
+            match next {
+                triage::Next::Inspect(action_for_event) => *action = Some(action_for_event),
+                triage::Next::Verify => self.evidence = true,
+                triage::Next::Stay | triage::Next::Shown => (),
+            }
+        } else {
+            let reason = match event {
+                None => tr("手动补录的预期技能，目前没有匹配的技能事件。").to_owned(),
+                Some(e) if e["failed"] == true => {
+                    let note = tr("请求失败与后续访问均不能证明交付结果，请单独核验。");
+                    if map.follow_ups.get(self.cursor).is_empty() {
+                        format!("{} {note}", tr("未发现后续读取或加载的确认记录。"))
+                    } else {
+                        note.to_owned()
+                    }
+                }
+                Some(e) => match s(&e["kind"]) {
+                    "loaded" => tr("日志确认已加载或注入技能，交付结果需单独核验。"),
+                    "read" => tr("已确认读取 SKILL.md，也可能是在查看或维护技能。"),
+                    "inferred" => tr("观察到读取动作，缺少可配对的成功回执。"),
+                    _ => tr("记录了请求，尚未确认成功加载。"),
+                }
+                .to_owned(),
+            };
+            ui.add_space(2.);
+            ui.add(egui::Label::new(rt(reason, 14., pal().muted).line_height(Some(22.))).wrap());
+        }
         if saved {
             egui::Frame::new()
                 .fill(pal().soft)
@@ -1273,13 +1294,8 @@ impl ReplayUi {
                     "proof",
                     false,
                 ) {
+                    self.triage.verifying = false;
                     self.evidence = !self.evidence;
-                }
-                if !self.read_only
-                    && (e["failed"] == true || review["result"] == "fail")
-                    && link(ui, tr("改进这个技能"))
-                {
-                    *action = Some(Action::Improve(name.into(), turn(e).max(1)));
                 }
                 if !self.read_only && controls(ui, tr("转为用例"), "add", false) {
                     *action = Some(Action::Case(name.into(), turn(e).max(1)));
@@ -1336,6 +1352,13 @@ impl ReplayUi {
                             let (status, tone) = evidence_label(e);
                             badge(ui, status, tone);
                         });
+                        if self.triage.verifying && !self.read_only {
+                            ui.label(rt(
+                                tr("按调用和回执行号，回到客户端核对工具输出与权限。"),
+                                14.,
+                                pal().accent,
+                            ));
+                        }
                         let when = &e["time"];
                         for (key, value) in [
                             ("Agent", s(&row["agent"]).into()),
@@ -1418,6 +1441,16 @@ impl ReplayUi {
                     if !self.read_only && controls(ui, tr("人工复核"), "review", true) {
                         *action = Some(Action::Review(name.into()));
                     }
+                    if self.triage.verifying
+                        && !self.read_only
+                        && !self.concealed
+                        && link(ui, tr("查看原轮次"))
+                    {
+                        let sid = s(&row["id"]);
+                        self.focus_index(sid, self.cursor);
+                        self.read_selected(sid);
+                        close = true;
+                    }
                     if link(ui, tr("复制定位")) {
                         ui.ctx().copy_text(msg!(
                             "{} / {} / {} / 第 {} 轮 / {} / 回执 {}",
@@ -1436,6 +1469,7 @@ impl ReplayUi {
         }
         if close || modal.should_close() || action.is_some() {
             self.evidence = false;
+            self.triage.verifying = false;
         }
     }
 }

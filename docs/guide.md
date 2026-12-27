@@ -44,6 +44,8 @@ If the log changed, click **Reload** in the session header. It rereads that one 
 
 Click the failure count at the top of the session. Read the question and final answer on that turn. Open **Turn details** to inspect each request and its outcome. The links lead to the first confirmed entry file read and the first confirmed skill load after the failure. A file read alone cannot confirm a load. **Context** shows the turns in between.
 
+In **Turn details**, select a request to see what to check next. **Check installation** opens that client’s skill locations. **Check tools** takes you to the request and its result. If the log confirms a load and your review identifies a missed step or output requirement, **Edit a draft** starts from that request. You can defer the decision without changing your review.
+
 Use **Skill overview** to follow one skill or **Timeline** to see several at once. If the agent reports that a test passed, check the test output before recording your verdict.
 
 ### Why are some turn numbers missing?

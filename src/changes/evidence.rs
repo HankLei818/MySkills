@@ -2,6 +2,61 @@ use super::*;
 use crate::tasks::Task;
 use std::collections::BTreeSet;
 
+/// Bind a draft to the selected call, even if another call in the same
+/// turn failed. Store only a local reference and a key for the event fields.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Origin {
+    sid: String,
+    index: usize,
+    key: String,
+}
+impl Origin {
+    pub fn from_event(row: &V, index: usize) -> Option<Self> {
+        let sid = row["id"].as_str()?;
+        let event = array(&row["events"]).get(index)?;
+        if sid.is_empty() || text(&event["skill"]).is_empty() || event["manual"] == true {
+            return None;
+        }
+        Some(Self {
+            sid: sid.to_owned(),
+            index,
+            key: mark(row, event),
+        })
+    }
+    pub fn from_pointer(p: &V) -> Option<Self> {
+        Some(Self {
+            sid: p["sid"].as_str()?.to_owned(),
+            index: p["event"].as_u64()?.try_into().ok()?,
+            key: p["eventKey"].as_str()?.to_owned(),
+        })
+    }
+    pub fn matches(&self, row: &V, index: usize) -> bool {
+        self.index == index
+            && row["id"] == self.sid
+            && array(&row["events"])
+                .get(index)
+                .is_some_and(|event| self.key == mark(row, event))
+    }
+}
+fn mark(row: &V, event: &V) -> String {
+    catalog::key(
+        &json!([
+            row["agent"],
+            event["skill"],
+            event["turn"],
+            event["line"],
+            event["resultLine"],
+            event["time"],
+            event["kind"],
+            event["failed"],
+            event["source"],
+            event["version"],
+            event["manual"]
+        ])
+        .to_string(),
+    )
+}
+
 #[derive(Clone, Copy)]
 struct Sight<'a> {
     task: &'a Task,
@@ -28,7 +83,7 @@ impl Sight<'_> {
         crate::evidence::model(self.row, self.event)
     }
     fn pointer(&self, label: &str) -> V {
-        json!({"taskId":self.task.id,"sid":self.row["id"],"turn":self.event["turn"].as_u64().unwrap_or(1),"event":self.index,
+        json!({"taskId":self.task.id,"sid":self.row["id"],"turn":self.event["turn"].as_u64().unwrap_or(1),"event":self.index,"eventKey":mark(self.row,self.event),
             "kind":self.event["kind"],"agent":self.row["agent"],"model":self.model(),"formal":self.task.formal(),
             "label":label,"failed":self.event["failed"],"version":self.event["version"],"versionSource":self.event["versionSource"]})
     }
@@ -121,6 +176,9 @@ fn matches_tags(tags: &[V], task: &Task) -> bool {
 /// Return pointers into the local evidence index, never a transcript or an
 /// inferred verdict about the cause of a task's failure.
 pub fn diagnose(ds: &Dataset, task_id: &str, skill_id: &str) -> V {
+    diagnose_at(ds, task_id, skill_id, None)
+}
+pub fn diagnose_at(ds: &Dataset, task_id: &str, skill_id: &str, origin: Option<&Origin>) -> V {
     let Some(skill) = ds.skills.iter().find(|s| s["id"] == skill_id) else {
         return json!({"signal":null,"counter":null,"agent":null,"model":null,"tags":[],
             "blockers":["原技能已移出当前范围，请重新选择。"],"cautions":[]});
@@ -151,12 +209,25 @@ pub fn diagnose(ds: &Dataset, task_id: &str, skill_id: &str) -> V {
         .iter()
         .filter(|t| task_id.is_empty() || t.id == task_id)
         .flat_map(|t| events(ds, t, slug))
-        .filter(|s| rank(s) > 0)
+        .filter(|s| match origin {
+            None => rank(s) > 0,
+            Some(source) => {
+                source.matches(s.row, s.index)
+                    && !ds.retained.contains(text(&s.row["id"]))
+                    && crate::access::enabled(
+                        &ds.config,
+                        &format!("logs|{}", text(&s.row["agent"])),
+                    )
+            }
+        })
         .max_by(|a, b| {
             rank(a)
                 .cmp(&rank(b))
                 .then_with(|| a.task.latest.total_cmp(&b.task.latest))
         });
+    if origin.is_some() && signal.is_none() {
+        blockers.push("索引已变化，请重新核对事件".into());
+    }
     let source = selected.or_else(|| signal.map(|s| s.task));
     let tags = source.map_or(&[][..], |t| array(&t.review["tags"]));
     if let Some(t) = selected

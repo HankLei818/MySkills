@@ -482,3 +482,48 @@ fn no_new_record_for_disabled_sources_and_unrelated_drafts() -> Result<()> {
     assert!(changes::list(&f.db)?.is_empty());
     Ok(())
 }
+
+#[test]
+fn selected_call_survives_another_failure_in_the_same_turn_and_rejects_replacement() -> Result<()> {
+    let mut f = Library::new()?;
+    let skill = text(&f.source["id"]);
+    sample(
+        &mut f.ds,
+        "same-turn",
+        "Codex",
+        json!([
+            {"skill":"demo","turn":1,"line":3,"kind":"requested","failed":true},
+            {"skill":"demo","turn":1,"line":7,"kind":"loaded","source":"native_tool"}
+        ]),
+        json!({"first":"fail","final":"fail","reason":"缺步骤","evidence":"Private evidence"}),
+    );
+    let origin = changes::Origin::from_event(&f.ds.sessions[0], 1).unwrap();
+    let diag = changes::diagnose_at(&f.ds, "same-turn", skill, Some(&origin));
+    assert_eq!(diag["signal"]["event"], 1);
+    let save = |ds: &Dataset| {
+        changes::start_at(
+            &f.db,
+            ds,
+            "same-turn",
+            skill,
+            "Check the result",
+            Some(&origin),
+        )
+    };
+    let item = save(&f.ds)?;
+    assert_eq!(item["signal"], diag["signal"]);
+    assert_eq!(
+        changes::Origin::from_pointer(&item["signal"]),
+        Some(origin.clone())
+    );
+    let persisted = changes::list(&f.db)?;
+    assert!(!json!(persisted).to_string().contains("Private evidence"));
+    assert!(!json!(persisted).to_string().contains("private transcript"));
+    f.ds.retained.insert("same-turn".to_owned());
+    assert!(save(&f.ds).is_err());
+    f.ds.retained.clear();
+    f.ds.sessions[0]["events"][1]["line"] = json!(8);
+    assert!(save(&f.ds).is_err());
+    assert_eq!(changes::list(&f.db)?, persisted);
+    Ok(())
+}
