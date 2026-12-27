@@ -437,7 +437,7 @@ mod tests {
     }
 
     fn visible_answer(ctx: &Context, app: &mut App, answer: &str) {
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + Duration::from_secs(30);
         loop {
             let frame = draw(ctx, app, vec![]);
             let visible: Vec<_> = frame
@@ -532,11 +532,18 @@ mod tests {
         let original_data = Arc::clone(&app.data);
         app.open_sample();
         assert!(!app.sample.as_ref().unwrap().ready());
-        let deadline = Instant::now() + Duration::from_secs(5);
+        // The sample creates a real, isolated database on a worker. Under a
+        // concurrent Windows test run its first disk access can take seconds.
+        let deadline = Instant::now() + Duration::from_secs(30);
         while app.sample.as_ref().unwrap().loading.is_some() {
             draw(&ctx, &mut app, vec![]);
-            assert!(Instant::now() < deadline);
-            std::thread::sleep(Duration::from_millis(5));
+            if app.sample.as_ref().unwrap().loading.is_some() {
+                assert!(
+                    Instant::now() < deadline,
+                    "sample did not load ({locale:?})"
+                );
+                std::thread::sleep(Duration::from_millis(25));
+            }
         }
         let selected = |app: &App| {
             let story = app.sample.as_ref().unwrap().story.as_ref().unwrap();

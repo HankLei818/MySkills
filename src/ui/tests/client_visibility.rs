@@ -9,7 +9,7 @@ fn fixture() -> Result<Harness> {
     ds.status["readable"]["logs|Codex"] = json!(["log"]);
     let alpha = ds.skills.iter_mut().find(|s| s["slug"] == "alpha").unwrap();
     alpha["locations"] = json!([{
-        "agent":"Codex", "scope":"个人", "path":h.app.db.home.join(".codex/skills/alpha"),
+        "agent":"Codex", "scope":"个人", "path":h.app.db.home.join(".codex").join("skills").join("alpha"),
         "entryName":"Skill.MD", "link":false
     }]);
     ds.sessions = vec![json!({
@@ -50,7 +50,10 @@ fn click_modal(h: &mut Harness, label: &str) {
 #[test]
 fn visible_directory_uses_the_indexed_entry_name_and_does_not_claim_a_load() -> Result<()> {
     let mut h = fixture()?;
-    let folder = PathBuf::from("~").join(".codex/skills/alpha");
+    let folder = PathBuf::from("~")
+        .join(".codex")
+        .join("skills")
+        .join("alpha");
     for size in [vec2(960., 660.), vec2(1360., 868.)] {
         h.size = size;
         h.app.switch_theme(&h.ctx);
