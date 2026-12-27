@@ -132,7 +132,7 @@ pub(crate) fn invalidate_scans(db: &Connection) -> Result<()> {
     let next = revision(db)?.checked_add(1).context("读取范围版本已超限")?;
     write_meta(db, "scan_revision", &json!(next))
 }
-fn check_scope(db: &Connection, expected: &Value, version: u64) -> Result<()> {
+pub(crate) fn check_scope(db: &Connection, expected: &Value, version: u64) -> Result<()> {
     ensure!(
         revision(db)? == version && &read_config(db)? == expected,
         "读取范围或索引已在其他窗口变化，请重新核对后再试"
@@ -487,7 +487,10 @@ impl Store {
         tx.execute("delete from logs", [])?;
         tx.execute("DELETE FROM meta WHERE key='replay_position'", [])?;
         crate::recovery::remember_references(&tx, &[])?;
-        tx.execute("delete from meta where key in ('catalog','last')", [])?;
+        tx.execute(
+            "delete from meta where key in ('catalog','last','cleanup_rechecks')",
+            [],
+        )?;
         write_meta(&tx, "setup", &json!("cleared"))?;
         tx.commit()?;
         Ok(())
@@ -757,6 +760,12 @@ impl Store {
             }
         }
         status["inventory"] = json!(at);
+        Self::publish_catalog(tx, skills, at)
+    }
+
+    // A check of one installation updates the index without advancing the
+    // timestamp or the coverage of the last full inventory.
+    pub(crate) fn publish_catalog(tx: &Connection, skills: &[Value], at: i64) -> Result<()> {
         crate::recovery::remember_references(tx, skills)?;
         crate::identity::record(tx, skills)?;
         for s in skills.iter() {

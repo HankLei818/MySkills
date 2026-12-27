@@ -3,7 +3,7 @@
 //! again before writing, and never use a snapshot-supplied path for deletion.
 use crate::{
     catalog::{self, linked_meta, name, text},
-    store::{Store, now},
+    store::{Progress, Store, now},
 };
 use anyhow::{Context, Result, bail, ensure};
 use rusqlite::{Connection, params};
@@ -13,10 +13,12 @@ use std::{
     collections::HashSet,
     fs, io,
     path::{Component, Path, PathBuf},
+    sync::atomic::Ordering,
 };
 use walkdir::WalkDir;
 
 pub mod impact;
+pub mod recheck;
 mod references;
 pub use references::ReferenceReport;
 pub(crate) use references::remember_references;
@@ -36,6 +38,8 @@ pub struct Target {
     // The grant is scoped to this preview and the exact, displayed aliases.
     approved: Vec<PathBuf>,
     stamp: V,
+    location: V,
+    parent_identity: String,
     peers: Vec<PathBuf>,
 }
 
@@ -68,8 +72,7 @@ impl Target {
                 "此处权限或指向不明，请检查来源并重扫。实体已保留"
             );
             self.references.verify()?;
-            allowed_parent(db, &self.path, &self.agent)?;
-            ensure!(stamp(&self.path)? == self.stamp, "实体已变化，请重新核对");
+            verify_target(db, self)?;
             Ok(())
         })();
         self.problem = check.err().map(|e| e.to_string()).unwrap_or_default();
@@ -92,6 +95,26 @@ impl Target {
 pub struct Batch {
     pub done: usize,
     pub skipped: Vec<String>,
+    /// Only successfully moved and verified items, in operation order.
+    pub receipts: Vec<V>,
+    pub cancelled: bool,
+}
+
+// A batch can be cancelled until its first write. Thereafter finish the
+// batch and return every receipt, including when a late stop is requested.
+fn begin_commit(p: &Progress) -> bool {
+    if p.committing.load(Ordering::Acquire) {
+        return true;
+    }
+    if !p.running() {
+        return false;
+    }
+    p.committing.store(true, Ordering::Release);
+    if p.stop.load(Ordering::Acquire) {
+        p.committing.store(false, Ordering::Release);
+        return false;
+    }
+    true
 }
 
 fn locs(s: &V) -> &[V] {
@@ -237,7 +260,7 @@ fn stamp(path: &Path) -> Result<V> {
     Ok(json!({"identity":identity,"tree":tree,"version":version}))
 }
 
-fn eligible(db: &Store, skill: &V, l: &V, path: &Path) -> Result<V> {
+fn eligible(db: &Store, version: &V, l: &V, path: &Path) -> Result<V> {
     ensure!(
         matches!(text(&l["scope"]), "个人" | "草稿"),
         "{}来源受保护",
@@ -247,6 +270,14 @@ fn eligible(db: &Store, skill: &V, l: &V, path: &Path) -> Result<V> {
     let agent = text(&l["agent"]);
     ensure!((agent == "草稿") == (l["scope"] == "草稿"), "来源已改变");
     allowed_parent(db, path, agent)?;
+    if l["broken"] != true {
+        let target = Path::new(text(&l["target"]));
+        ensure!(
+            path.canonicalize()? == target
+                && l["targetIdentity"] == crate::manage::package_identity(target)?,
+            "位置已替换或内容已改变"
+        );
+    }
     let state = stamp(path)?;
     if state["raw"].is_string() {
         ensure!(agent != "草稿" && l["link"] == true, "链接类型已更改");
@@ -266,12 +297,44 @@ fn eligible(db: &Store, skill: &V, l: &V, path: &Path) -> Result<V> {
             l["link"] != true && l["broken"] != true && path == Path::new(text(&l["target"])),
             "位置或链接类型已改变"
         );
-        ensure!(
-            state["version"] == skill["version"],
-            "文件内容已改变，请重新扫描"
-        );
+        ensure!(&state["version"] == version, "文件内容已改变，请重新扫描");
     }
     Ok(state)
+}
+
+fn parent_identity(path: &Path) -> Result<String> {
+    crate::manage::package_identity(path.parent().context("位置无父目录")?)
+}
+
+// The recorded path alone cannot identify a directory recreated in place.
+// Revalidate both the leaf (including a repaired link) and its destination.
+fn verify_target(db: &Store, t: &Target) -> Result<()> {
+    ensure!(
+        db.setup_state()? != "restored" && crate::manage::scoped(db, &db.config()?, &t.location),
+        "来源已停用，保留原位置"
+    );
+    let expected_id = if t.broken {
+        text(&t.location["path"])
+    } else {
+        text(&t.location["target"])
+    };
+    ensure!(
+        t.id == catalog::key(expected_id)
+            && t.path == Path::new(text(&t.location["path"]))
+            && t.agent == text(&t.location["agent"])
+            && t.broken == (t.location["broken"] == true),
+        "位置或链接类型已改变"
+    );
+    allowed_parent(db, &t.path, &t.agent)?;
+    ensure!(
+        parent_identity(&t.path)? == t.parent_identity,
+        "父目录已更改或指向其他位置"
+    );
+    ensure!(
+        eligible(db, &t.stamp["version"], &t.location, &t.path)? == t.stamp,
+        "位置已替换或内容已改变"
+    );
+    Ok(())
 }
 
 fn peer_paths(skills: &[V], slug: &str, version: &V) -> Vec<PathBuf> {
@@ -288,21 +351,27 @@ fn peer_paths(skills: &[V], slug: &str, version: &V) -> Vec<PathBuf> {
 pub fn preview(db: &Store, skills: &[V], ids: &[String]) -> Vec<Target> {
     let ids = ids.iter().map(String::as_str).collect::<HashSet<_>>();
     let mut rows = vec![];
-    let index = references::Index::read(db, skills);
+    let index = (|| -> Result<references::Index> {
+        ensure!(db.setup_state()? != "restored", "来源已停用，保留原位置");
+        references::Index::read(db, skills)
+    })();
     for skill in skills.iter().filter(|s| ids.contains(text(&s["id"]))) {
         let slug = text(&skill["slug"]);
         for l in locs(skill) {
             let path = PathBuf::from(text(&l["path"]));
             let agent = text(&l["agent"]);
             let mut stamp = V::Null;
+            let mut parent = String::new();
             let mut references = ReferenceReport::default();
             let check = (|| -> Result<()> {
                 let index = index.as_ref().map_err(|e| anyhow::anyhow!("{e}"))?;
                 ensure!(
-                    references::selected(db, &index.config, l, &path),
+                    references::selected(db, &index.config, l, &path)
+                        && crate::manage::scoped(db, &index.config, l),
                     "来源已停用，保留原位置"
                 );
-                stamp = eligible(db, skill, l, &path)?;
+                stamp = eligible(db, &skill["version"], l, &path)?;
+                parent = parent_identity(&path)?;
                 if !stamp["raw"].is_string() {
                     references = index.report(db, &path, &[]);
                     references.verify()?;
@@ -348,6 +417,8 @@ pub fn preview(db: &Store, skills: &[V], ids: &[String]) -> Vec<Target> {
                 references,
                 approved: vec![],
                 stamp,
+                location: l.clone(),
+                parent_identity: parent,
                 peers,
             })
         }
@@ -365,8 +436,13 @@ struct Inventory {
 }
 
 fn references(db: &Store) -> Result<Inventory> {
+    references_with_progress(db, &Progress::default())
+}
+
+fn references_with_progress(db: &Store, p: &Progress) -> Result<Inventory> {
     let conf = db.config()?;
     let (skills, errors) = catalog::scan(&db.home, &db.data, &conf);
+    ensure!(begin_commit(p), "操作已取消");
     // A reference discovered during a failed removal also needs to survive
     // narrowing the scope before the next regular inventory.
     let mut conn = db.db()?;
@@ -540,25 +616,31 @@ fn storage(db: &Store, item: &V) -> Result<PathBuf> {
     Ok(parent.join(id).join(name(path)))
 }
 
-fn transfer(db: &Store, conn: &Connection, t: &Target, install: Option<&str>) -> Result<()> {
+fn transfer(db: &Store, conn: &Connection, t: &Target, install: Option<&str>) -> Result<V> {
     let id = uid();
     let root = db.data.join("recovery");
     dir(&db.data)?;
     ensure_dir(&root)?;
     fs::create_dir(root.join(&id))?;
-    let rec = json!({"op":id,"slug":t.slug,"path":t.path,"agent":t.agent,"stamp":t.stamp,
+    let mut rec = json!({"op":id,"slug":t.slug,"path":t.path,"agent":t.agent,"stamp":t.stamp,
+        "parentIdentity":t.parent_identity,"targetIdentity":t.location["targetIdentity"],"target":t.location["target"],
         "action":t.action,"time":now(),"item":t.id,"state":"saved","installOp":install,"broken":t.broken,
         "redundant":install.is_none() && t.confirmed_redundant && t.other_copies()>0 && !t.is_link()});
+    if install.is_none() {
+        rec["check"] = json!({"state":"pending"});
+    }
     let dest = storage(db, &rec)?;
     // Journal first. On interruption only receipts with an actual payload
     // appear in the recovery bin. The destination was reserved exclusively.
-    conn.execute(
+    if let Err(error) = conn.execute(
         "INSERT INTO recovery_receipts VALUES (?,?)",
         params![id, rec.to_string()],
-    )?;
+    ) {
+        let _ = fs::remove_dir(root.join(&id));
+        return Err(error.into());
+    }
     let moved = (|| -> Result<()> {
-        allowed_parent(db, &t.path, &t.agent)?;
-        ensure!(stamp(&t.path)? == t.stamp, "位置已替换或内容已改变");
+        verify_target(db, t)?;
         move_new(&t.path, &dest).context("移入失败，需位于同一磁盘且有写权限")?;
         Ok(())
     })();
@@ -571,11 +653,20 @@ fn transfer(db: &Store, conn: &Connection, t: &Target, install: Option<&str>) ->
         stamp(&dest)? == t.stamp,
         "移动后核验有差异，已保留恢复区副本，请手动核对"
     );
-    Ok(())
+    Ok(rec)
 }
 
 pub fn remove(db: &Store, targets: &[Target]) -> Result<Batch> {
+    remove_with_progress(db, targets, &Progress::default())
+}
+
+pub fn remove_with_progress(db: &Store, targets: &[Target], p: &Progress) -> Result<Batch> {
     let mut result = Batch::default();
+    p.total.store(targets.len(), Ordering::Release);
+    if !p.running() {
+        result.cancelled = true;
+        return Ok(result);
+    }
     let selected = targets
         .iter()
         .filter(|t| t.allowed())
@@ -584,29 +675,17 @@ pub fn remove(db: &Store, targets: &[Target]) -> Result<Batch> {
     let current = targets
         .iter()
         .any(|t| t.allowed() && !t.is_link())
-        .then(|| references(db));
+        .then(|| references_with_progress(db, p));
+    if !begin_commit(p) {
+        result.cancelled = true;
+        return Ok(result);
+    }
     let conn = connect(db)?;
     for t in targets {
-        let action = (|| -> Result<()> {
+        let action = (|| -> Result<V> {
             ensure!(t.allowed(), "{}", t.problem);
             ensure!(!removes_group(t, &selected), "同组全选，请至少保留一份");
-            if t.is_link() {
-                ensure!(
-                    crate::access::enabled(&db.config()?, &format!("skills|{}", t.agent)),
-                    "来源已停用，保留原位置"
-                );
-                let raw = Path::new(text(&t.stamp["raw"]));
-                let resolved = t.path.canonicalize();
-                let still_missing = resolved
-                    .as_ref()
-                    .is_err_and(|e| e.kind() == io::ErrorKind::NotFound);
-                ensure!(
-                    (still_missing && catalog::key(&t.path.to_string_lossy()) == t.id)
-                        || (resolved.is_ok_and(|p| catalog::key(&p.to_string_lossy()) == t.id)
-                            && t.path.read_link()? == raw),
-                    "链接状态或目标已改变"
-                );
-            } else {
+            if !t.is_link() {
                 let inventory = current
                     .as_ref()
                     .context("缺少安装记录")?
@@ -632,12 +711,14 @@ pub fn remove(db: &Store, targets: &[Target]) -> Result<Batch> {
             transfer(db, &conn, t, None)
         })();
         match action {
-            Ok(()) => result.done += 1,
+            Ok(receipt) => result.receipts.push(receipt),
             Err(e) => result
                 .skipped
                 .push(format!("{} / {} · {e}", t.agent, t.slug)),
         }
+        p.done.fetch_add(1, Ordering::Release);
     }
+    result.done = result.receipts.len();
     Ok(result)
 }
 
@@ -724,7 +805,7 @@ pub fn entries(db: &Store) -> Result<Vec<V>> {
     Ok(out)
 }
 
-fn check_saved(db: &Store, conn: &Connection, item: &V) -> Result<PathBuf> {
+fn verify_record(conn: &Connection, item: &V) -> Result<()> {
     ensure!(
         item["historical"] != true,
         "迁入的恢复记录只供查阅，请在原工作台核对"
@@ -738,6 +819,11 @@ fn check_saved(db: &Store, conn: &Connection, item: &V) -> Result<PathBuf> {
         item["state"] == "saved" && serde_json::from_str::<V>(&raw)? == *item,
         "记录已更新，请刷新后重试"
     );
+    Ok(())
+}
+
+fn check_saved(db: &Store, conn: &Connection, item: &V) -> Result<PathBuf> {
+    verify_record(conn, item)?;
     let path = storage(db, item)?;
     ensure!(
         stamp(&path)? == item["stamp"],
@@ -746,11 +832,10 @@ fn check_saved(db: &Store, conn: &Connection, item: &V) -> Result<PathBuf> {
     Ok(path)
 }
 
-fn close_record(conn: &Connection, item: &V, state: &str, saved: &Path) -> Result<()> {
+fn close_record(tx: rusqlite::Transaction<'_>, item: &V, state: &str, saved: &Path) -> Result<()> {
     let mut rec = item.clone();
     rec["state"] = json!(state);
     rec["finished"] = json!(now());
-    let tx = conn.unchecked_transaction()?;
     // Undoing an install deactivates its original receipt. Only an exact
     // in-place restore of that same snapshot may enable future upgrades.
     if state == "restored"
@@ -789,8 +874,46 @@ fn close_record(conn: &Connection, item: &V, state: &str, saved: &Path) -> Resul
 }
 
 pub fn restore(db: &Store, item: &V, as_draft: bool) -> Result<()> {
-    let conn = connect(db)?;
-    let saved = check_saved(db, &conn, item)?;
+    restore_with_progress(db, item, as_draft, &Progress::default())
+}
+
+// A verification may finish while the worker is paused. Do not hold a write
+// lock during that wait. Hold it from the final receipt check through close.
+fn start_change<'a>(
+    db: &Store,
+    conn: &'a mut Connection,
+    item: &V,
+    p: &Progress,
+) -> Result<(rusqlite::Transaction<'a>, PathBuf)> {
+    p.total.fetch_max(1, Ordering::Release);
+    ensure!(
+        p.committing.load(Ordering::Acquire) || p.running(),
+        "操作已取消"
+    );
+    let saved = check_saved(db, conn, item)?;
+    ensure!(begin_commit(p), "操作已取消");
+    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    verify_record(&tx, item)?;
+    ensure!(
+        storage(db, item)? == saved && stamp(&saved)? == item["stamp"],
+        "恢复区内容发生改变，保留现场"
+    );
+    Ok((tx, saved))
+}
+
+pub fn restore_with_progress(db: &Store, item: &V, as_draft: bool, p: &Progress) -> Result<()> {
+    let mut conn = db.db()?;
+    let (tx, saved) = start_change(db, &mut conn, item, p)?;
+    let config = crate::store::read_config(&tx)?;
+    ensure!(
+        crate::store::meta(&tx, "setup", V::Null)? != "restored"
+            && if as_draft {
+                crate::access::enabled(&config, "skills|草稿")
+            } else {
+                crate::manage::scoped(db, &config, item)
+            },
+        "来源已停用，保留原位置"
+    );
     let original = PathBuf::from(text(&item["path"]));
     let dest = if as_draft {
         ensure!(item["stamp"]["raw"].is_null(), "链接不能作为草稿恢复");
@@ -801,13 +924,32 @@ pub fn restore(db: &Store, item: &V, as_draft: bool) -> Result<()> {
         tmp.join(name(&saved))
     } else {
         allowed_parent(db, &original, text(&item["agent"]))?;
+        if let Some(identity) = item.get("parentIdentity") {
+            ensure!(
+                identity == &parent_identity(&original)?,
+                "父目录已更改或指向其他位置"
+            );
+        }
         if let Some(raw) = item["stamp"]["raw"].as_str() {
             // Resolve relative links from their eventual installation, never
             // from the recovery folder. A broken link must not silently grant
             // access to a new target that appeared after it was removed.
             let target = original.parent().context("链接位置无效")?.join(raw);
             let expected = match target.canonicalize() {
-                Ok(p) => catalog::key(&p.to_string_lossy()),
+                Ok(p) => {
+                    ensure!(
+                        item["broken"] != true
+                            && item["item"] == catalog::key(&p.to_string_lossy()),
+                        "链接目标已改变，已保留恢复区副本"
+                    );
+                    if let Some(identity) = item.get("targetIdentity") {
+                        ensure!(
+                            identity == &crate::manage::package_identity(&p)?,
+                            "链接目标已改变，已保留恢复区副本"
+                        );
+                    }
+                    catalog::key(&p.to_string_lossy())
+                }
                 Err(e) if e.kind() == io::ErrorKind::NotFound => {
                     catalog::key(&original.to_string_lossy())
                 }
@@ -820,16 +962,22 @@ pub fn restore(db: &Store, item: &V, as_draft: bool) -> Result<()> {
     move_new(&saved, &dest).context("无法还原，原位置可能被占用或不可写，未覆盖")?;
     ensure!(stamp(&dest)? == item["stamp"], "已移回，内容需要重新检查");
     close_record(
-        &conn,
+        tx,
         item,
         if as_draft { "draft" } else { "restored" },
         &saved,
-    )
+    )?;
+    p.done.fetch_add(1, Ordering::Release);
+    Ok(())
 }
 
 pub fn purge(db: &Store, item: &V) -> Result<()> {
-    let conn = connect(db)?;
-    let path = check_saved(db, &conn, item)?;
+    purge_with_progress(db, item, &Progress::default())
+}
+
+pub fn purge_with_progress(db: &Store, item: &V, p: &Progress) -> Result<()> {
+    let mut conn = db.db()?;
+    let (tx, path) = start_change(db, &mut conn, item, p)?;
     if item["stamp"]["raw"].is_string() {
         #[cfg(windows)]
         {
@@ -845,5 +993,7 @@ pub fn purge(db: &Store, item: &V) -> Result<()> {
     } else {
         fs::remove_dir_all(&path)?;
     }
-    close_record(&conn, item, "purged", &path)
+    close_record(tx, item, "purged", &path)?;
+    p.done.fetch_add(1, Ordering::Release);
+    Ok(())
 }

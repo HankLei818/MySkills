@@ -14,6 +14,7 @@ use std::sync::mpsc::TryRecvError;
 use myskills::store::now;
 mod coverage;
 mod matrix;
+mod rechecks;
 const NAMES: [&str; 4] = ["断链", "相同副本", "同名异版", "长期未见"];
 const HINTS: [&str; 5] = [
     "只解除失效链接，保留目标文件和其他正常位置。",
@@ -22,7 +23,7 @@ const HINTS: [&str; 5] = [
     "建议先归档，原文件不变。可从「已归档」随时恢复。",
     "取消保留后，建议会回到原分类。",
 ];
-type History = Result<(Vec<V>, HashSet<String>)>;
+type History = Result<(Vec<V>, HashSet<String>, Result<Vec<V>>)>;
 
 #[derive(Default)]
 pub(super) struct CleanupUi {
@@ -40,6 +41,7 @@ pub(super) struct CleanupUi {
     kept: HashSet<String>,
     selected: HashSet<String>,
     bin: Vec<V>,
+    reviews: Vec<V>,
     modal: Option<Overlay>,
     pending: Option<Receiver<Batch>>,
     results: Option<Batch>,
@@ -54,6 +56,7 @@ struct Group {
 }
 enum Overlay {
     Coverage(usize),
+    Register(rechecks::Picker),
     Preparing(Receiver<Vec<Target>>, Option<HashSet<PathBuf>>),
     Positions(Vec<Target>, HashSet<PathBuf>),
     Confirm {
@@ -77,7 +80,10 @@ impl CleanupUi {
     pub(super) fn invalidate(&mut self) {
         self.loaded = false;
         self.assessments.clear();
-        if matches!(self.modal, Some(Overlay::Coverage(_))) {
+        if matches!(
+            self.modal,
+            Some(Overlay::Coverage(_) | Overlay::Register(_))
+        ) {
             self.modal = None;
         }
         self.matrix.invalidate();
@@ -93,17 +99,27 @@ impl CleanupUi {
             let db = db.clone();
             self.history = Some(rx);
             std::thread::spawn(move || {
-                let _ =
-                    tx.send(recovery::entries(&db).and_then(|bin| Ok((bin, recovery::kept(&db)?))));
+                let _ = tx.send(recovery::entries(&db).and_then(|bin| {
+                    let reviews = recovery::recheck::with_entries(&db, &bin);
+                    Ok((bin, recovery::kept(&db)?, reviews))
+                }));
             });
         }
         let Some(rx) = &self.history else { return };
         match rx.try_recv() {
-            Ok(Ok((bin, kept))) => {
+            Ok(Ok((bin, kept, reviews))) => {
                 self.bin = bin;
                 self.kept = kept;
+                self.reviews = reviews.unwrap_or_else(|e| {
+                    self.error = e.to_string();
+                    vec![]
+                });
             }
-            Ok(Err(e)) => self.error = e.to_string(),
+            Ok(Err(e)) => {
+                self.bin.clear();
+                self.reviews.clear();
+                self.error = e.to_string();
+            }
             Err(TryRecvError::Empty) => {
                 ctx.request_repaint_after(Duration::from_millis(50));
                 return;
@@ -297,7 +313,7 @@ fn manage_pages(ui: &mut Ui, page: &mut usize, n: usize) {
 impl App {
     pub(super) fn show_cleanup(&mut self, tab: usize) {
         self.go(Page::Clean);
-        self.nav.tab = tab.min(4);
+        self.nav.tab = tab.min(5);
         self.cleanup.show_unknown = false;
         self.cleanup.query.clear();
         self.cleanup.selected.clear();
@@ -326,7 +342,17 @@ impl App {
         if self.task.is_none()
             && let Some(rx) = self.cleanup.pending.take()
         {
-            self.cleanup.results = rx.try_recv().ok()
+            self.cleanup.results = rx.try_recv().ok().filter(|r| !r.cancelled);
+            if !bin
+                && self
+                    .cleanup
+                    .results
+                    .as_ref()
+                    .is_some_and(|r| !r.receipts.is_empty())
+            {
+                self.go(Page::Bin);
+                return;
+            }
         }
         page_header(ui, |ui| {
             heading(
@@ -340,11 +366,7 @@ impl App {
             );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if bin {
-                    if self
-                        .cleanup
-                        .bin
-                        .iter()
-                        .any(|item| item["historical"] != true)
+                    if self.cleanup.bin.iter().any(rechecks::actionable)
                         && self.cleanup.history.is_none()
                     {
                         ui.add_enabled_ui(self.task.is_none(), |ui| {
@@ -360,7 +382,7 @@ impl App {
                                     self.cleanup
                                         .bin
                                         .iter()
-                                        .filter(|item| item["historical"] != true)
+                                        .filter(|item| rechecks::actionable(item))
                                         .cloned()
                                         .collect(),
                                 ),
@@ -413,7 +435,8 @@ impl App {
         self.feedback(ui);
         if let Some(outcome) = &self.cleanup.results {
             let mut dismiss = false;
-            ui.horizontal(|ui| {
+            let mut review = false;
+            ui.horizontal_wrapped(|ui| {
                 ui.colored_label(
                     if outcome.skipped.is_empty() {
                         pal().accent
@@ -421,7 +444,7 @@ impl App {
                         pal().warn
                     },
                     msg!(
-                        "已移入 {} 项    跳过 {} 项",
+                        "成功 {} 项    跳过 {} 项",
                         outcome.done,
                         outcome.skipped.len()
                     ),
@@ -429,14 +452,19 @@ impl App {
                 if !outcome.skipped.is_empty() && link(ui, tr("复制原因")) {
                     ui.ctx().copy_text(outcome.skipped.join("\n"))
                 }
+                review = !outcome.receipts.is_empty() && link(ui, tr("查看复查记录"));
                 dismiss = link(ui, tr("收起"))
             });
             if let Some(error) = outcome.skipped.first() {
                 ui.add(Label::new(RichText::new(error).size(13.).color(pal().warn)).truncate())
                     .on_hover_text(outcome.skipped.join("\n"));
             }
-            if dismiss {
+            if dismiss || review {
                 self.cleanup.results = None;
+            }
+            if review {
+                self.show_cleanup(5);
+                return;
             }
         }
         if self.cleanup.history.is_some() {
@@ -472,8 +500,22 @@ impl App {
                 self.cleanup.selected.clear();
                 self.cleanup.page = 0;
             }
+            if tab(
+                ui,
+                &msg!("复查记录  {}", self.cleanup.reviews.len()),
+                self.nav.tab == 5,
+            ) {
+                self.nav.tab = 5;
+                self.cleanup.selected.clear();
+                self.cleanup.page = 0;
+                self.cleanup.query.clear();
+            }
         });
         ui.add_space(9.);
+        if self.nav.tab == 5 {
+            self.recheck_rows(ui);
+            return;
+        }
         let current = self.nav.tab.min(4);
         if current == 3 {
             if let Some(task) = &self.task {
@@ -547,6 +589,7 @@ impl App {
         let mut keep: Option<Vec<String>> = None;
         let mut unkeep = None;
         let mut preview = None;
+        let mut register = None;
         let mut compare = None;
         let mut coverage = None;
         let mut open = None;
@@ -636,18 +679,19 @@ impl App {
             });
             return;
         }
+        let row_height = if current <= 2 { 82. } else { 56. };
         ScrollArea::vertical()
             .id_salt(("clean", current, start, &needle))
             .max_height((ui.available_height() - 42.).max(72.))
             .auto_shrink([false; 2])
-            .show_rows(ui, 56., page.len(), |ui, range| {
+            .show_rows(ui, row_height, page.len(), |ui, range| {
                 for row in range {
                     let (kind, g) = page[row];
                     let s = &ds.skills[g.items[0]];
                     let id = text(&s["id"]);
                     ui.push_id(&g.id, |ui| {
                         ui.allocate_ui_with_layout(
-                            vec2(ui.available_width(), 56.),
+                            vec2(ui.available_width(), row_height),
                             Layout::left_to_right(Align::Center),
                             |ui| {
                                 if current <= 1 {
@@ -699,7 +743,7 @@ impl App {
                                 };
                                 let width = (ui.available_width() - actions).max(100.);
                                 ui.allocate_ui_with_layout(
-                                    vec2(width, 42.),
+                                    vec2(width, row_height - 14.),
                                     Layout::top_down(Align::Min),
                                     |ui| {
                                         ui.spacing_mut().item_spacing.y = 3.;
@@ -721,6 +765,33 @@ impl App {
                                             .truncate(),
                                         )
                                         .on_hover_text(format!("{}\n{detail}", g.detail));
+                                        if current <= 2
+                                            && g.items.iter().any(|&i| {
+                                                list(&self.data.skills[i]["locations"]).iter().any(
+                                                    |loc| {
+                                                        recovery::recheck::supported(&self.db, loc)
+                                                            && loc["blocked"] != true
+                                                            && (loc["broken"] == true)
+                                                                == (kind == 0)
+                                                    },
+                                                )
+                                            })
+                                            && ui
+                                                .add_enabled(
+                                                    allow,
+                                                    Button::new(
+                                                        RichText::new(tr("标记为待复查"))
+                                                            .size(13.)
+                                                            .color(pal().accent),
+                                                    )
+                                                    .frame(false)
+                                                    .truncate(),
+                                                )
+                                                .on_hover_text(tr("只登记所选位置，不移动文件。"))
+                                                .clicked()
+                                        {
+                                            register = Some((kind, g.items.clone()));
+                                        }
                                     },
                                 );
                                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -829,6 +900,9 @@ impl App {
             self.nav.id = id;
             self.nav.tab = tab;
         }
+        if let Some((kind, items)) = register {
+            self.choose_original(kind, &items);
+        }
         if let Some(i) = coverage {
             self.cleanup.modal = Some(Overlay::Coverage(i));
         }
@@ -863,25 +937,27 @@ impl App {
         );
         ui.add_space(8.);
         let mut choice = None;
+        let mut review = None;
+        let mut rescan = false;
         ScrollArea::vertical()
             .id_salt("recovery-items")
             .auto_shrink([false; 2])
-            .show_rows(ui, 78., self.cleanup.bin.len(), |ui, range| {
+            .show_rows(ui, 110., self.cleanup.bin.len(), |ui, range| {
                 for i in range {
                     let item = &self.cleanup.bin[i];
                     let slug = text(&item["slug"]);
                     ui.push_id(text(&item["op"]), |ui| {
                         ui.allocate_ui_with_layout(
-                            vec2(ui.available_width(), 77.),
+                            vec2(ui.available_width(), 109.),
                             Layout::left_to_right(Align::Center),
                             |ui| {
                                 let (rect, _) =
                                     ui.allocate_exact_size(vec2(34., 34.), Sense::hover());
                                 tile(ui.painter(), rect, slug);
                                 let path = display_path(&self.db, text(&item["path"]));
-                                let w = ui.available_width() - 197.;
+                                let w = (ui.available_width() - 278.).max(160.);
                                 ui.allocate_ui_with_layout(
-                                    vec2(w, 68.),
+                                    vec2(w, 100.),
                                     Layout::top_down(Align::Min),
                                     |ui| {
                                         ui.spacing_mut().item_spacing.y = 3.;
@@ -894,20 +970,55 @@ impl App {
                                             .truncate(),
                                         )
                                         .on_hover_text(path);
-                                        muted(
-                                            ui,
-                                            format!(
-                                                "{}  ·  {}  ·  {}",
-                                                text(&item["agent"]),
-                                                text(&item["action"]),
-                                                shown(&item["time"])
-                                            ),
+                                        let meta = format!(
+                                            "{}  ·  {}  ·  {}",
+                                            tr(text(&item["agent"])),
+                                            tr(text(&item["action"])),
+                                            shown(&item["time"])
                                         );
+                                        ui.add(
+                                            Label::new(
+                                                RichText::new(&meta).size(13.).color(pal().muted),
+                                            )
+                                            .truncate(),
+                                        )
+                                        .on_hover_text(meta);
+                                        if item["historical"] != true && item["check"].is_object() {
+                                            ui.horizontal(|ui| {
+                                                rechecks::status(ui, item);
+                                                if rechecks::can_run(item)
+                                                    && ui
+                                                        .add_enabled_ui(self.task.is_none(), |ui| {
+                                                            link(ui, tr("复查原位置"))
+                                                        })
+                                                        .inner
+                                                {
+                                                    review = Some(item.clone());
+                                                }
+                                            });
+                                        }
                                     },
                                 );
                                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                     if item["historical"] == true {
                                         muted(ui, tr("恢复前记录 · 只读"));
+                                        return;
+                                    }
+                                    if !rechecks::actionable(item) {
+                                        if item["stamp"]["raw"].is_null()
+                                            && ui
+                                                .add_enabled_ui(self.task.is_none(), |ui| {
+                                                    outline(ui, tr("恢复到草稿"))
+                                                })
+                                                .inner
+                                        {
+                                            choice = Some((item.clone(), Operation::Draft));
+                                        }
+                                        rescan |= ui
+                                            .add_enabled_ui(self.task.is_none(), |ui| {
+                                                link(ui, tr("重新扫描"))
+                                            })
+                                            .inner;
                                         return;
                                     }
                                     ui.add_enabled_ui(self.task.is_none(), |ui| {
@@ -939,6 +1050,11 @@ impl App {
                     );
                 }
             });
+        if let Some(item) = review {
+            self.run_recheck(item);
+        } else if rescan {
+            self.scan();
+        }
         if let Some((item, operation)) = choice {
             self.cleanup.modal = Some(Overlay::Confirm {
                 item,
@@ -1001,6 +1117,9 @@ impl App {
                     ui.set_max_height(ctx.screen_rect().height() - 46.);
                 }
                 match &mut overlay {
+                    Overlay::Register(picker) => {
+                        (execute, cancel) = picker.show(ui, &self.db, &self.data);
+                    }
                     Overlay::Coverage(index) => {
                         cancel = self.coverage_details(ui, *index);
                     }
@@ -1045,6 +1164,9 @@ impl App {
         }
         match overlay {
             Overlay::Preparing(..) | Overlay::Coverage(_) => (),
+            Overlay::Register(picker) => {
+                self.register_original(picker);
+            }
             Overlay::Positions(rows, selected) => {
                 let targets = rows
                     .into_iter()
@@ -1054,16 +1176,22 @@ impl App {
                 self.cleanup.pending = Some(rx);
                 self.cleanup.results = None;
                 self.cleanup.selected.clear();
-                self.go(Page::Bin);
-                self.task(tr("移入恢复区并复查"), move |db, _| {
-                    let result = recovery::remove(&db, &targets)?;
+                self.task(tr("移入恢复区"), move |db, p| {
+                    let result = recovery::remove_with_progress(&db, &targets, &p)?;
+                    if result.cancelled {
+                        let _ = tx.send(result);
+                        return Ok(tr("操作已取消").into());
+                    }
                     let msg = msg!(
                         "已移入恢复区 {} 项，跳过 {} 项",
                         result.done,
                         result.skipped.len()
                     );
+                    let moved = result.done > 0;
                     let _ = tx.send(result);
-                    db.inventory()?;
+                    if moved && db.inventory().is_err() {
+                        return Ok(tr("操作已完成，索引刷新失败，请重新扫描").into());
+                    }
                     Ok(msg)
                 });
             }
@@ -1072,24 +1200,35 @@ impl App {
                 operation,
                 accepted,
             } => {
+                let (tx, rx) = channel();
+                self.cleanup.pending = Some(rx);
                 self.cleanup.results = None;
-                self.task(tr("核实恢复区内容"), move |db, _| {
+                self.task(tr("核实恢复区内容"), move |db, p| {
                     if let Some(items) = item.as_array() {
                         let purge = operation == Operation::Purge;
                         anyhow::ensure!(!purge || accepted, "{}", tr("未确认永久删除"));
                         let mut failed = Vec::new();
-                        for entry in items {
+                        p.total.store(items.len(), Ordering::Release);
+                        for (index, entry) in items.iter().enumerate() {
                             let result = if purge {
-                                recovery::purge(&db, entry)
+                                recovery::purge_with_progress(&db, entry, &p)
                             } else {
-                                recovery::restore(&db, entry, false)
+                                recovery::restore_with_progress(&db, entry, false, &p)
                             };
-                            if let Err(error) = result {
-                                failed.push(format!("{} · {error}", text(&entry["slug"])))
+                            if p.stop.load(Ordering::Acquire)
+                                && !p.committing.load(Ordering::Acquire)
+                            {
+                                return Ok(tr("操作已取消").into());
                             }
-                        }
-                        if !purge {
-                            db.inventory()?;
+                            p.done.store(index + 1, Ordering::Release);
+                            if let Err(error) = result {
+                                failed.push(format!(
+                                    "{} · {} · {}",
+                                    text(&entry["slug"]),
+                                    display_path(&db, text(&entry["path"])),
+                                    tr(&error.to_string())
+                                ))
+                            }
                         }
                         let mut msg = msg!(
                             "已{} {} 项",
@@ -1103,15 +1242,31 @@ impl App {
                         if let Some(first) = failed.first() {
                             msg.push_str(&msg!("，跳过 {} 项 · {first}", failed.len(), first));
                         }
+                        let count = items.len() - failed.len();
+                        let _ = tx.send(Batch {
+                            done: count,
+                            skipped: failed,
+                            ..Default::default()
+                        });
+                        if !purge && count > 0 && db.inventory().is_err() {
+                            return Ok(tr("操作已完成，索引刷新失败，请重新扫描").into());
+                        }
                         return Ok(msg);
                     }
                     if operation == Operation::Purge {
                         anyhow::ensure!(accepted, "{}", tr("未确认永久删除"));
-                        recovery::purge(&db, &item)?;
+                        recovery::purge_with_progress(&db, &item, &p)?;
                         Ok(tr("已从恢复区永久删除").into())
                     } else {
-                        recovery::restore(&db, &item, operation == Operation::Draft)?;
-                        db.inventory()?;
+                        recovery::restore_with_progress(
+                            &db,
+                            &item,
+                            operation == Operation::Draft,
+                            &p,
+                        )?;
+                        if db.inventory().is_err() {
+                            return Ok(tr("操作已完成，索引刷新失败，请重新扫描").into());
+                        }
                         Ok(if operation == Operation::Draft {
                             tr("已恢复到独立草稿")
                         } else {
@@ -1197,11 +1352,13 @@ impl App {
         } else if link_item {
             muted(ui, tr("只还原原始链接。若目标缺失，恢复后仍会显示断链。"));
         } else {
-            ui.radio_value(
-                operation,
-                Operation::Restore,
-                tr("原安装位置　若已占用则停止"),
-            );
+            if rechecks::actionable(item) {
+                ui.radio_value(
+                    operation,
+                    Operation::Restore,
+                    tr("原安装位置　若已占用则停止"),
+                );
+            }
             ui.radio_value(
                 operation,
                 Operation::Draft,

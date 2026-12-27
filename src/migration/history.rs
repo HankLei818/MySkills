@@ -63,6 +63,7 @@ pub(super) fn archive(db: &Connection, data: &Path) -> Result<()> {
         WHERE json_type(data)='object'",
         [],
     )?;
+    db.execute("DELETE FROM meta WHERE key='cleanup_rechecks'", [])?;
     let receipts: bool = db.query_row(
         "SELECT EXISTS(SELECT 1 FROM sqlite_schema
         WHERE type='table' AND name='recovery_receipts')",

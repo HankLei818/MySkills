@@ -1476,6 +1476,7 @@ fn deployment_whole_package_diff_is_shared_by_skill_detail_and_upgrade() -> Resu
     Ok(())
 }
 
+mod cleanup_rechecks;
 mod client_visibility;
 mod idle_coverage;
 mod package_diff;

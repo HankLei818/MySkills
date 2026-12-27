@@ -663,6 +663,40 @@ pub(crate) fn scanned_locations<'a>(
     expected.is_empty()
 }
 
+/// Inspect one entry only. Do not descend into adjacent skills when a link
+/// now leads to a collection instead of a package.
+pub(crate) fn inspect_location(
+    config: &Value,
+    path: &Path,
+    agent: &str,
+    scope: &str,
+    allowed: &Path,
+) -> Option<Value> {
+    let mut tracker = Tracker::new(config, &Value::Null);
+    let mut scan = Scan {
+        allowed: vec![allowed.to_path_buf()],
+        seen: HashSet::new(),
+        rows: BTreeMap::new(),
+        tracker: &mut tracker,
+        purpose: Purpose::Inventory,
+    };
+    scan.visit(
+        &format!("skills|{agent}"),
+        agent,
+        path.to_path_buf(),
+        scope,
+        5,
+        false,
+    );
+    let mut row = scan.rows.into_values().next()?;
+    let loc = &row["locations"][0];
+    if loc["target"] != json!(allowed) || text(&loc["targetIdentity"]).is_empty() {
+        return None;
+    }
+    fill_versions(std::slice::from_mut(&mut row), fingerprint);
+    (!text(&row["version"]).is_empty()).then_some(row)
+}
+
 fn collect_for(
     home: &Path,
     data: &Path,

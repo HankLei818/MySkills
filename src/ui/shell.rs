@@ -841,6 +841,10 @@ impl App {
                                         ProgressBar::new(i as f32 / n as f32).desired_width(112.),
                                     );
                                     ui.label(format!("{i} / {n}"));
+                                    if task.progress.committing.load(Ordering::Acquire) {
+                                        ui.label(tr("正在写入"));
+                                        return;
+                                    }
                                     let paused = task.progress.paused.load(Ordering::Acquire);
                                     if link(ui, if paused { tr("继续") } else { tr("暂停") }) {
                                         task.progress.paused.store(!paused, Ordering::Release)

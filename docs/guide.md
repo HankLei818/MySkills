@@ -114,6 +114,12 @@ The list includes scripts and executable permissions. A change to `scripts/cart.
 
 Open **Cleanup** and check **Coverage details**. If the last scan covered 30 days, 60 days are missing. Widen the range in source settings and scan again. MySkills also checks when it first saw this installation and whether the logs were readable. Items with incomplete evidence have a separate list with no archive action.
 
+### Did a fix work?
+
+If you repaired a broken link yourself, choose **Mark for recheck** in **Cleanup**. Select the original location if there are several. Moving a copy to recovery adds a pending check automatically.
+
+Open **Rechecks** and select **Recheck location**. MySkills verifies that one path. A repaired link must lead to a readable package with the expected name in an enabled location. A missing entry counts as removed only when its parent directory still matches. If something else now occupies the path, inspect it and scan again. Canceling before the save leaves the previous result in place.
+
 ## Improve a skill
 
 1. **Identify a copy.** In **Skill library**, compare locations, linked files and package fingerprints. Inspect the actual files before changes. Archiving hides an item in the workspace. Cleanup can move eligible files to the recovery area.
