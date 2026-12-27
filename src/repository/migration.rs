@@ -1,7 +1,10 @@
 //! The Git selection is separate from the all-or-nothing private snapshot.
 //! This preview reads neither database contents nor skill instructions.
 use super::*;
+mod targets;
 use crate::migration::{SNAPSHOT_DIRS, is_snapshot, snapshot_root};
+pub(super) use targets::missing_scripts;
+pub use targets::targets;
 
 fn available(path: &Path, directory: bool) -> Result<bool> {
     match path.symlink_metadata() {

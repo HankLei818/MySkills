@@ -1536,6 +1536,54 @@ fn deployment_whole_package_diff_is_shared_by_skill_detail_and_upgrade() -> Resu
     Ok(())
 }
 
+#[test]
+fn migration_opens_a_single_target_preview_only_for_an_available_draft() -> Result<()> {
+    use myskills::backup_ui::MigrationAction;
+    let mut h = Harness::new()?;
+    h.size = vec2(960., 660.);
+    let db = h.app.db.clone();
+    fs::create_dir_all(db.home.join(".codex"))?;
+    fs::create_dir_all(db.home.join(".pi/agent"))?;
+    let id = manage::draft(&db, "moving-sample", "test draft", None)?;
+    db.inventory()?;
+    h.app.load(db.load()?);
+    h.app.go(Page::Backup);
+    let original = h
+        .app
+        .data
+        .skills
+        .iter()
+        .find(|skill| skill["slug"] == "alpha")
+        .unwrap();
+    let old = text(&original["id"]).to_owned();
+    h.app.selected = HashSet::from([old.clone()]);
+    for (ids, agent) in [
+        (vec![id.clone(), old.clone()], "Pi"),
+        (vec![old.clone()], "Pi"),
+        (vec![String::from("missing")], "Pi"),
+        (vec![id.clone()], "not-installed"),
+    ] {
+        h.app.handle_migration_action(MigrationAction::Deploy {
+            draft_ids: ids,
+            agent: agent.into(),
+        });
+        assert!(matches!(h.app.dialog, Dialog::None));
+        assert!(h.app.selected.contains(&old));
+    }
+    h.app.handle_migration_action(MigrationAction::Deploy {
+        draft_ids: vec![id.clone()],
+        agent: "Pi".into(),
+    });
+    assert!(matches!(h.app.dialog, Dialog::Install));
+    assert_eq!(h.app.form.name, "Pi");
+    assert_eq!(h.app.selected, HashSet::from([id]));
+    h.wait_visible_label("确认部署 1 项");
+    assert!(!db.home.join(".codex/skills/moving-sample").exists());
+    assert!(!db.home.join(".pi/agent/skills/moving-sample").exists());
+    assert!(h.app.data.changes.is_empty());
+    Ok(())
+}
+
 mod cleanup_rechecks;
 mod client_visibility;
 mod idle_coverage;

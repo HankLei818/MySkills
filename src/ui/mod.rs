@@ -432,6 +432,28 @@ impl App {
                 self.nav.tab = 1;
                 self.snapshots.open = true;
             }
+            MigrationAction::Deploy { draft_ids, agent } => {
+                if self.task.is_some() || self.privacy_busy() {
+                    self.note(tr("请等待当前操作完成"));
+                    return;
+                }
+                let valid_draft = matches!(draft_ids.as_slice(), [id] if !id.is_empty() &&
+                self.data.skills.iter().any(|skill| {
+                    skill["id"] == id.as_str()
+                        && skill["locations"][0]["scope"] == "草稿"
+                        && skill["locations"][0]["blocked"] != true
+                }));
+                if !valid_draft
+                    || !manage::destinations_for(&self.db, &self.data.config)
+                        .contains(&agent.as_str())
+                {
+                    self.note(tr("草稿或目标位置已变化，请重新检查"));
+                    return;
+                }
+                self.selected = draft_ids.into_iter().collect();
+                self.install_dialog();
+                self.form.name = agent;
+            }
         }
     }
     fn load(&mut self, ds: Dataset) {
@@ -1171,6 +1193,7 @@ impl App {
                         }
                     }
                     Page::Backup => {
+                        self.backup.bind_store(&self.db);
                         if self.backup.show(
                             ui,
                             &self.db.data,

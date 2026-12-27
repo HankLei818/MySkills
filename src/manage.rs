@@ -98,7 +98,7 @@ pub fn destinations_for(store: &Store, config: &Value) -> Vec<&'static str> {
         .map(|i| i.0)
         .collect()
 }
-fn location(store: &Store, agent: &str, slug: &str) -> Result<PathBuf> {
+pub(crate) fn location(store: &Store, agent: &str, slug: &str) -> Result<PathBuf> {
     ensure!(safe_slug(slug), "此名称不能作为安装目录");
     ensure!(
         !matches!(agent, "Dia" | "DeepSeek Harness"),

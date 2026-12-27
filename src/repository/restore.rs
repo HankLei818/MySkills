@@ -68,6 +68,7 @@ fn verify(cwd: &Path, r: &Value, request: &Review) -> Result<(Value, BTreeMap<St
         row["key"] = json!(key);
         row["coverage"] = coverage[key].clone();
         row["files"] = json!(entry);
+        row["missingScripts"] = json!(migration::missing_scripts(&files)?);
         row["executable"] = json!(
             entry
                 .iter()
@@ -178,7 +179,8 @@ pub(super) fn apply(cwd: &Path, r: &mut Value, data: &Path, body: &Value) -> Res
         write_package(&tmp.path().join(batch).join(slug), &contents)?;
         items.push(
             json!({"key":key,"slug":slug,"batch":batch,"portableId":row["portableId"],
-            "digest":row["digest"],"path":path,"executable":row["executable"]}),
+            "digest":row["digest"],"path":path,"executable":row["executable"],
+                "files":row["files"],"coverage":row["coverage"],"missingScripts":row["missingScripts"]}),
         );
     }
     // Preflight *all* destinations first, then rely on OS no-replace even if
@@ -194,7 +196,7 @@ pub(super) fn apply(cwd: &Path, r: &mut Value, data: &Path, body: &Value) -> Res
         head(cwd, r)? == info["head"],
         "恢复期间远端已变化，请重新预览"
     );
-    for (i, item) in items.iter().enumerate() {
+    for (i, item) in items.iter_mut().enumerate() {
         ensure!(!linked(&drafts)?, "草稿目录已变化，请重试");
         let batch = field(item, "batch");
         crate::recovery::move_new(&tmp.path().join(batch), &drafts.join(batch)).with_context(
@@ -202,6 +204,8 @@ pub(super) fn apply(cwd: &Path, r: &mut Value, data: &Path, body: &Value) -> Res
         )?;
         let path = Path::new(field(item, "path")).canonicalize()?;
         let id = crate::catalog::key(&path.to_string_lossy());
+        item["id"] = json!(id);
+        item["targetIdentity"] = json!(crate::manage::package_identity(&path).ok());
         let row = &info["rows"][i];
         r["restoredPackages"][&id] =
             json!({"key":item["key"],"portableId":item["portableId"],"coverage":row["coverage"]});

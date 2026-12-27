@@ -5,6 +5,10 @@ use super::*;
 #[derive(Debug, PartialEq, Eq)]
 pub enum MigrationAction {
     Snapshot,
+    Deploy {
+        draft_ids: Vec<String>,
+        agent: String,
+    },
 }
 
 #[derive(Debug, PartialEq, Eq)]

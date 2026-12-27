@@ -48,6 +48,7 @@ impl Review {
         ui: &mut egui::Ui,
         repo: &str,
         request: &mut Option<(&'static str, Value)>,
+        inspector: &mut targets::Inspector,
     ) {
         let rows = list(&self.info["rows"]);
         ui.label(title(ui, tr("确认取回到独立草稿"), 18.));
@@ -133,6 +134,8 @@ impl Review {
             });
         }
         ui.separator();
+        let proposal = inspector.show(ui, rows, Some(&self.mapping));
+        debug_assert!(proposal.is_none(), "draft retrieval cannot deploy");
         if has_labels {
             ui.checkbox(&mut self.metadata, tr("同时给新草稿写入以上分类和标签"));
         }
@@ -148,6 +151,7 @@ impl Review {
                 ));
             }
             if ui.button(tr("返回")).clicked() {
+                inspector.clear();
                 *self = Self::default();
             }
         });
@@ -284,8 +288,9 @@ mod tests {
                     ..Default::default()
                 },
                 |ctx| {
-                    egui::CentralPanel::default()
-                        .show(ctx, |ui| state.show(ui, "id", &mut request));
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        state.show(ui, "id", &mut request, &mut targets::Inspector::default())
+                    });
                 },
             );
             let mut text = String::new();

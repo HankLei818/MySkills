@@ -204,6 +204,12 @@ On your current device, open **Backup & sync → Move to another device**. Selec
 
 You can move workspace records without connecting a Git repository. If you only need skills, you can skip the snapshot.
 
+### Check the new device
+
+After selecting a skill in the retrieval preview, choose a client and **Check destination**. An occupied directory and a missing script can both appear for the same skill. Inspect both. File contents and execute permissions are checked separately. If the platform cannot compare permissions, the result stays unknown.
+
+Retrieval creates a draft. Once the files match, the target is free and no script warnings remain, **Preview deployment here** opens a separate confirmation. Check the client name and path before installing.
+
 ## Data and recovery
 
 An explicit `--data` value takes precedence over `MYSKILLS_DATA`. An executable inside a detected MySkills source tree defaults to `.myskills/` in that tree, even inside `dist/`. A standalone executable uses the system location.

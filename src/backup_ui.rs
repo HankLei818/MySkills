@@ -3,6 +3,7 @@ use crate::i18n::{msg, tr};
 use crate::{palette::pal, repository};
 mod move_plan;
 mod portable;
+mod targets;
 use eframe::egui::{self, Align2, FontFamily, FontId, RichText, Shape, Stroke, vec2};
 pub use move_plan::MigrationAction;
 use serde_json::{Value, json};
@@ -339,6 +340,8 @@ pub struct BackupUi {
     schedule_requested: bool,
     planner: Option<move_plan::Planner>,
     planned: Option<BTreeSet<String>>,
+    target_inspection: targets::Inspector,
+    retrieved: Option<targets::Retrieved>,
     migration_action: Option<MigrationAction>,
     metadata: bool,
     review: portable::Review,
@@ -373,6 +376,12 @@ pub struct BackupUi {
     focused: Option<String>,
 }
 impl BackupUi {
+    pub fn bind_store(&mut self, store: &crate::store::Store) {
+        if self.target_inspection.bind(store) {
+            self.retrieved = None;
+            self.migration_action = None;
+        }
+    }
     pub fn take_migration_action(&mut self) -> Option<MigrationAction> {
         self.migration_action.take()
     }
@@ -395,6 +404,7 @@ impl BackupUi {
         self.pending = action;
         self.inbox = Some(rx);
         if matches!(action, "preview" | "apply" | "restorePreview" | "restore") {
+            self.target_inspection.clear();
             self.review = portable::Review::default();
             self.confirm = false;
         }
@@ -421,6 +431,10 @@ impl BackupUi {
     fn reset(&mut self) {
         self.planner = None;
         self.planned = None;
+        self.target_inspection.clear();
+        if self.retrieved.as_ref().is_some_and(|r| r.repo != self.repo) {
+            self.retrieved = None;
+        }
         self.confirm = false;
         self.disconnect = false;
         self.review = portable::Review::default();
@@ -529,6 +543,7 @@ impl BackupUi {
                     coverage_summary(&v["coverage"]),
                     field(&v, "path")
                 );
+                self.retrieved = targets::Retrieved::new(self.repo.clone(), v);
                 self.restore = Value::Null;
                 self.keys.clear();
                 return true;
@@ -587,6 +602,7 @@ impl BackupUi {
                 // Let an in-flight read finish, but never adopt its old scope.
                 self.pending = "discard-preview";
             }
+            self.target_inspection.clear();
             self.planner = None;
             self.review = portable::Review::default();
             self.all = false;
@@ -631,6 +647,7 @@ impl BackupUi {
                     self.planner = None;
                     self.review = portable::Review::default();
                     self.confirm = false;
+                    self.target_inspection.clear();
                 }
                 Some(Next::Preview(ids)) => {
                     let request = self.plan_preview(ids);
@@ -745,6 +762,7 @@ impl BackupUi {
                 {
                     if ui.selectable_label(self.tab == i, *label).clicked() {
                         self.tab = i;
+                        self.target_inspection.clear();
                         self.review = portable::Review::default();
                         self.error.clear();
                         self.message.clear()
@@ -774,6 +792,7 @@ impl BackupUi {
                 self.planned = None;
                 self.confirm = false;
                 self.preview = Value::Null;
+                self.target_inspection.clear();
                 self.review = portable::Review::default();
                 self.restore = Value::Null
             }
@@ -898,8 +917,21 @@ impl BackupUi {
             return;
         }
         if self.review.active() {
-            self.review.show(ui, id, request);
+            self.review
+                .show(ui, id, request, &mut self.target_inspection);
             return;
+        }
+        if self.tab != 2
+            && let Some(batch) = self.retrieved.as_ref().filter(|r| r.repo == *id)
+        {
+            if let Some(action) = self.target_inspection.show(ui, &batch.rows, None) {
+                self.migration_action = Some(action);
+            }
+            if ui.button(tr("关闭草稿核对")).clicked() {
+                self.retrieved = None;
+                self.target_inspection.clear();
+            }
+            ui.separator();
         }
         if self.tab == 2 {
             ui.horizontal_wrapped(|ui| {
