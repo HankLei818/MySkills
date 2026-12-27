@@ -40,7 +40,7 @@ if (short) {
 }
 movie.src = videoName;
 for (const item of document.querySelectorAll('[data-video]')) item.href = videoName;
-document.querySelector('#fallback').href = 'https://github.com/HankLei818/MySkills/releases/download/v1.0.3/' + videoName;
+document.querySelector('#fallback').href = 'https://github.com/HankLei818/MySkills/releases/download/v1.0.4/' + videoName;
 for (const option of captions.options) {
   if (!option.value) continue;
   const track = document.createElement('track');
