@@ -9,9 +9,12 @@ use std::sync::Arc;
 mod answers;
 mod dialogue;
 mod exchange;
+mod follow_up;
 mod navigation;
 mod overview;
 use answers::Answers;
+pub use follow_up::FollowUps;
+use follow_up::{FailureSummary, FollowUp};
 use navigation::{Browse, Range, TurnMap, View};
 
 use chrono::{DateTime, Local};
@@ -34,6 +37,7 @@ pub enum Action {
     Improve(String, i64),
     Task(i64),
     Analyze,
+    Reread,
     Pick(String),
     Review(String),
     Undo(String),
@@ -428,29 +432,6 @@ fn first_hit(logs: &[Value], focus: &str) -> Option<usize> {
         .position(|e| matches(e) && e["failed"] == true)
         .or_else(|| logs.iter().position(matches))
 }
-fn recovery(logs: &[Value], i: usize) -> Option<usize> {
-    let event = logs.get(i)?;
-    if event["failed"] != true {
-        return None;
-    }
-    let recovery_line = event.get("recoveredByLine");
-    if recovery_line.is_some_and(Value::is_null) {
-        return None;
-    }
-    logs.iter()
-        .enumerate()
-        .skip(i + 1)
-        .find(|(_, e)| {
-            recovery_line.is_none_or(|v| {
-                v.is_number()
-                    && (e["resultLine"] == *v || (e["resultLine"].is_null() && e["line"] == *v))
-            }) && e["skill"] == event["skill"]
-                && e["failed"] != true
-                && matches!(s(&e["kind"]), "loaded" | "read")
-        })
-        .map(|(n, _)| n)
-}
-
 impl ReplayUi {
     pub fn focus_event(&mut self, sid: &str, slug: &str, turn: i64) {
         self.pending = Some(Focus::Turn(sid.into(), slug.into(), turn));
@@ -557,9 +538,11 @@ impl ReplayUi {
         let standalone = source.is_none();
         let source = source.filter(|(_, ds)| {
             ds.config["days"] != 0
-                && !ds.retained.contains(sid)
                 && crate::access::enabled(&ds.config, &format!("logs|{}", s(&row["agent"])))
         });
+        // Failed scans may be repaired, but their old index must never authorize Q&A.
+        let can_reread = source.is_some();
+        let source = source.filter(|(_, ds)| !ds.retained.contains(sid));
         if self.sid != sid {
             self.answers = Answers::default();
         }
@@ -630,7 +613,7 @@ impl ReplayUi {
         }
         ui.spacing_mut().item_spacing = vec2(10., 4.);
         ui.spacing_mut().interact_size.y = 22.;
-        let mut action = self.header(ui, row, related, labels, root);
+        let mut action = self.header(ui, row, related, labels, root, can_reread);
         self.heading(ui, row, &map, source.is_some());
         self.body(ui, row, &map, source, root, &mut action);
         if action.is_some() {
@@ -656,6 +639,7 @@ impl ReplayUi {
         related: Vec<&Value>,
         labels: SessionLabels<'_>,
         root: Option<&Value>,
+        can_reread: bool,
     ) -> Option<Action> {
         let mut action = None;
         let title = labels.with_skill(row, labels.skill);
@@ -804,6 +788,17 @@ impl ReplayUi {
                     },
                 );
             }
+            if can_reread
+                && ui
+                    .add(egui::Button::new(em(ui, tr("重新读取"), 13., pal().accent)).frame(false))
+                    .on_hover_text(msg!(
+                        "跳过缓存，只重新读取 {} 的这场会话。保留复核记录。",
+                        agent
+                    ))
+                    .clicked()
+            {
+                action = Some(Action::Reread);
+            }
         });
         if compact {
             ui.horizontal_wrapped(metadata);
@@ -811,7 +806,8 @@ impl ReplayUi {
         action
     }
 
-    fn timeline(&mut self, ui: &mut Ui, logs: &[Value], visible: &[usize]) {
+    fn timeline(&mut self, ui: &mut Ui, map: &TurnMap<'_>, visible: &[usize]) {
+        let logs = map.logs;
         let mut turns: Vec<_> = visible.iter().map(|&i| turn(&logs[i])).collect();
         turns.sort_unstable();
         turns.dedup();
@@ -1003,13 +999,18 @@ impl ReplayUi {
                         );
                         if resp
                             .on_hover_cursor(egui::CursorIcon::PointingHand)
-                            .on_hover_text(msg!(
-                                "{name} · 第 {n} 轮 · {} · {} 条事件",
-                                name,
-                                n,
-                                evidence_label(&logs[i]).0,
-                                group.len()
-                            ))
+                            .on_hover_ui(|ui| {
+                                ui.label(msg!(
+                                    "{name} · 第 {n} 轮 · {} · {} 条事件",
+                                    name,
+                                    n,
+                                    evidence_label(&logs[i]).0,
+                                    group.len()
+                                ));
+                                for (_, caption) in map.follow_ups.links(i) {
+                                    ui.label(caption);
+                                }
+                            })
                             .clicked()
                         {
                             chosen = Some(i);
@@ -1021,11 +1022,10 @@ impl ReplayUi {
             }
         });
         if let Some(i) = chosen {
-            self.jump(i);
-            self.browse.view = View::Dialogue;
-            self.browse.range = Range::Skills;
-            self.browse.detail = true;
-            self.reveal_turn();
+            self.go_event(map, i, true);
+            if self.browse.range != Range::Failures {
+                self.browse.range = Range::Skills;
+            }
             ui.ctx().request_repaint();
         }
         ui.add_space(4.);
@@ -1048,8 +1048,15 @@ impl ReplayUi {
             });
         });
     }
-    fn details(&mut self, ui: &mut Ui, row: &Value, name: &str, action: &mut Option<Action>) {
-        let logs = entries(row);
+    fn details(
+        &mut self,
+        ui: &mut Ui,
+        row: &Value,
+        map: &TurnMap<'_>,
+        name: &str,
+        action: &mut Option<Action>,
+    ) {
+        let logs = map.logs;
         let event = if self.manual.is_empty() {
             logs.get(self.cursor)
         } else {
@@ -1105,21 +1112,22 @@ impl ReplayUi {
                 } else {
                     name.to_owned()
                 };
-                self.apply_filter(&TurnMap::new(row), Range::Skills, lane);
+                self.apply_filter(map, Range::Skills, lane);
                 ui.ctx().request_repaint();
             }
-            if let Some(i) = recovery(logs, self.cursor).filter(|_| event.is_some()) {
-                if link(ui, tr("查看恢复")) {
+            if event.is_some_and(|e| e["failed"] == true) {
+                for (i, caption) in map.follow_ups.links(self.cursor) {
+                    if link(ui, &caption) {
+                        next = Some(i);
+                    }
+                }
+            } else if event.is_some() {
+                let previous = self.browse.back_to.as_ref().and_then(|back| back.event);
+                if let Some(i) = map.follow_ups.origin(self.cursor, previous)
+                    && link(ui, &msg!("查看第 {} 轮失败", logs[i]["turn"]))
+                {
                     next = Some(i);
                 }
-            } else if event.is_some()
-                && let Some(prior) = logs[..self.cursor]
-                    .iter()
-                    .rposition(|e| e["skill"] == name && e["failed"] == true)
-                && recovery(logs, prior) == Some(self.cursor)
-                && link(ui, &msg!("已恢复 · 查看第 {} 轮失败", logs[prior]["turn"]))
-            {
-                next = Some(prior);
             }
         });
         if let Some(e) = event {
@@ -1161,11 +1169,12 @@ impl ReplayUi {
         let reason = match event {
             None => tr("手动补录的预期技能，目前没有匹配的技能事件。").to_owned(),
             Some(e) if e["failed"] == true => {
-                let prefix = recovery(logs, self.cursor).map_or_else(
-                    || tr("当前记录中没有后续恢复信号。").to_owned(),
-                    |i| msg!("第 {} 轮再次读取或加载了入口。", logs[i]["turn"]),
-                );
-                msg!("{prefix}请求失败本身不能证明交付失败。", prefix)
+                let note = tr("请求失败与后续访问均不能证明交付结果，请单独核验。");
+                if map.follow_ups.get(self.cursor).is_empty() {
+                    format!("{} {note}", tr("未发现后续读取或加载的确认记录。"))
+                } else {
+                    note.to_owned()
+                }
             }
             Some(e) => match s(&e["kind"]) {
                 "loaded" => tr("日志确认已加载或注入技能，交付结果需单独核验。"),
@@ -1427,9 +1436,10 @@ mod tests {
             {"skill":"alpha","kind":"read","line":7,"resultLine":8}
         ]);
         let mut events = rows.as_array().unwrap().clone();
-        assert_eq!(recovery(&events, 0), Some(2));
+        let outcome = |events: &[Value]| FollowUps::new(&json!({"events":events})).get(0);
+        assert_eq!(outcome(&events).targets().next(), Some(2));
         events[0]["recoveredByLine"] = Value::Null;
-        assert_eq!(recovery(&events, 0), None);
+        assert!(outcome(&events).is_empty());
     }
     #[test]
     fn failure_focus_and_recovery_require_the_same_skill() {
@@ -1438,8 +1448,9 @@ mod tests {
         assert_eq!(first_hit(logs, ""), Some(1));
         assert_eq!(first_hit(logs, "alpha"), Some(0));
         assert_eq!(first_hit(logs, "expected"), None);
-        assert_eq!(recovery(logs, 1), Some(4));
-        assert_eq!(recovery(logs, 3), None);
+        let follow_ups = FollowUps::new(&row);
+        assert_eq!(follow_ups.get(1).targets().next(), Some(4));
+        assert!(follow_ups.get(3).is_empty());
         assert_eq!(verdict(&row["reviews"]["beta"]).0, "修复后通过");
         let mut view = ReplayUi::default();
         view.select(&row, "expected");
@@ -1466,7 +1477,7 @@ mod tests {
             });
         });
         assert_eq!(view.cursor, 5);
-        assert_eq!(recovery(entries(&r), 5), Some(6));
+        assert_eq!(FollowUps::new(&r).get(5).targets().next(), Some(6));
         for (sid, index) in [("thread-a", 6), ("thread-b", 5), ("thread-a", 10)] {
             view.focus_index(sid, index);
             let _ = ctx.run(Default::default(), |ctx| {

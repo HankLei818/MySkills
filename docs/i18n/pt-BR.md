@@ -48,7 +48,7 @@ Em **Rever sessões**, abra **Corrigir o frete grátis a partir de US$ 50**. Se 
 
 ![Conversa fictícia da loja Paper Kite na interface em inglês](../../assets/replay.png)
 
-No turno 2, **Falha no pedido** ao lado de `cart-tests` indica que o agente tentou carregar a skill e não conseguiu. A resposta diz que nenhum teste foi executado. Clique em **Recuperação no turno 3** para ver quando a skill foi carregada. Só no turno 4 o agente diz que os três testes passaram. Para saber se passaram mesmo, consulte a saída dos testes.
+No turno 2, **Falha no pedido** ao lado de `cart-tests` indica que o agente tentou carregar a skill e não conseguiu. A resposta diz que nenhum teste foi executado. Clique em **Skill carregada no turno 3** para ver quando a skill foi carregada. Só no turno 4 o agente diz que os três testes passaram. Para saber se passaram mesmo, consulte a saída dos testes.
 
 <a name="4-entenda-os-registros-de-uso"></a>
 ## Entenda os registros de uso

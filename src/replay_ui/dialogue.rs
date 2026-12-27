@@ -76,30 +76,13 @@ impl ReplayUi {
                     pal().muted,
                 ));
             }
-            if map.failures > 0 {
-                let restored = if map.recovered == map.failures {
-                    if map.failures == 1 {
-                        tr("已恢复")
-                    } else {
-                        tr("均已恢复")
-                    }
-                    .to_owned()
-                } else if map.recovered > 0 {
-                    msg!("{} 次已恢复", map.recovered)
-                } else {
-                    tr("未见恢复").into()
-                };
-                let text = msg!("{} 次请求失败，{restored}", map.failures, restored);
-                let color = if map.recovered == map.failures {
-                    pal().sea
-                } else {
-                    pal().bad
-                };
+            if map.failures.total > 0 {
+                let (text, color) = map.failures.status();
                 let response = ui
                     .add(egui::Button::new(em(ui, &text, 13., color)).frame(false))
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
                     .on_hover_text(tr(
-                        "查看有失败记录的轮次。恢复仅表示后来成功读取或加载，交付需要独立验收。",
+                        "查看失败轮次。读取入口文件不等于已加载技能，交付结果需单独验收。",
                     ));
                 if response.clicked() {
                     self.browse.view = View::Dialogue;
@@ -109,7 +92,7 @@ impl ReplayUi {
                         .iter()
                         .enumerate()
                         .filter(|(_, e)| e["failed"] == true)
-                        .min_by_key(|(i, _)| recovery(map.logs, *i).is_some())
+                        .min_by_key(|(i, _)| !map.follow_ups.get(*i).is_empty())
                         .map(|(i, _)| i)
                     {
                         self.go_event(map, i, false);
@@ -218,7 +201,7 @@ impl ReplayUi {
                     (Range::Conversation, tr("跳过纯巡检").to_owned()),
                 ] {
                     if r == Range::Skills && map.turns.is_empty()
-                        || r == Range::Failures && map.failures == 0
+                        || r == Range::Failures && map.failures.total == 0
                         || r == Range::Conversation && !allow_checks
                     {
                         continue;
@@ -231,7 +214,7 @@ impl ReplayUi {
                                 tr("略过无人工输入且没有技能记录的定时任务，保留原始轮号")
                             }
                             Range::Skills => tr("仅看留下技能事件的轮次"),
-                            Range::Failures => tr("查看请求曾经失败的轮次，包括后来恢复的请求"),
+                            Range::Failures => tr("查看所有请求失败的轮次"),
                         })
                         .clicked()
                     {
@@ -400,13 +383,17 @@ impl ReplayUi {
                 .id_salt(("skill-overview", &self.sid))
                 .show(ui, |ui| {
                     ui.add_space(9.);
-                    chosen = overview::show(ui, row, action);
+                    chosen = overview::show(ui, row, &map.follow_ups, action);
                 });
             if let Some(i) = chosen
                 && let Some(event) = map.logs.get(i)
             {
-                self.apply_filter(map, Range::Skills, s(&event["skill"]).to_owned());
-                self.go_event(map, i, false);
+                let returning = self.browse.range == Range::Failures && event["failed"] != true;
+                if !returning {
+                    self.apply_filter(map, Range::Skills, s(&event["skill"]).to_owned());
+                }
+                self.go_event(map, i, true);
+                self.lane = s(&event["skill"]).to_owned();
                 self.align_page(map);
                 if source.is_some() && !self.concealed {
                     self.answers.open = true;
@@ -448,7 +435,7 @@ impl ReplayUi {
                 .filter(|&i| map.allowed(i, Range::Skills, &self.lane))
                 .collect::<Vec<_>>();
             if !visible.is_empty() {
-                self.timeline(ui, map.logs, &visible);
+                self.timeline(ui, map, &visible);
                 if self.browse.view == View::Dialogue {
                     self.align_page(map);
                     if source.is_some() && !self.concealed {
@@ -530,18 +517,24 @@ impl ReplayUi {
                     ui.ctx().request_repaint();
                 }
             });
-        } else if list.len() > PAGE || self.browse.back_to.is_some() {
-            self.page_links(ui, map, &list, index);
+        } else if (list.len() > PAGE || self.browse.back_to.is_some())
+            && self.page_links(ui, map, &list, index)
+        {
+            return;
         }
         rule(ui);
-        let scroll = std::mem::take(&mut self.scroll_up);
-        let reveal = std::mem::take(&mut self.browse.reveal);
+        let restore = self.browse.restore_scroll;
+        if !self.answers.is_loading() {
+            self.browse.restore_scroll = None;
+        }
+        let scroll = std::mem::take(&mut self.scroll_up) || restore.is_some();
+        let reveal = std::mem::take(&mut self.browse.reveal) && restore.is_none();
         let mut area = egui::ScrollArea::vertical()
             .id_salt(("thread-dialogue", &self.sid))
             .auto_shrink([false, false])
             .animated(false);
         if scroll {
-            area = area.vertical_scroll_offset(0.);
+            area = area.vertical_scroll_offset(restore.unwrap_or(0.));
         }
         let mut goto = None;
         let mut first_visible = None;
@@ -552,7 +545,7 @@ impl ReplayUi {
                 let manual = self.manual.clone();
                 ui.scope(|ui| {
                     ui.spacing_mut().item_spacing.y = 6.;
-                    self.details(ui, row, &manual, action);
+                    self.details(ui, row, map, &manual, action);
                 });
                 rule(ui);
             }
@@ -732,7 +725,7 @@ impl ReplayUi {
                                         .inner_margin(12)
                                         .show(ui, |ui| {
                                             ui.set_width(ui.available_width());
-                                            self.details(ui, row, s(&e["skill"]), action);
+                                            self.details(ui, row, map, s(&e["skill"]), action);
                                         });
                                     if self.cursor != before {
                                         let target = self.cursor;
@@ -824,7 +817,13 @@ impl ReplayUi {
         }
     }
 
-    fn page_links(&mut self, ui: &mut Ui, map: &TurnMap<'_>, list: &Sequence, index: usize) {
+    fn page_links(
+        &mut self,
+        ui: &mut Ui,
+        map: &TurnMap<'_>,
+        list: &Sequence,
+        index: usize,
+    ) -> bool {
         let page = list.window(index, self.browse.offset);
         ui.horizontal(|ui| {
             ui.spacing_mut().button_padding = vec2(4., 2.);
@@ -838,10 +837,11 @@ impl ReplayUi {
                 if link(ui, label) {
                     self.return_to_filter(map);
                     ui.ctx().request_repaint();
+                    return true;
                 }
             }
             if list.len() <= PAGE {
-                return;
+                return false;
             }
             ui.label(rt(
                 msg!(
@@ -870,7 +870,9 @@ impl ReplayUi {
                     ui.ctx().request_repaint();
                 }
             });
-        });
+            false
+        })
+        .inner
     }
 
     fn skill_line(&mut self, ui: &mut Ui, map: &TurnMap<'_>, n: usize, active: bool) {
@@ -910,10 +912,12 @@ impl ReplayUi {
                         self.go_event(map, i, !on);
                         ui.ctx().request_repaint();
                     }
-                    if let Some(j) = recovery(map.logs, i) {
-                        let label = msg!("第 {} 轮已恢复", turn(&map.logs[j]));
+                    if on && i == self.cursor {
+                        continue;
+                    }
+                    for (j, label) in map.follow_ups.links(i) {
                         if link(ui, &label) {
-                            self.go_event(map, j, true);
+                            self.follow(map, i, j);
                             ui.ctx().request_repaint();
                         }
                     }
@@ -988,7 +992,7 @@ fn skill_groups<'a>(map: &TurnMap<'a>, n: usize) -> Vec<SkillGroup<'a>> {
         g.mixed |= evidence_label(&map.logs[g.event]).0 != evidence_label(event).0;
         if event["failed"] == true {
             if g.failed == 0
-                || (recovery(map.logs, g.event).is_some() && recovery(map.logs, i).is_none())
+                || (!map.follow_ups.get(g.event).is_empty() && map.follow_ups.get(i).is_empty())
             {
                 g.event = i;
             }

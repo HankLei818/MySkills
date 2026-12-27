@@ -1,10 +1,7 @@
 //! On-demand replay of a bounded set of local turns. The result has no
 //! serialization or debug implementation and never enters a Dataset.
 use super::*;
-use crate::{
-    access,
-    store::{self, Dataset, Store},
-};
+use crate::store::{self, Dataset, Store};
 use anyhow::{Context, ensure};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -373,56 +370,6 @@ fn codex_row(r: &mut Reader, row: &Value) {
     }
 }
 
-fn scoped_source(db: &Store, ds: &Dataset, row: &Value) -> Result<(Source, u64)> {
-    let agent = text(&row["agent"]);
-    let id = text(&row["id"]);
-    ensure!(
-        ds.config["days"] != 0
-            && db.setup_state()? == "ready"
-            && !ds.retained.contains(id)
-            && access::enabled(&ds.config, &format!("logs|{agent}")),
-        "会话来源未启用或不可读"
-    );
-    let conn = db.db()?;
-    let mut query = conn.prepare("SELECT path,stamp,info FROM logs WHERE error IS NULL AND info<>'' AND json_extract(info,'$.id')=?1")?;
-    let mut matched = None;
-    let mut recorded = query.query([id])?;
-    while let Some(record) = recorded.next()? {
-        let info: Value = serde_json::from_str(&record.get::<_, String>(2)?)?;
-        if ["agent", "format", "turns", "events", "parent", "created"]
-            .iter()
-            .all(|k| info[*k] == row[*k])
-        {
-            // Activity time can come from filesystem mtime. Copying a file can
-            // change it, so it may invalidate a match but cannot break a tie.
-            ensure!(
-                matched.is_none() && info["time"] == row["time"],
-                "无法唯一确认会话来源"
-            );
-            matched = Some((record.get::<_, String>(0)?, record.get::<_, String>(1)?));
-        }
-    }
-    // Never open a path from the database. Locate the matching regular file
-    // under a currently authorized transcript root, within the time window.
-    let (path, stamp) = matched.context("无法唯一确认会话来源")?;
-    let files = collect_matching(
-        &db.home,
-        &mut Tracker::new(&ds.config, &Value::Null),
-        Some(Path::new(&path)),
-        |a, root| a == agent && titles::plain(&db.home, root),
-    );
-    let src = files
-        .into_iter()
-        .find(|src| src.path.to_string_lossy() == path && src.format == row["format"])
-        .context("未找到原始会话")?;
-    ensure!(
-        titles::plain(&db.home, &src.path) && store::regular(&src.path)?.len() == src.size,
-        "会话日志已变动"
-    );
-    let bytes = src.indexed_size(&stamp).context("会话日志已更新")?;
-    Ok((src, bytes))
-}
-
 #[derive(Clone, Copy)]
 enum Target<'a> {
     Turns(&'a [usize]),
@@ -643,7 +590,11 @@ fn lookup(
         Target::Automation if row["agent"] != "Codex" => return Ok(Reader::default()),
         Target::Automation => (),
     }
-    let (source, bytes) = scoped_source(db, ds, row)?;
+    let indexed = scoped_source(db, ds, row, false)?;
+    let source = indexed.source;
+    let bytes = source
+        .indexed_size(&indexed.stamp)
+        .context("会话日志已更新")?;
     db.check_sources(ds)?;
     let reply = from_file(&source, bytes, sid, target, stop)?;
     ensure!(

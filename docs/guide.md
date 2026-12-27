@@ -36,9 +36,11 @@ Press `⌘2` or `Ctrl+2`. Search by title, project, skill or model. If a project
 
 Click a title or **Show Q&A**. Highlighting a search result with the keyboard keeps the text private. Related threads can appear together, but each has its own turn numbers.
 
+If the log changed, click **Reload** in the session header. It rereads that one session from the enabled source and keeps your reviews. If the file has moved or is no longer readable, check the source and run a scan.
+
 ### Which turn shows the retry?
 
-Click the failure count at the top of the session. Read the question and final answer on that turn. Open **Turn details** to inspect each request and its outcome. When there’s a recovery link, click it to jump to the next confirmed read or load of that skill. **Context** shows the turns in between.
+Click the failure count at the top of the session. Read the question and final answer on that turn. Open **Turn details** to inspect each request and its outcome. The links lead to the first confirmed entry file read and the first confirmed skill load after the failure. A file read alone cannot confirm a load. **Context** shows the turns in between.
 
 Use **Skill overview** to follow one skill or **Timeline** to see several at once. If the agent reports that a test passed, check the test output before recording your verdict.
 
@@ -67,7 +69,7 @@ MySkills rechecks the skill folders and reuses the index for unchanged logs. It 
 
 Download [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/demo.py) and run it with Python 3.8 or newer. On macOS use `python3 demo.py --binary /Applications/MySkills.app`. On Windows or Linux, save the script next to the executable and run `py demo.py` or `python3 demo.py`. Python is optional for the app itself.
 
-Open **Fix free shipping at $50**. In turn 2, `cart-tests` fails to load. Click **Recovered in turn 3** and compare the next two replies. The [walkthrough](demo.md) explains what the log confirms and how the script keeps the sample separate.
+Open **Fix free shipping at $50**. In turn 2, `cart-tests` fails to load. Click **Skill loaded in turn 3** and compare the next two replies. The [walkthrough](demo.md) explains what the log confirms and how the script keeps the sample separate.
 
 ## Compatibility
 
@@ -92,7 +94,7 @@ Other clients, including Cursor, Gemini and Windsurf, can appear in the inventor
 | Entry read | A receipt confirms a read of the skill's entry file. |
 | Inferred read | A read-like action was seen without a dependable matching success receipt. |
 | Requested | A request was observed. Its outcome is unknown. |
-| Request failed | A recorded request failed. A later receipt can establish that access recovered. |
+| Request failed | A request failed. Check later receipts for a file read or a confirmed load. |
 
 **Pending** refers to your review of the result. Even after a successful load, you still need to check the work against your requirements. A missing event might reflect missing logs or an unsupported format. Historical records grouped by name may cover different packages. Today's fingerprint cannot establish which version was used in an old session.
 

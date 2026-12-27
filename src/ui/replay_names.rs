@@ -17,6 +17,15 @@ pub(super) struct Names {
 }
 
 impl Names {
+    pub(super) fn forget(&mut self, sid: &str) {
+        self.titles.remove(sid);
+        self.folded.remove(sid);
+        // Results already in flight belong to the previous file.
+        self.read = Default::default();
+        self.main = None;
+        self.pending = false;
+        self.requested = false;
+    }
     pub(super) fn busy(&self) -> bool {
         matches!(self.read, Check::Checking(_))
     }

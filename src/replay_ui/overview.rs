@@ -10,16 +10,15 @@ struct Skill<'a> {
     first: Option<usize>,
     turns: BTreeSet<i64>,
     kinds: BTreeMap<&'static str, usize>,
-    failed: usize,
-    unresolved: usize,
+    failures: FailureSummary,
     first_unresolved: Option<usize>,
-    first_recovery: Option<(usize, usize)>,
+    first_follow_up: Option<(usize, FollowUp)>,
 }
 
 impl Skill<'_> {
     fn target(&self) -> Option<usize> {
         self.first_unresolved
-            .or_else(|| self.first_recovery.map(|(i, _)| i))
+            .or_else(|| self.first_follow_up.map(|(i, _)| i))
             .or(self.first)
     }
 
@@ -35,23 +34,14 @@ impl Skill<'_> {
         if self.first.is_none() {
             return (tr("补录预期").into(), pal().muted);
         }
-        if self.unresolved > 0 && self.unresolved == self.failed {
-            return (msg!("{} 次失败 · 未见恢复", self.failed), pal().bad);
-        }
-        if self.unresolved > 0 {
-            return (
-                msg!("{} 次失败 · {} 次未见恢复", self.failed, self.unresolved),
-                pal().bad,
-            );
-        }
-        if self.failed > 0 {
-            return (msg!("{} 次失败 · 已恢复", self.failed), pal().accent);
+        if self.failures.total > 0 {
+            return self.failures.status();
         }
         (self.breakdown(), pal().text)
     }
 }
 
-fn skills(row: &Value) -> Vec<Skill<'_>> {
+fn skills<'a>(row: &'a Value, follow_ups: &FollowUps) -> Vec<Skill<'a>> {
     let mut skills = BTreeMap::new();
     let logs = entries(row);
     for (index, event) in logs.iter().enumerate() {
@@ -63,13 +53,13 @@ fn skills(row: &Value) -> Vec<Skill<'_>> {
         item.first.get_or_insert(index);
         item.turns.insert(turn(event));
         if event["failed"] == true {
-            item.failed += 1;
+            let result = follow_ups.get(index);
+            item.failures.add(result);
             // A successful retry does not clear unrelated, earlier failures.
-            if let Some(retry) = recovery(logs, index) {
-                item.first_recovery.get_or_insert((index, retry));
-            } else {
-                item.unresolved += 1;
+            if result.is_empty() {
                 item.first_unresolved.get_or_insert(index);
+            } else {
+                item.first_follow_up.get_or_insert((index, result));
             }
         } else {
             *item.kinds.entry(evidence_label(event).0).or_default() += 1;
@@ -86,8 +76,8 @@ fn skills(row: &Value) -> Vec<Skill<'_>> {
     let mut skills: Vec<_> = skills.into_values().collect();
     skills.sort_by_key(|item| {
         (
-            item.unresolved == 0,
-            item.failed == 0,
+            item.failures.unresolved == 0,
+            item.failures.total == 0,
             item.first.is_none(),
             item.target(),
         )
@@ -125,8 +115,13 @@ fn cell(ui: &Ui, x: f32, y: f32, width: f32, value: &str, font: FontId, color: C
         .galley(pos2(x, y - galley.size().y / 2.), galley, color);
 }
 
-pub(super) fn show(ui: &mut Ui, row: &Value, action: &mut Option<Action>) -> Option<usize> {
-    let items = skills(row);
+pub(super) fn show(
+    ui: &mut Ui,
+    row: &Value,
+    follow_ups: &FollowUps,
+    action: &mut Option<Action>,
+) -> Option<usize> {
+    let items = skills(row, follow_ups);
     if items.is_empty() {
         ui.label(rt(
             tr("本线程没有技能记录。可以补录你原本期待使用的技能。"),
@@ -235,7 +230,27 @@ fn skill_row(
     let name = item.name;
     let id = ui.id().with(("skill-overview", s(&row["id"]), name));
     let w = ui.available_width();
-    let (r, _) = ui.allocate_exact_size(vec2(w, if compact { 86. } else { 65. }), Sense::hover());
+    let index = item.target();
+    let note = &row["reviews"][name];
+    let logs = entries(row);
+    let mut shortcuts = Vec::new();
+    if let Some((failed, result)) = item.first_follow_up {
+        for i in result.targets() {
+            let caption = FollowUp::label(&logs[i]);
+            let origin = msg!("第 {} 轮请求失败", turn(&logs[failed]));
+            let hint = format!("{origin} → {caption}");
+            shortcuts.push((caption, hint, Some(i)));
+        }
+    } else if index.is_none() && !note["at"].is_null() {
+        shortcuts.push((
+            tr("撤销补录").into(),
+            msg!("撤销 {name} 的本次人工判定", name),
+            None,
+        ));
+    }
+    let extra = shortcuts.len().saturating_sub(usize::from(!compact)) as f32 * 25.;
+    let height = if compact { 86. } else { 65. } + extra;
+    let (r, _) = ui.allocate_exact_size(vec2(w, height), Sense::hover());
     let main = Rect::from_min_max(r.min, r.max - vec2(BUTTON, 0.));
     let resp = ui.interact(main, id, Sense::click());
     if resp.gained_focus() {
@@ -256,9 +271,6 @@ fn skill_row(
         );
     }
 
-    let note = &row["reviews"][name];
-    let index = item.target();
-    let logs = entries(row);
     let at = index.map(|i| turn(&logs[i]));
     let top = r.top() + 21.;
     let bottom = top + 22.;
@@ -290,10 +302,10 @@ fn skill_row(
         medium(ui, 14.),
         color,
     );
-    let sum = item.failed + item.kinds.values().sum::<usize>();
+    let sum = item.failures.total + item.kinds.values().sum::<usize>();
     let count = if sum == 0 {
         tr("未记录技能事件").to_owned()
-    } else if item.failed > 0 && item.failed < sum {
+    } else if item.failures.total > 0 && item.failures.total < sum {
         msg!(
             "{} 轮 · {sum} 条 · {}",
             item.turns.len(),
@@ -331,44 +343,36 @@ fn skill_row(
         text(review + 71., r.center().y, 83., result, result_color);
     }
 
-    let shortcut = if let Some((failed, i)) = item.first_recovery {
-        let (start, end) = (turn(&logs[failed]), turn(&logs[i]));
-        Some((
-            msg!("第 {end} 轮恢复", end),
-            msg!("回看第 {start} 轮请求在第 {end} 轮的恢复记录", start, end),
-            Some(i),
-        ))
-    } else if index.is_none() && !note["at"].is_null() {
-        Some((
-            tr("撤销补录").into(),
-            msg!("撤销 {name} 的本次人工判定", name),
-            None,
-        ))
-    } else {
-        None
-    };
     let access_y = if compact { bottom + 21. } else { top };
     let access_width = if compact {
-        w - evidence - 12. - if shortcut.is_some() { 126. } else { 0. }
+        w - evidence - 12.
     } else {
         review - evidence
     };
     let (mut access, tone) = item.access();
-    if item.failed == 1
-        && let Some((failed, _)) = item.first_recovery
+    if item.failures.total == 1
+        && let Some((failed, _)) = item.first_follow_up
     {
         access = msg!("第 {} 轮请求失败", turn(&logs[failed]));
     }
     text(evidence, access_y, access_width, &access, tone);
     let mut target = None;
-    if let Some((caption, hint, event)) = shortcut {
-        let (x, y) = if compact {
-            (w - 127., access_y)
+    if shortcuts.is_empty()
+        && !compact
+        && let Some(n) = at
+    {
+        let caption = if item.failures.total == 0 {
+            msg!("首次见于第 {n} 轮", n)
         } else {
-            (evidence, bottom)
+            msg!("第 {n} 轮请求失败", n)
         };
-        let rect = Rect::from_min_size(pos2(r.left() + x, y - 12.5), vec2(120., 25.));
-        let go = ui.interact(rect, id.with("shortcut"), Sense::click());
+        text(evidence, bottom, review - evidence, &caption, pal().muted);
+    }
+    for (k, (caption, hint, event)) in shortcuts.into_iter().enumerate() {
+        let x = evidence;
+        let y = access_y + 25. * (k + 1) as f32;
+        let rect = Rect::from_min_size(pos2(r.left() + x, y - 12.5), vec2(access_width, 25.));
+        let go = ui.interact(rect, id.with(("shortcut", k)), Sense::click());
         if go.hovered() || go.has_focus() {
             ui.painter().rect_filled(rect, 5, pal().tint);
         }
@@ -385,13 +389,6 @@ fn skill_row(
                 *action = Some(Action::Undo(name.to_owned()));
             }
         }
-    } else if !compact && let Some(n) = at {
-        let caption = if item.failed == 0 {
-            msg!("首次见于第 {n} 轮", n)
-        } else {
-            msg!("第 {n} 轮请求失败", n)
-        };
-        text(evidence, bottom, review - evidence, &caption, pal().muted);
     }
 
     let label = match at {
@@ -489,13 +486,14 @@ mod tests {
     #[test]
     fn unresolved_comes_first_even_after_a_later_recovered_failure() {
         let row = sample();
-        let items = skills(&row);
+        let items = skills(&row, &FollowUps::new(&row));
         assert_eq!(items.len(), 4);
         let item = &items[0];
         assert_eq!(item.name, "mixed");
-        assert_eq!((item.failed, item.unresolved), (2, 1));
+        assert_eq!((item.failures.total, item.failures.unresolved), (2, 1));
         assert_eq!(item.target(), Some(4));
-        assert_eq!(item.first_recovery, Some((5, 7)));
+        let (failed, result) = item.first_follow_up.unwrap();
+        assert_eq!((failed, result.targets().next()), (5, Some(7)));
         assert_eq!(item.turns.len(), 3);
         assert_eq!(item.kinds["读取入口"], 2);
         assert_eq!(item.kinds["推断读取"], 1);
@@ -510,7 +508,7 @@ mod tests {
     #[test]
     fn unreviewed_skills_do_not_count_as_passes_or_failures() {
         let row = json!({"events":[{"skill":"a","turn":1,"kind":"read"}]});
-        let items = skills(&row);
+        let items = skills(&row, &FollowUps::new(&row));
         assert_eq!(fraction(&row, &items, "first"), "暂无");
         assert_eq!(fraction(&row, &items, "result"), "暂无");
     }
@@ -531,7 +529,7 @@ mod tests {
             egui::CentralPanel::default().show(ctx, |ui| {
                 ui.spacing_mut().button_padding = vec2(12., 7.);
                 let edge = ui.available_rect_before_wrap().right();
-                jump = show(ui, row, &mut action);
+                jump = show(ui, row, &FollowUps::new(row), &mut action);
                 assert!(ui.min_rect().right() <= edge + 1.);
             });
         });
@@ -568,7 +566,7 @@ mod tests {
         let row = sample();
         for width in [420., 730.] {
             assert_eq!(hit(&row, width, "mixed"), (Some(4), None));
-            assert_eq!(hit(&row, width, "第 6 轮恢复"), (Some(7), None));
+            assert_eq!(hit(&row, width, "第 6 轮已读取入口"), (Some(7), None));
             assert_eq!(
                 hit(&row, width, "复核"),
                 (None, Some(Action::Review("mixed".into())))

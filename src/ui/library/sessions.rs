@@ -2,7 +2,7 @@
 //! matches; a parent outside the filter may supply context, never its events.
 use super::*;
 use myskills::i18n::{msg, tr};
-use myskills::replay_ui::SessionLabels;
+use myskills::replay_ui::{FollowUps, SessionLabels};
 use std::{collections::HashMap, sync::Weak};
 
 #[derive(Clone, Copy, Default)]
@@ -407,16 +407,12 @@ impl App {
                     FontId::proportional(11.5),
                     pal().muted,
                 );
-                let restored = failures > 0
-                    && scoped_events(row, &self.nav)
-                        .filter(|(_, e)| e["failed"] == true)
-                        .all(|(_, e)| e["recoveredByLine"].is_number());
-                let detail = if restored {
-                    msg!("{failures} 次已恢复 · {subtitle}", failures, subtitle)
-                } else if failures > 0 {
-                    msg!("{failures} 失败信号 · {subtitle}", failures, subtitle)
+                let (detail, tone) = if failures > 0 {
+                    let (summary, tone) = FollowUps::new(row)
+                        .scoped_status(scoped_events(row, &self.nav).map(|(i, _)| i));
+                    (format!("{summary} · {subtitle}"), tone)
                 } else {
-                    subtitle
+                    (subtitle, pal().muted)
                 };
                 draw_text(
                     &p,
@@ -424,13 +420,7 @@ impl App {
                     code.left() - left - 6.,
                     &detail,
                     FontId::proportional(12.),
-                    if restored {
-                        pal().accent
-                    } else if failures > 0 {
-                        pal().bad
-                    } else {
-                        pal().muted
-                    },
+                    tone,
                 );
                 let over_arrow = expand
                     && resp
@@ -490,6 +480,9 @@ impl App {
                         ));
                         if !models.is_empty() {
                             ui.label(msg!("事件模型 · {models}", models));
+                        }
+                        if failures > 0 {
+                            ui.colored_label(tone, &detail);
                         }
                         ui.label(msg!(
                             "观测 {count} 个技能 · 另有 {expected} 项补录预期",

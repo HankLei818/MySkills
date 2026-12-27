@@ -33,6 +33,7 @@ pub(super) struct Browse {
     pub manual_turn: Option<usize>,
     pub offset: usize,
     pub scroll_offset: f32,
+    pub restore_scroll: Option<f32>,
     pub back_to: Option<Selection>,
 }
 
@@ -40,8 +41,10 @@ pub(super) struct Selection {
     pub range: Range,
     lane: String,
     turn: usize,
-    event: Option<usize>,
+    pub event: Option<usize>,
     offset: usize,
+    scroll_offset: f32,
+    expanded: BTreeSet<usize>,
     detail: bool,
 }
 
@@ -50,23 +53,18 @@ pub(super) struct TurnMap<'a> {
     pub turns: BTreeMap<usize, Vec<usize>>,
     pub skills: BTreeMap<&'a str, usize>,
     pub total: usize,
-    pub failures: usize,
-    pub recovered: usize,
+    pub failures: FailureSummary,
+    pub follow_ups: FollowUps<'a>,
 }
 impl<'a> TurnMap<'a> {
     pub fn new(row: &'a Value) -> Self {
         let logs = entries(row);
         let mut turns = BTreeMap::<usize, Vec<usize>>::new();
         let mut skills = BTreeMap::new();
-        let mut failures = 0;
-        let mut recovered = 0;
+        let follow_ups = FollowUps::new(row);
         for (i, e) in logs.iter().enumerate() {
             turns.entry(turn(e).max(1) as usize).or_default().push(i);
             *skills.entry(s(&e["skill"])).or_default() += 1;
-            if e["failed"] == true {
-                failures += 1;
-                recovered += usize::from(recovery(logs, i).is_some());
-            }
         }
         let total = (row["turns"].as_u64().unwrap_or(1) as usize)
             .max(turns.last_key_value().map_or(1, |(&n, _)| n));
@@ -75,8 +73,8 @@ impl<'a> TurnMap<'a> {
             turns,
             skills,
             total,
-            failures,
-            recovered,
+            failures: follow_ups.summary(),
+            follow_ups,
         }
     }
     pub fn at(&self, n: usize) -> &[usize] {
@@ -200,6 +198,7 @@ impl ReplayUi {
             .unwrap_or_else(|| logs.get(self.cursor).map_or(1, |e| turn(e).max(1) as usize))
     }
     pub(super) fn reveal_turn(&mut self) {
+        self.browse.restore_scroll = None;
         self.browse.reveal = true;
         self.browse.single = false;
         self.next_at = None;
@@ -221,6 +220,8 @@ impl ReplayUi {
             turn: n,
             event,
             offset: self.browse.offset,
+            scroll_offset: self.browse.scroll_offset,
+            expanded: self.browse.expanded.clone(),
             detail: self.browse.detail && self.current(map.logs) == n,
         });
     }
@@ -251,6 +252,19 @@ impl ReplayUi {
         }) {
             self.go_event(map, i, back.detail);
         }
+        self.browse.expanded = back.expanded;
+        self.browse.restore_scroll = Some(back.scroll_offset);
+        self.scroll_up = false;
+    }
+    pub(super) fn follow(&mut self, map: &TurnMap<'_>, origin: usize, target: usize) {
+        if self.browse.range == Range::Failures {
+            self.remember_filter(map, turn(&map.logs[origin]).max(1) as usize);
+            if let Some(back) = &mut self.browse.back_to {
+                back.event = Some(origin);
+            }
+            self.browse.range = Range::Skills;
+        }
+        self.go_event(map, target, true);
     }
     pub(super) fn move_to(&mut self, map: &TurnMap<'_>, n: usize) {
         let n = n.clamp(1, map.total);
@@ -335,6 +349,42 @@ mod tests {
         assert_eq!(map.list(Range::Skills, "", None).page(0, 0), [4, 7]);
         assert_eq!(map.list(Range::Failures, "", None).page(0, 0), [7]);
         assert_eq!(map.list(Range::Skills, "check", None).page(0, 0), [4]);
+    }
+    #[test]
+    fn following_a_visible_failure_returns_to_that_exact_call_and_scroll_position() {
+        let row = json!({"turns":48,"events":[
+            {"turn":1,"skill":"one","failed":true},
+            {"turn":3,"skill":"one","failed":true},
+            {"turn":3,"skill":"one","failed":true},
+            {"turn":3,"skill":"one","kind":"read"},
+            {"turn":48,"skill":"one","kind":"loaded"}
+        ]});
+        let map = TurnMap::new(&row);
+        let mut view = ReplayUi::default();
+        view.apply_filter(&map, Range::Failures, "one".to_owned());
+        view.browse.offset = 2;
+        view.browse.scroll_offset = 358.5;
+        view.browse.expanded.insert(3);
+        for target in [3, 4] {
+            view.follow(&map, 2, target);
+            assert_eq!(view.cursor, target);
+            assert_eq!(view.browse.range, Range::Skills);
+            assert!(view.browse.detail);
+            assert_eq!(
+                map.follow_ups
+                    .origin(target, view.browse.back_to.as_ref().unwrap().event),
+                Some(2)
+            );
+            view.browse.scroll_offset = 0.;
+            view.return_to_filter(&map);
+            assert_eq!(view.browse.range, Range::Failures);
+            assert_eq!(view.cursor, 2);
+            assert_eq!(view.lane, "one");
+            assert_eq!(view.browse.offset, 2);
+            assert!(view.browse.expanded.contains(&3));
+            assert_eq!(view.browse.restore_scroll, Some(358.5));
+            view.browse.scroll_offset = view.browse.restore_scroll.take().unwrap();
+        }
     }
     #[test]
     fn a_direct_jump_to_an_untracked_turn_invalidates_every_event_action() {

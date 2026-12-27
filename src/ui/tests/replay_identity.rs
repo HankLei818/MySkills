@@ -75,6 +75,56 @@ fn discard_settings_resumes_the_requested_history_entry() -> Result<()> {
 }
 
 #[test]
+fn reread_replaces_one_session_without_losing_navigation_or_showing_stale_answers() -> Result<()> {
+    let mut h = Harness::new()?;
+    h.size = vec2(960., 660.);
+    h.app.go(Page::Replay);
+    h.app.nav.query = "alpha".into();
+    h.app.nav.filter.clear();
+    let sid = h.app.nav.sid.clone();
+    let history = h.app.back.len();
+    let path = h
+        .app
+        .db
+        .home
+        .join(".freehand/sessions/test/log/journal.jsonl");
+    h.app.replay.read_selected(&sid);
+    h.settle();
+    assert!(h.app.replay.answers_open());
+    let log = fs::read_to_string(&path)?;
+    fs::write(
+        &path,
+        log.replace("\"input_tokens\":10", "\"input_tokens\":20")
+            .replace("REDACTED", "REVISED"),
+    )?;
+    h.click_text("重新读取");
+    h.wait_idle();
+    assert_eq!(h.app.nav.page, Page::Replay);
+    assert_eq!(h.app.nav.sid, sid);
+    assert_eq!(h.app.nav.query, "alpha");
+    assert!(h.app.nav.filter.is_empty());
+    assert_eq!(h.app.back.len(), history);
+    assert_eq!(h.app.data.sessions[0]["tokens"], 24, "{:?}", h.app.notice);
+    assert_eq!(h.app.data.sessions[0]["events"][0]["kind"], "inferred");
+    assert!(h.app.replay.answers_open());
+    let start = Instant::now();
+    while !seen(&h.settle(), "REVISED") {
+        assert!(
+            start.elapsed() < Duration::from_secs(10),
+            "new question missing"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    fs::remove_file(path)?;
+    h.click_text("重新读取");
+    h.wait_idle();
+    assert!(!h.app.replay.answers_open());
+    assert!(!seen(&h.settle(), "REVISED"));
+    assert!(!h.app.names.titles.contains_key(&sid));
+    Ok(())
+}
+
+#[test]
 fn manual_rescan_keeps_the_replay_filter_selection_and_history() -> Result<()> {
     let mut h = Harness::new()?;
     h.app.go(Page::Replay);
@@ -346,7 +396,7 @@ fn newer_child_stays_first_and_its_own_skill_labels_a_filtered_result() -> Resul
     h.app.load(ds);
     h.app.nav.sid = "unrelated".into();
     let out = h.settle();
-    assert!(seen(&out, "1 失败信号"));
+    assert!(seen(&out, "1 次请求失败 · 后续未确认"));
     h.key(Key::ArrowUp, Modifiers::NONE);
     assert_eq!(h.app.nav.sid, "newchild");
     h.app.nav.mode = 1;
@@ -653,6 +703,115 @@ fn read_the_conversation_in_order_without_mixing_turns() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn first_read_and_first_load_have_separate_links_without_accepting_the_answer() -> Result<()> {
+    let mut rows = vec![json!({"type":"session_meta","payload":{"id":"pair"}})];
+    for n in 1..=5 {
+        rows.extend([
+            json!({"type":"event_msg","payload":{"type":"task_started","turn_id":n.to_string()}}),
+            json!({"type":"event_msg","payload":{"type":"user_message","message":format!("核对第{n}轮")}}),
+        ]);
+        if n >= 2 {
+            let (tool, args) = if n < 4 {
+                (
+                    "exec_command",
+                    json!({"cmd":"cat ~/.agents/skills/cart-tests/SKILL.md"}),
+                )
+            } else {
+                ("skill", json!({"name":"cart-tests"}))
+            };
+            rows.extend([
+                json!({"type":"response_item","payload":{"type":"function_call","name":tool,"arguments":args,"call_id":n.to_string()}}),
+                json!({"type":"response_item","payload":{"type":"function_call_output","call_id":n.to_string(),"output":if n==2{"Process exited with code 1"}else{"Process exited with code 0"}}}),
+            ]);
+        }
+        rows.push(json!({"type":"event_msg","payload":{"type":"task_complete","turn_id":n.to_string(),"last_agent_message":"回答声称测试已通过"}}));
+    }
+    let mut h = open_exchange(&rows)?;
+    h.size = vec2(1380., 840.);
+    h.click_text("显示问答");
+    wait_for_text(&mut h, "核对第2轮");
+    h.click_text("1 次请求失败 · 随后已加载技能");
+    for (label, proof) in [
+        ("第 3 轮已读取入口", "第 3 轮证据"),
+        ("第 4 轮已加载技能", "第 4 轮证据"),
+    ] {
+        let failed = wait_for_text(&mut h, "核对第2轮");
+        assert!(seen(&failed, "回答声称测试已通过"));
+        assert!(seen(&failed, "尚未复核"));
+        assert!(!seen(&failed, "第 5 轮已加载技能"));
+        h.click_text(label);
+        let details = wait_for_text(&mut h, proof);
+        assert!(seen(&details, "查看第 2 轮失败"));
+        h.click_text("返回失败筛选");
+    }
+    wait_for_text(&mut h, "核对第2轮");
+    h.click_text("技能总览");
+    let summary = h.settle();
+    for label in ["第 2 轮请求失败", "第 3 轮已读取入口", "第 4 轮已加载技能"] {
+        assert!(seen(&summary, label), "{label}");
+    }
+    h.click_text("第 4 轮已加载技能");
+    wait_for_text(&mut h, "第 4 轮证据");
+    h.click_text("返回失败筛选");
+    wait_for_text(&mut h, "核对第2轮");
+    Ok(())
+}
+
+#[test]
+fn returning_to_failures_keeps_the_clicked_link_at_its_original_pixel_after_rereading_answers()
+-> Result<()> {
+    let mut rows = vec![json!({"type":"session_meta","payload":{"id":"pair"}})];
+    for n in 1..=24 {
+        rows.extend([
+            json!({"type":"event_msg","payload":{"type":"task_started","turn_id":n.to_string()}}),
+            json!({"type":"event_msg","payload":{"type":"user_message","message":format!("库存检查第{n}轮")}}),
+            json!({"type":"response_item","payload":{"type":"function_call","name":"exec_command","arguments":{"cmd":"cat ~/.agents/skills/cart/SKILL.md"},"call_id":n.to_string()}}),
+            json!({"type":"response_item","payload":{"type":"function_call_output","call_id":n.to_string(),"output":format!("Process exited with code {}", n % 2)}}),
+            json!({"type":"event_msg","payload":{"type":"task_complete","turn_id":n.to_string(),"last_agent_message":format!("已完成检查 {n}")}}),
+        ]);
+    }
+    let mut h = open_exchange(&rows)?;
+    h.click_text("显示问答");
+    wait_for_text(&mut h, "库存检查第1轮");
+    h.click_text("12 次请求失败 · 随后仅读取入口");
+    wait_for_text(&mut h, "库存检查第1轮");
+    h.scroll_main();
+    let (label, pos) = h
+        .settle()
+        .shapes
+        .iter()
+        .filter_map(|el| match &el.shape {
+            Shape::Text(t)
+                if t.galley.text().ends_with("轮已读取入口")
+                    && el
+                        .clip_rect
+                        .shrink(12.)
+                        .contains(t.visual_bounding_rect().center()) =>
+            {
+                Some((
+                    t.galley.text().to_owned(),
+                    t.visual_bounding_rect().center(),
+                ))
+            }
+            _ => None,
+        })
+        .nth(1)
+        .unwrap();
+    let target: usize = label.split_whitespace().nth(1).unwrap().parse()?;
+    assert!(target > 2);
+    h.click(pos);
+    wait_for_text(&mut h, &format!("第 {target} 轮证据"));
+    h.click_text("返回失败筛选");
+    wait_for_text(&mut h, &format!("库存检查第{}轮", target - 1));
+    let after = h.label(&label);
+    assert!(
+        (after.y - pos.y).abs() < 2.,
+        "{label} moved from {pos} to {after}"
+    );
+    Ok(())
+}
+
 /// Exercise cross-page jumps between a scheduled check, a failed read and its retry.
 fn scheduled_fixture() -> Result<Harness> {
     let mut h = Harness::new()?;
@@ -724,14 +883,14 @@ fn scheduled_check_failure_context_and_recovery_share_a_single_turn() -> Result<
         "clicking sidebar must open the conversation"
     );
     wait_for_text(&mut h, "问题第1份");
-    h.click_text("1 次请求失败，已恢复");
+    h.click_text("1 次请求失败 · 随后仅读取入口");
     let failed = wait_for_text(&mut h, "问题第136份");
-    assert!(seen(&failed, "第 138 轮已恢复"));
+    assert!(seen(&failed, "第 138 轮已读取入口"));
     h.click_text("看前后文");
     wait_for_text(&mut h, "问题第137份");
     h.click_text("返回失败筛选");
     wait_for_text(&mut h, "问题第136份");
-    h.click_text("第 138 轮已恢复");
+    h.click_text("第 138 轮已读取入口");
     wait_for_text(&mut h, "办理第138份完毕");
     let recovered = h.settle();
     assert!(seen(&recovered, "第 138 轮证据"));
@@ -768,7 +927,7 @@ fn scheduled_check_failure_context_and_recovery_share_a_single_turn() -> Result<
     wait_for_text(&mut h, "问题第136份");
     h.click_text("技能总览");
     assert!(seen(&h.settle(), "第 136 轮请求失败"));
-    h.click_text("第 138 轮恢复");
+    h.click_text("第 138 轮已读取入口");
     wait_for_text(&mut h, "问题第138份");
     assert!(h.label("138").y < h.label("问题第138份").y);
     h.click_text("隐藏问答");

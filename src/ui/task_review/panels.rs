@@ -394,6 +394,7 @@ impl Review {
                 *cmd = Some(Command::Case(i, slug.clone(), n));
             }
         });
+        let mut follow_ups = std::collections::HashMap::new();
         for &&(i, j, e) in hits.iter().take(100) {
             ui.push_id((i, j), |ui| {
                 ui.horizontal_wrapped(|ui| {
@@ -442,17 +443,19 @@ impl Review {
                     } else {
                         version
                     });
-                    if let Some(line) = e["recoveredByLine"].as_u64()
-                        && hits.iter().any(|(session, _, event)| {
-                            *session == i
-                                && event["failed"] != true
-                                && event["resultLine"]
-                                    .as_u64()
-                                    .or_else(|| event["line"].as_u64())
-                                    == Some(line)
-                        })
-                    {
-                        muted(ui, tr("后续已恢复"));
+                    if e["failed"] == true {
+                        let retries = follow_ups
+                            .entry(i)
+                            .or_insert_with(|| myskills::replay_ui::FollowUps::new(row));
+                        for (target, caption) in retries.links(j) {
+                            if hits
+                                .iter()
+                                .any(|(session, index, _)| (*session, *index) == (i, target))
+                                && link(ui, &caption)
+                            {
+                                *cmd = Some(Command::Event(i, Some(target)));
+                            }
+                        }
                     }
                     if link(ui, tr("查看证据")) {
                         *cmd = Some(Command::Event(i, Some(j)));

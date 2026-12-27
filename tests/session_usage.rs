@@ -1,6 +1,7 @@
 //! Synthetic transcripts. No user paths, clients or network are consulted.
 use anyhow::Result;
 use myskills::logreaders::{Source, parse};
+use myskills::replay_ui::FollowUps;
 use serde_json::{Value as V, json};
 
 fn session(format: &str, rows: Vec<V>) -> Result<V> {
@@ -174,11 +175,62 @@ fn in_flight_and_unrelated_calls_do_not_mark_failure_recovery() -> Result<()> {
     )?;
     let a = &raw["events"][0];
     assert!(a["recoveredByLine"].is_null());
+    assert!(FollowUps::new(&raw).links(0).next().is_none());
     assert_eq!(a["trigger"], "named");
     assert_eq!(raw["events"][2]["trigger"], "unknown");
     assert!(raw["usage"]["costUsd"].is_null());
     assert!(raw["tokens"].is_null());
     assert!(!raw.to_string().contains("PRIVATE"));
+    Ok(())
+}
+
+#[test]
+fn claude_and_codex_keep_their_own_calls_even_when_ids_and_turns_repeat() -> Result<()> {
+    let claude = session(
+        "claude",
+        vec![
+            json!({"type":"user","sessionId":"a","message":{"role":"user","content":"test"}}),
+            json!({"type":"assistant","message":{"id":"m1","role":"assistant","content":[
+                {"type":"tool_use","id":"failed","name":"Skill","input":{"skill":"cart"}},
+                {"type":"tool_use","id":"pending","name":"Skill","input":{"skill":"cart"}}
+            ]}}),
+            json!({"type":"user","message":{"role":"user","content":[
+                {"type":"tool_result","tool_use_id":"failed","is_error":true},
+                {"type":"tool_result","tool_use_id":"pending","is_error":false}
+            ]}}),
+            json!({"type":"assistant","message":{"id":"m2","role":"assistant","content":[
+                {"type":"tool_use","id":"read","name":"Read","input":{"file_path":"/skills/cart/SKILL.md"}},
+                {"type":"tool_use","id":"no-receipt","name":"Skill","input":{"skill":"cart"}}
+            ]}}),
+            json!({"type":"user","message":{"role":"user","content":[
+                {"type":"tool_result","tool_use_id":"read","is_error":false},
+                {"type":"tool_result","tool_use_id":"mismatch","is_error":false}
+            ]}}),
+            json!({"type":"assistant","message":{"id":"m3","role":"assistant","content":[
+                {"type":"tool_use","id":"load","name":"Skill","input":{"skill":"cart"}}
+            ]}}),
+            json!({"type":"user","message":{"role":"user","content":[
+                {"type":"tool_result","tool_use_id":"load","is_error":false}
+            ]}}),
+        ],
+    )?;
+    let codex = session(
+        "codex",
+        vec![
+            json!({"type":"session_meta","payload":{"id":"a"}}),
+            json!({"type":"event_msg","payload":{"type":"task_started"}}),
+            json!({"type":"response_item","payload":{"type":"function_call","call_id":"failed","name":"skill","arguments":{"name":"cart"}}}),
+            json!({"type":"response_item","payload":{"type":"function_call_output","call_id":"failed","output":"Process exited with code 1"}}),
+            json!({"type":"response_item","payload":{"type":"function_call","call_id":"load","name":"skill","arguments":{"name":"cart"}}}),
+            json!({"type":"response_item","payload":{"type":"function_call_output","call_id":"mismatch","output":"Process exited with code 0"}}),
+        ],
+    )?;
+    let links: Vec<_> = FollowUps::new(&claude).links(0).map(|(i, _)| i).collect();
+    assert_eq!(links, [2, 4]);
+    assert_eq!(claude["events"][2]["kind"], "read");
+    assert_eq!(claude["events"][4]["kind"], "loaded");
+    assert_eq!(claude["events"][2]["turn"], claude["events"][4]["turn"]);
+    assert!(FollowUps::new(&codex).links(0).next().is_none());
     Ok(())
 }
 

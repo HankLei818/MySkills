@@ -21,6 +21,7 @@ use std::{
 use walkdir::WalkDir;
 pub mod dialog;
 mod observation;
+mod snapshot;
 pub mod titles;
 mod usage;
 use usage::{Provider, Usage};
@@ -34,24 +35,19 @@ pub struct Source {
     pub size: u64,
 }
 impl Source {
-    pub fn stamp(&self) -> String {
-        format!("native-4/{}/{:.6}", self.size, self.mtime)
-    }
-
-    // An active Codex transcript can grow during the scan. Only an
-    // uncompressed prefix can be replayed at its original byte boundary.
-    // Callers must additionally verify the native session id before display.
-    fn indexed_size(&self, stamp: &str) -> Option<u64> {
-        if stamp == self.stamp() {
-            return Some(self.size);
+    pub(crate) fn matches_session(&self, sid: &str, old_stamp: &str, new_stamp: &str) -> bool {
+        // Without a native ID the session key is path-based. A replacement
+        // at that path cannot inherit another session's manual annotations.
+        if key(&format!("{}/{}", self.agent, self.fallback_id())) != sid {
+            return true;
         }
-        if self.format != "codex" || self.path.extension()? != "jsonl" {
-            return None;
-        }
-        let (bytes, time) = stamp.strip_prefix("native-4/")?.split_once('/')?;
-        let bytes = bytes.parse().ok()?;
-        let time: f64 = time.parse().ok()?;
-        (bytes > 0 && bytes < self.size && time <= self.mtime + 1e-6).then_some(bytes)
+        let Some(id) = old_stamp
+            .strip_prefix("native-5/")
+            .and_then(|s| s.split('/').nth(2))
+        else {
+            return false;
+        };
+        id != "?" && new_stamp.split('/').nth(3) == Some(id)
     }
 
     fn fallback_id(&self) -> String {
@@ -61,6 +57,88 @@ impl Source {
         )[..24]
             .into()
     }
+}
+
+pub(crate) struct IndexedSource {
+    pub source: Source,
+    pub stamp: String,
+    pub info: String,
+    pub error: Option<String>,
+}
+
+// Replay and targeted repair must agree on identity and access. Only repair
+// can select a retained row, and neither accepts ambiguous duplicate logs.
+pub(crate) fn scoped_source(
+    db: &crate::store::Store,
+    ds: &crate::store::Dataset,
+    row: &Value,
+    repair: bool,
+) -> Result<IndexedSource> {
+    use crate::{access, store};
+    use anyhow::{Context, ensure};
+    let agent = text(&row["agent"]);
+    let id = text(&row["id"]);
+    ensure!(
+        ds.config["days"] != 0
+            && db.setup_state()? == "ready"
+            && (repair || !ds.retained.contains(id))
+            && access::enabled(&ds.config, &format!("logs|{agent}")),
+        "会话来源未启用或不可读"
+    );
+    let conn = db.db()?;
+    let mut query = conn.prepare(
+        "SELECT path,stamp,info,error FROM logs WHERE json_valid(info) AND json_extract(info,'$.id')=?1",
+    )?;
+    let mut matched = None;
+    let mut recorded = query.query([id])?;
+    while let Some(record) = recorded.next()? {
+        let error = record.get::<_, Option<String>>(3)?;
+        if error.is_some() != ds.retained.contains(id) {
+            continue;
+        }
+        let raw = record.get::<_, String>(2)?;
+        let info: Value = serde_json::from_str(&raw)?;
+        if ["agent", "format", "turns", "events", "parent", "created"]
+            .iter()
+            .all(|k| info[*k] == row[*k])
+        {
+            // Activity time can come from filesystem mtime. Copying a file can
+            // change it, so it may invalidate a match but cannot break a tie.
+            ensure!(
+                matched.is_none() && info["time"] == row["time"],
+                "无法唯一确认会话来源"
+            );
+            matched = Some((
+                record.get::<_, String>(0)?,
+                record.get::<_, String>(1)?,
+                raw,
+                error,
+            ));
+        }
+    }
+    // Never open a path from the database. Locate the matching regular file
+    // under a currently authorized transcript root, within the time window.
+    let (path, stamp, info, error) = matched.context("无法唯一确认会话来源")?;
+    let files = collect_matching(
+        &db.home,
+        &mut Tracker::new(&ds.config, &Value::Null),
+        Some(Path::new(&path)),
+        |a, root| a == agent && titles::plain(&db.home, root),
+    );
+    let src = files
+        .into_iter()
+        .find(|src| src.path.to_string_lossy() == path && src.format == row["format"])
+        .context("未找到原始会话")?;
+    ensure!(
+        titles::plain(&db.home, &src.path) && store::regular(&src.path)?.len() == src.size,
+        "会话日志已变动"
+    );
+    Ok(IndexedSource {
+        source: src,
+        stamp,
+        info,
+        error,
+    })
 }
 
 pub const READERS: &[&str] = &[
@@ -862,14 +940,15 @@ fn copilot(r: &mut Record, row: &Value) {
 
 fn metadata(path: &Path) -> Option<Value> {
     let meta = path.parent()?.parent()?.join("session.json");
-    if !meta.symlink_metadata().ok()?.is_file() {
+    let m = meta.symlink_metadata().ok()?;
+    if !m.is_file() || crate::catalog::linked_meta(&m) {
         return None;
     }
     serde_json::from_reader(File::open(meta).ok()?.take(1024 * 1024)).ok()
 }
 
 pub fn parse(source: &Source) -> Result<Option<Value>> {
-    Ok(inspect(source)?.record)
+    Ok(inspect_with(source, || true)?.record)
 }
 
 /// Keep the decision separate from the extracted evidence. A partial file may
@@ -888,7 +967,7 @@ fn open_log(source: &Source) -> Result<Box<dyn Read>> {
     })
 }
 
-pub(crate) fn inspect(source: &Source) -> Result<Observation> {
+fn inspect_with(source: &Source, running: impl Fn() -> bool) -> Result<Observation> {
     let mut reader = BufReader::with_capacity(128 * 1024, open_log(source)?);
     let mut r = Record::default();
     if source.format == "freehand"
@@ -900,6 +979,7 @@ pub(crate) fn inspect(source: &Source) -> Result<Observation> {
     let mut damaged = false;
     let mut nonempty = false;
     loop {
+        anyhow::ensure!(running(), "已取消读取");
         line.clear();
         if reader.read_until(b'\n', &mut line)? == 0 {
             break;

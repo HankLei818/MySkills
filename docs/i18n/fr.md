@@ -37,7 +37,7 @@ Ouvrez **Corriger la livraison offerte dès 50 $** ou recherchez `#552b04`. Pour
 
 ![Session fictive de la boutique Paper Kite dans l’interface anglaise](../../assets/replay.png)
 
-Au tour 2, **Échec de la requête** apparaît à côté de `cart-tests`. Aucun test n’a été lancé, selon l’agent. Cliquez sur **Rétabli au tour 3** pour vérifier que le skill a bien été chargé. Au tour 4, l’agent annonce trois tests réussis. Seuls les résultats des tests permettraient de le confirmer.
+Au tour 2, **Échec de la requête** apparaît à côté de `cart-tests`. Aucun test n’a été lancé, selon l’agent. Cliquez sur **Compétence chargée au tour 3** pour vérifier que le skill a bien été chargé. Au tour 4, l’agent annonce trois tests réussis. Seuls les résultats des tests permettraient de le confirmer.
 
 Comparez les deux skills dans **Par skill**. Dans la session FreeHand **Check guest checkout**, **Lecture déduite** indique que le journal contient une demande de lecture sans confirmation de réussite.
 

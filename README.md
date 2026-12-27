@@ -15,7 +15,7 @@ MySkills replays coding sessions on your desktop. Each turn shows your question,
 
 The shop in this example offers free shipping on orders of $50 or more. Why did a $50 order cost $55? You ask the agent to test the rule before changing it.
 
-In turn 2, `cart-tests` fails to load. Click **Recovered in turn 3** to see the successful retry. In turn 4, the agent says all three tests passed. The log confirms the skill loaded. You’ll need the test output to check the rest.
+In turn 2, `cart-tests` fails to load. Click **Skill loaded in turn 3** to see the successful retry. In turn 4, the agent says all three tests passed. The log confirms the skill loaded. You’ll need the test output to check the rest.
 
 ## Replay your first session
 

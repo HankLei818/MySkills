@@ -1,6 +1,6 @@
 # Replay a checkout bug
 
-The fictional Paper Kite store offers free shipping on orders of $50 or more. One shopper paid $55 for a $50 order. The agent says it fixed the rule. See when the testing skill failed to load, when it recovered and what the agent said about the tests.
+The fictional Paper Kite store offers free shipping on orders of $50 or more. One shopper paid $55 for a $50 order. The agent says it fixed the rule. See when the testing skill failed to load, when it loaded and what the agent said about the tests.
 
 [Walk through the example in a browser](https://hanklei818.github.io/MySkills/#story) · [Watch the 36-second video](https://hanklei818.github.io/MySkills/#watch)
 
@@ -20,7 +20,7 @@ If you have the source tree, run `cargo build --release --locked` and then `pyth
 
 1. In **Session replay**, open **Fix free shipping at $50**. You can also search for `#552b04`. Click **Show Q&A** if the conversation is hidden.
 2. In turn 1 the agent spots the strict `>` comparison. In turn 2, **Request failed** appears next to `cart-tests`. The reply explains why the tests couldn’t run.
-3. Click **Recovered in turn 3**. The log confirms the skill loaded. In turn 4, the agent reports that $49.99, $50 and $50.01 all passed. This is a fictional transcript. The demo doesn’t run the store’s code.
+3. Click **Skill loaded in turn 3**. The log confirms the skill loaded. In turn 4, the agent reports that $49.99, $50 and $50.01 all passed. This is a fictional transcript. The demo doesn’t run the store’s code.
 4. In **Skill overview**, compare `checkout-audit` and `cart-tests`. In **Timeline**, click an event to return to its turn.
 5. Open **Check guest checkout** under FreeHand. Its journal shows a request to read a skill file and no result for that request. MySkills labels the event **Inferred read**.
 

@@ -121,11 +121,13 @@ struct Input {
     cause: usize,
     rev: i64,
 }
+const REREAD: &str = "重新读取会话";
 struct Task {
     rx: Receiver<(Result<String>, Result<Prepared>)>,
     original: std::sync::Weak<Dataset>,
     progress: Arc<Progress>,
     title: String,
+    resume_answers: Option<String>,
 }
 pub struct App {
     brand: TextureHandle,
@@ -614,6 +616,7 @@ impl App {
             original: Arc::downgrade(&self.data),
             progress,
             title: title.into(),
+            resume_answers: None,
         })
     }
     fn scan(&mut self) {
@@ -642,6 +645,8 @@ impl App {
                 Prepared::read(&self.db)
             };
             let scanned = t.title == "扫描本机";
+            let reread = t.title == REREAD;
+            let resume = t.resume_answers.clone();
             self.task = None;
             match refreshed {
                 Ok(ds) => self.apply(ds),
@@ -663,6 +668,13 @@ impl App {
             }
             match result {
                 Ok(s) => {
+                    if self.nav.page == Page::Replay
+                        && resume.as_deref() == Some(&self.nav.sid)
+                        && !self.privacy_busy()
+                        && !self.data.retained.contains(&self.nav.sid)
+                    {
+                        self.replay.read_selected(&self.nav.sid);
+                    }
                     if let Some(id) = s.strip_prefix("draft:") {
                         self.go(Page::Library);
                         self.nav.id = id.into();
@@ -675,6 +687,7 @@ impl App {
                 }
                 Err(e) => {
                     if !scanned
+                        && !reread
                         && let Some(io) = e.downcast_ref::<std::io::Error>()
                         && io.kind() == std::io::ErrorKind::PermissionDenied
                         && let Some(p) = self
@@ -698,7 +711,11 @@ impl App {
             self.threads.related(&ds.sessions, &self.nav.sid),
             &self.nav.focus,
             myskills::replay_ui::ReplayContext {
-                source: Some((&self.db, &ds)),
+                source: self
+                    .task
+                    .as_ref()
+                    .is_none_or(|t| t.title != REREAD)
+                    .then_some((&self.db, &ds)),
                 labels: myskills::replay_ui::SessionLabels {
                     titles: &self.names.titles,
                     widths: &self.threads.widths,
@@ -716,6 +733,24 @@ impl App {
             return;
         };
         match action {
+            Action::Reread => {
+                if self.task.is_some() || self.privacy_busy() {
+                    self.note(tr("请等待当前操作完成"));
+                    return;
+                }
+                let sid = self.nav.sid.clone();
+                let resume = self.replay.answers_open().then(|| sid.clone());
+                self.replay.close_answers();
+                self.names.forget(&sid);
+                self.lib.invalidate_sessions();
+                self.task(REREAD, move |db, p| {
+                    db.reread_session(&ds, &sid, p)?;
+                    Ok("已重新读取本场会话".into())
+                });
+                if let Some(task) = &mut self.task {
+                    task.resume_answers = resume;
+                }
+            }
             Action::Improve(slug, turn) => {
                 let task_id = self
                     .data

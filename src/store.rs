@@ -13,7 +13,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Arc,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
     },
     time::Duration,
 };
@@ -235,9 +235,13 @@ pub(crate) fn validate_index(db: &Connection) -> Result<()> {
 /// Both a restored legacy image and a live workspace start with these tables.
 /// Only the live workspace should enable WAL.
 pub(crate) fn ensure_index_tables(db: &Connection) -> Result<()> {
+    // Resolve a single session for replay or repair without decoding every
+    // other log. Empty and malformed rows have no usable session ID.
     db.execute_batch(
         "CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,data TEXT);
          CREATE TABLE IF NOT EXISTS logs(path TEXT PRIMARY KEY,stamp TEXT,info TEXT,error TEXT);
+         CREATE INDEX IF NOT EXISTS logs_session ON logs(json_extract(info,'$.id'))
+            WHERE json_valid(info);
          CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY,sid TEXT,slug TEXT,data TEXT);
          CREATE TABLE IF NOT EXISTS versions(sid TEXT,version TEXT,created INT,PRIMARY KEY(sid,version));
          CREATE TABLE IF NOT EXISTS ops(id TEXT PRIMARY KEY,data TEXT);",
@@ -638,6 +642,89 @@ impl Store {
     pub fn scan(&self, p: Arc<Progress>) -> Result<()> {
         self.scan_from(p, None, false, None)
     }
+    /// Rebuild exactly one indexed record. Unlike an incremental scan, this
+    /// never trusts an unchanged stamp or touches skill files and annotations.
+    pub fn reread_session(&self, expected: &Dataset, sid: &str, p: Arc<Progress>) -> Result<()> {
+        use crate::i18n::tr;
+        p.total.store(1, Ordering::Release);
+        ensure!(p.running(), tr("已取消读取"));
+        self.check_sources(expected)?;
+        let row = expected
+            .sessions
+            .iter()
+            .find(|s| s["id"] == sid)
+            .context(tr("会话已不在索引中"))?;
+        let previous = logreaders::scoped_source(self, expected, row, true)?;
+        let source = &previous.source;
+        let bytes = AtomicU64::new(0);
+        ensure!(p.running(), tr("已取消读取"));
+        self.check_sources(expected)?;
+        let parsed = source.inspect_stable(|| p.running(), &bytes);
+        ensure!(p.running(), tr("已取消读取"));
+        let (stamp, result) = parsed.context(tr("会话日志已变动"))?;
+        let info = result
+            .record
+            .filter(|_| result.kind == "indexed")
+            .context(tr("会话记录不完整"))?;
+        ensure!(
+            info["id"] == sid
+                && info["agent"] == row["agent"]
+                && info["format"] == row["format"]
+                && source.matches_session(sid, &previous.stamp, &stamp),
+            tr("无法唯一确认会话来源")
+        );
+        p.done.store(1, Ordering::Release);
+        let mut db = self.db()?;
+        let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        check_scope(&tx, &expected.config, expected.scope_revision)?;
+        // A writer may have held the database lock while the log was removed,
+        // replaced, or moved out of scope. Recheck after acquiring the lock.
+        let current = logreaders::scoped_source(self, expected, row, true)?;
+        ensure!(
+            current.source.path == source.path && current.source.verified_stamp(&bytes)? == stamp,
+            tr("会话日志已变动")
+        );
+        p.committing.store(true, Ordering::Release);
+        if p.stop.load(Ordering::Acquire) {
+            p.committing.store(false, Ordering::Release);
+            anyhow::bail!(tr("已取消读取"));
+        }
+        let raw = info.to_string();
+        ensure!(tx.execute(
+            "UPDATE logs SET stamp=?,info=?,error=NULL WHERE path=? AND stamp=? AND info=? AND error IS ?",
+            params![stamp, raw, source.path.to_string_lossy(), previous.stamp, previous.info, previous.error],
+        )? == 1, tr("会话日志已变动"));
+        if let Some(error) = &previous.error {
+            let agent = source.agent.as_str();
+            let mut status = meta(&tx, "last", json!({}))?;
+            ensure!(
+                (status["coverage"][agent].is_object() || status["coverage"][agent].is_null())
+                    && (status["failures"].is_object() || status["failures"].is_null()),
+                tr("上次扫描状态损坏，已保留原始索引")
+            );
+            let decrement = |field: &mut Value| {
+                *field = json!(field.as_u64().unwrap_or_default().saturating_sub(1));
+            };
+            decrement(&mut status["retained"]);
+            decrement(&mut status["coverage"][agent]["retained"]);
+            decrement(&mut status["coverage"][agent][error]);
+            let indexed = &mut status["coverage"][agent]["indexed"];
+            *indexed = json!(indexed.as_u64().unwrap_or_default() + 1);
+            decrement(&mut status["failures"][agent]);
+            if status["failures"][agent] == 0
+                && let Some(failures) = status["failures"].as_object_mut()
+            {
+                failures.remove(agent);
+            }
+            // Keep the last full scan's timestamp and observation gaps intact.
+            write_meta(&tx, "last", &status)?;
+        }
+        if stamp != previous.stamp || raw != previous.info || previous.error.is_some() {
+            invalidate_scans(&tx)?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
     pub fn scan_scope(&self, p: Arc<Progress>, conf: &Value, accept_loss: bool) -> Result<()> {
         self.scan_from(p, Some(conf), accept_loss, None)
     }
@@ -709,7 +796,8 @@ impl Store {
                 );
             }
         }
-        let stamp = logreaders::Source::stamp;
+        let verification_bytes = AtomicU64::new(0);
+        let started = std::time::Instant::now();
         let total = files.len();
         p.total.store(total, Ordering::Relaxed);
         let bytes: u64 = files.iter().map(|s| s.size).sum();
@@ -729,7 +817,9 @@ impl Store {
             if err.is_some() {
                 return true;
             }
-            let stamp = stamp(s);
+            let Ok(stamp) = s.verified_stamp(&verification_bytes) else {
+                return true;
+            };
             let (base, kind) = prev
                 .split_once('#')
                 .unwrap_or((prev, if *has_record { "indexed" } else { "skipped" }));
@@ -750,12 +840,13 @@ impl Store {
             let (send, recv) = std::sync::mpsc::sync_channel(32);
             for _ in 0..4 {
                 let (send, p, files, next) = (send.clone(), p.clone(), &files, &next);
+                let verification_bytes = &verification_bytes;
                 scope.spawn(move || {
                     while p.running() {
                         let Some(s) = files.get(next.fetch_add(1, Ordering::Relaxed)) else {
                             break;
                         };
-                        let r = logreaders::inspect(s);
+                        let r = s.inspect_stable(|| p.running(), verification_bytes);
                         if send.send((s, r)).is_err() {
                             break;
                         }
@@ -765,10 +856,15 @@ impl Store {
             drop(send);
             let mut tx = db.transaction()?;
             for (s, parsed) in recv {
-                let logreaders::Observation { kind, record } =
-                    parsed.unwrap_or(logreaders::Observation {
-                        kind: "unreadable",
-                        record: None,
+                let (mut stamp, logreaders::Observation { kind, record }) =
+                    parsed.unwrap_or_else(|_| {
+                        (
+                            String::new(),
+                            logreaders::Observation {
+                                kind: "unreadable",
+                                record: None,
+                            },
+                        )
                     });
                 let had_record = old
                     .get(s.path.to_string_lossy().as_ref())
@@ -784,7 +880,6 @@ impl Store {
                     }
                 }
                 let info = record.map(|v| v.to_string()).unwrap_or_default();
-                let mut stamp = stamp(s);
                 if kind == "empty" {
                     stamp.push_str("#empty");
                 }
@@ -856,6 +951,8 @@ impl Store {
         status["total"] = json!(total);
         status["done"] = json!(p.done.load(Ordering::Relaxed));
         status["cached"] = json!(cached);
+        status["verificationBytes"] = json!(verification_bytes.load(Ordering::Relaxed));
+        status["logScanMs"] = json!(started.elapsed().as_millis());
         status["bytes"] = json!(bytes);
         status["finished"] = json!(now());
         write_meta(&tx, "last", &status)?;

@@ -113,6 +113,112 @@ fn codex(data: &Dataset) -> &Value {
 }
 
 #[test]
+fn receipt_edits_agree_with_clean_indexes_including_preserved_times() -> Result<()> {
+    let mut stale = Vec::new();
+    for case in [
+        "append",
+        "partial",
+        "truncate",
+        "rewrite",
+        "replace",
+        "rewrite-preserved",
+        "replace-preserved",
+        "middle-preserved",
+    ] {
+        let ws = Workspace::new()?;
+        let store = ws.open()?;
+        let path = ws.home.join(CODEX);
+        let mut original = fs::read_to_string(&path)?.replace(
+            r#""call_id":"b","output""#,
+            r#""call_id":"b","skill_version":"1.2.3","output""#,
+        );
+        original.push_str(&format!("{}\n", json!({"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":47}}}})));
+        if case == "middle-preserved" {
+            let pad = format!("{}\n", json!({"padding":"x".repeat(512 * 1024)}));
+            original = format!("{pad}{original}{pad}");
+        }
+        let offset = original[..original.find("code 0").unwrap()]
+            .rfind('\n')
+            .unwrap()
+            + 1;
+        let begin = match case {
+            "append" => &original[..offset],
+            "partial" => &original[..offset + 24],
+            _ => &original,
+        };
+        fs::write(&path, begin)?;
+        let previous = fs::metadata(&path)?.modified()?;
+        store.scan(Default::default())?;
+        let before = store.load()?;
+        let pending = matches!(case, "append" | "partial");
+        assert_eq!(
+            codex(&before)["events"][1]["kind"],
+            if pending { "inferred" } else { "read" }
+        );
+        if pending {
+            File::options()
+                .append(true)
+                .open(&path)?
+                .write_all(&original.as_bytes()[begin.len()..])?;
+        } else if case == "truncate" {
+            File::options()
+                .write(true)
+                .open(&path)?
+                .set_len(offset as u64)?;
+        } else {
+            let target = if case.starts_with("replace") {
+                path.with_extension("new")
+            } else {
+                path.clone()
+            };
+            fs::write(&target, original.replace("code 0", "code 1"))?;
+            let modified = if case.ends_with("preserved") {
+                previous
+            } else {
+                previous + Duration::from_secs(2)
+            };
+            File::options()
+                .write(true)
+                .open(&target)?
+                .set_modified(modified)?;
+            if target != path {
+                fs::rename(target, &path)?;
+            }
+        }
+        let actual = scan(&store)?;
+        let fresh = scan(&Store::new(
+            ws.home.clone(),
+            ws.data.with_file_name("clean"),
+        )?)?;
+        let event = &codex(&fresh)["events"][1];
+        if pending {
+            assert_eq!(event["kind"], "read");
+            assert_eq!(event["version"], "1.2.3");
+            assert_eq!(codex(&fresh)["tokens"], 47);
+            assert_eq!(codex(&fresh)["events"].as_array().unwrap().len(), 2);
+        } else if case == "truncate" {
+            assert_eq!(event["kind"], "inferred");
+            assert!(event["resultLine"].is_null());
+        } else {
+            assert_eq!(event["failed"], true);
+            assert_eq!(codex(&fresh)["stats"]["audit"]["failureTurn"], 2);
+        }
+        // Compare all fields, including event lines, evidence, versions, usage
+        // and timestamps. The next scan must also reuse the corrected snapshot.
+        let stable = scan(&ws.open()?)?;
+        if codex(&actual) != codex(&fresh) || codex(&stable) != codex(&fresh) {
+            stale.push(case);
+        }
+        assert_eq!(stable.status["cached"], 2);
+    }
+    assert!(
+        stale.is_empty(),
+        "incremental results diverged for {stale:?}"
+    );
+    Ok(())
+}
+
+#[test]
 fn scan_and_restart_preserve_distinct_skills_and_private_evidence() -> Result<()> {
     let ws = Workspace::new()?;
     let original = [CODEX, FREEHAND, ENTRY].map(|p| fs::read(ws.home.join(p)).unwrap());
@@ -586,5 +692,230 @@ fn event_models_are_observations_at_call_time_not_the_last_model() -> Result<()>
     assert_eq!(r["model"], "B");
     assert_eq!(r["activitySource"], "mtime");
     assert_eq!(myskills::evidence::last(r, "audit"), None);
+    Ok(())
+}
+
+#[test]
+fn targeted_reread_ignores_cache_preserves_annotations_and_repairs_retained_rows() -> Result<()> {
+    let ws = Workspace::new()?;
+    let store = ws.open()?;
+    let id = key("Codex/thread-a");
+    scan(&store)?;
+    store.review(
+        &id,
+        "audit",
+        0,
+        Some(json!({"first":"fail","result":"fail","note":"recheck"})),
+    )?;
+    store.split_task(&id, 2, true)?;
+    let codex_path = ws.home.join(CODEX);
+    let body = fs::read_to_string(&codex_path)?;
+    let failed = body.replace("code 0", "code 1");
+    fs::write(&codex_path, &failed)?;
+    let expected = store.load()?;
+    let old_other = expected
+        .sessions
+        .iter()
+        .find(|s| s["agent"] == "FreeHand")
+        .unwrap();
+    let connection = Connection::open(ws.data.join("index.sqlite3"))?;
+    // Simulate an incorrect but apparently current cache entry.
+    let path = codex_path.canonicalize()?;
+    let metadata = path.metadata()?;
+    let source = myskills::logreaders::Source {
+        path,
+        agent: "Codex".into(),
+        format: "codex".into(),
+        size: metadata.len(),
+        mtime: metadata
+            .modified()?
+            .duration_since(SystemTime::UNIX_EPOCH)?
+            .as_secs_f64(),
+    };
+    assert_eq!(
+        connection.execute(
+            "UPDATE logs SET stamp=? WHERE path=?",
+            rusqlite::params![source.stamp(), source.path.to_string_lossy()]
+        )?,
+        1
+    );
+    ws.write(FREEHAND, "invalid")?;
+    let progress = Arc::new(Progress::default());
+    store.reread_session(&expected, &id, progress.clone())?;
+    assert_eq!(progress.total.load(Ordering::Acquire), 1);
+    assert_eq!(progress.done.load(Ordering::Acquire), 1);
+    let current = ws.open()?.load()?;
+    assert_eq!(current.config, expected.config);
+    assert_eq!(current.status, expected.status);
+    assert!(current.sessions.contains(old_other));
+    assert_eq!(codex(&current)["events"][1]["failed"], true);
+    assert_eq!(codex(&current)["reviews"], codex(&expected)["reviews"]);
+    assert_eq!(
+        connection.query_row(
+            "SELECT count(*) FROM task_splits WHERE sid=? AND turn=2",
+            [&id],
+            |r| r.get::<_, i64>(0)
+        )?,
+        1
+    );
+    assert!(
+        store
+            .reread_session(&expected, &id, Default::default())
+            .is_err()
+    );
+    ws.write(CODEX, "{")?;
+    store.scan(Default::default())?;
+    let retained = store.load()?;
+    assert_eq!(retained.status["retained"], 2);
+    assert!(
+        store
+            .reread_session(&retained, &id, Default::default())
+            .is_err()
+    );
+    assert_eq!(store.load()?.sessions, retained.sessions);
+    ws.write(CODEX, &body)?;
+    store.reread_session(&retained, &id, Default::default())?;
+    let repaired = store.load()?;
+    assert_eq!(repaired.status["retained"], 1);
+    assert_eq!(repaired.status["failures"], json!({"FreeHand": 1}));
+    assert_eq!(repaired.status["coverage"]["Codex"]["indexed"], 1);
+    assert!(!repaired.retained.contains(&id));
+    assert_eq!(codex(&repaired)["stats"]["audit"]["recovered"], true);
+    assert_eq!(codex(&repaired)["reviews"], codex(&expected)["reviews"]);
+    Ok(())
+}
+
+#[test]
+fn reread_rejects_stale_permissions_missing_sources_and_changed_or_ambiguous_identity() -> Result<()>
+{
+    let ws = Workspace::new()?;
+    let store = ws.open()?;
+    let id = key("Codex/thread-a");
+    let initial = scan(&store)?;
+    let path = ws.home.join(CODEX);
+    let original = fs::read_to_string(&path)?;
+    ws.write(CODEX, &original.replace("thread-a", "thread-z"))?;
+    assert!(
+        store
+            .reread_session(&initial, &id, Default::default())
+            .is_err()
+    );
+    fs::remove_file(&path)?;
+    assert!(
+        store
+            .reread_session(&initial, &id, Default::default())
+            .is_err()
+    );
+    assert_eq!(store.load()?.sessions, initial.sessions);
+    ws.write(CODEX, &original)?;
+    ws.write(".codex/sessions/duplicate.jsonl", &original)?;
+    let ambiguous = scan(&store)?;
+    assert!(
+        store
+            .reread_session(&ambiguous, &id, Default::default())
+            .is_err()
+    );
+    assert_eq!(store.load()?.sessions, ambiguous.sessions);
+    store.clear()?;
+    assert!(
+        store
+            .reread_session(&ambiguous, &id, Default::default())
+            .is_err()
+    );
+    assert!(store.load()?.sessions.is_empty());
+    Ok(())
+}
+
+#[test]
+fn reread_cannot_publish_after_late_cancellation_revocation_or_disappearance() -> Result<()> {
+    for kind in ["stop", "revoke", "remove"] {
+        let ws = Workspace::new()?;
+        let store = ws.open()?;
+        let before = scan(&store)?;
+        let path = ws.home.join(CODEX);
+        fs::write(
+            &path,
+            fs::read_to_string(&path)?.replace("code 0", "code 1"),
+        )?;
+        // Hold the publication lock until parsing has completed.
+        let mut connection = Connection::open(ws.data.join("index.sqlite3"))?;
+        let lock =
+            connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let progress = Arc::new(Progress::default());
+        let worker = {
+            let p = progress.clone();
+            let store = store.clone();
+            std::thread::spawn(move || store.reread_session(&before, &key("Codex/thread-a"), p))
+        };
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while progress.done.load(Ordering::Acquire) != 1
+            && !worker.is_finished()
+            && std::time::Instant::now() < deadline
+        {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert_eq!(progress.done.load(Ordering::Acquire), 1);
+        assert!(!progress.committing.load(Ordering::Acquire));
+        match kind {
+            "stop" => progress.stop.store(true, Ordering::Release),
+            "revoke" => {
+                lock.execute(
+                    "UPDATE meta SET data=json_set(data,'$.days',0) WHERE key='config'",
+                    [],
+                )?;
+                lock.execute("DELETE FROM logs", [])?;
+            }
+            _ => fs::remove_file(path)?,
+        }
+        lock.commit()?;
+        assert!(worker.join().unwrap().is_err(), "{kind}");
+        let current = store.load()?;
+        if kind == "revoke" {
+            assert!(current.sessions.is_empty());
+            assert_eq!(current.config["days"], 0);
+        } else {
+            assert_eq!(codex(&current)["events"][1]["kind"], "read");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn obsolete_size_and_mtime_tokens_are_never_reused() -> Result<()> {
+    let ws = Workspace::new()?;
+    let store = ws.open()?;
+    let initial = scan(&store)?;
+    let connection = Connection::open(ws.data.join("index.sqlite3"))?;
+    connection.execute("UPDATE logs SET stamp='native-4/1/0.000000'", [])?;
+    let next = scan(&store)?;
+    assert_eq!(next.status["cached"], 0);
+    assert_eq!(next.sessions, initial.sessions);
+    assert_eq!(scan(&store)?.status["cached"], 2);
+    Ok(())
+}
+
+#[test]
+fn path_based_identity_cannot_transfer_annotations_to_a_replacement() -> Result<()> {
+    let ws = Workspace::new()?;
+    let store = ws.open()?;
+    let initial = scan(&store)?;
+    let row = initial
+        .sessions
+        .iter()
+        .find(|s| s["agent"] == "FreeHand")
+        .unwrap();
+    let file = ws.home.join(FREEHAND);
+    let replacement = file.with_extension("new");
+    fs::write(
+        &replacement,
+        fs::read_to_string(&file)?.replace("sample", "second"),
+    )?;
+    fs::rename(replacement, &file)?;
+    assert!(
+        store
+            .reread_session(&initial, text(&row["id"]), Default::default())
+            .is_err()
+    );
+    assert_eq!(initial.sessions, store.load()?.sessions);
     Ok(())
 }
