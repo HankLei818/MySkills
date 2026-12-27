@@ -323,7 +323,12 @@ fn parse(v: &Value) -> Result<Review, Problem> {
 pub fn inspect(bytes: &[u8]) -> Review {
     decode(bytes)
         .and_then(|v| parse(&v))
-        .unwrap_or_else(|problem| Review {
+        .unwrap_or_else(Review::rejected)
+}
+
+impl Review {
+    pub fn rejected(problem: Problem) -> Self {
+        Self {
             comparison: "",
             clients: 0,
             repeats: 0,
@@ -331,5 +336,6 @@ pub fn inspect(bytes: &[u8]) -> Review {
             rows: vec![],
             issues: vec![Issue::new(problem)],
             counts: Counts::default(),
-        })
+        }
+    }
 }

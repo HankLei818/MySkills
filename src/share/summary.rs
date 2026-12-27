@@ -7,6 +7,8 @@ use std::collections::BTreeSet;
 impl Problem {
     pub fn code(self) -> &'static str {
         match self {
+            Self::Usage => "usage",
+            Self::Unreadable => "unreadable",
             Self::TooLarge => "limit",
             Self::Syntax => "syntax",
             Self::DuplicateKey => "duplicate_key",

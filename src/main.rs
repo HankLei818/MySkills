@@ -8,6 +8,11 @@ mod commands;
 mod ui;
 
 fn main() -> Result<()> {
+    if env::args_os().skip(1).any(|v| v == "--check-report") {
+        std::process::exit(commands::check_report(
+            &env::args_os().skip(1).collect::<Vec<_>>(),
+        ));
+    }
     let args: Vec<_> = env::args().collect();
     let option = |flag: &str| {
         args.windows(2)

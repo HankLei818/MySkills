@@ -4,6 +4,35 @@ use anyhow::{Context, Result, ensure};
 use myskills::{migration, privacy};
 use std::path::Path;
 
+/// This command cannot initialize a workspace, launch clients or run maintenance.
+/// Accept OS paths directly. Decoder and file errors must never echo untrusted text.
+pub(super) fn check_report(args: &[std::ffi::OsString]) -> i32 {
+    use myskills::share;
+    use std::io::{self, Write};
+    let bytes = match args {
+        [flag, path] if flag == "--check-report" && path == "-" => {
+            share::read_bounded(io::stdin().lock())
+        }
+        [flag, path]
+            if flag == "--check-report"
+                && !path.is_empty()
+                && !path.as_encoded_bytes().starts_with(b"--") =>
+        {
+            share::read_file(Path::new(path))
+        }
+        _ => Err(share::Problem::Usage),
+    };
+    let review = bytes
+        .map(|b| share::inspect(&b))
+        .unwrap_or_else(share::Review::rejected);
+    let mut out = io::stdout().lock();
+    let written = writeln!(out, "{}", review.summary());
+    if written.and_then(|_| out.flush()).is_err() {
+        return 3;
+    }
+    i32::from(review.exit_code())
+}
+
 /// Help must also work when the index is missing or damaged.
 pub(super) fn help(code: &str) -> String {
     use myskills::i18n::{Locale, in_locale, tr};
@@ -18,6 +47,7 @@ pub(super) fn help(code: &str) -> String {
             ("--no-scan", "跳过启动扫描与计划任务"),
             ("--scan", "扫描已保存的来源"),
             ("--evaluate <task.json>", "在本机对照推荐"),
+            ("--check-report <path|->", "离线核对用例包，输出 JSON 摘要"),
             (
                 "--compare-packages <left-id> <right-id>",
                 "只读对比索引中的同名技能包",

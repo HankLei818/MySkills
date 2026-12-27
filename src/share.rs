@@ -95,6 +95,8 @@ pub struct Row {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Problem {
+    Usage,
+    Unreadable,
     TooLarge,
     Syntax,
     DuplicateKey,
@@ -113,6 +115,8 @@ pub enum Problem {
 impl Problem {
     pub fn label(self) -> &'static str {
         match self {
+            Self::Usage => "请指定一个用例包文件，或用 - 从标准输入读取",
+            Self::Unreadable => "无法读取用例包。请检查文件大小和读取权限。",
             Self::TooLarge => "报告超过大小或条数限制",
             Self::Syntax => "无法解析报告，请检查 JSON 格式",
             Self::DuplicateKey => "同一对象中有重复字段",

@@ -165,6 +165,24 @@ Open a report in **Experiments**.
 
 Review the preview, then copy it or save it as a new file. Cancelling before either action writes nothing. Closing the preview leaves earlier copies intact. Each new export starts with no text selected.
 
+### Check a package in a terminal
+
+```sh
+./target/release/myskills --check-report review.json
+./target/release/myskills --check-report - < review.json
+```
+
+Both commands print one JSON summary. Use a **case package** as input. A public summary lacks the original pairs needed to repeat the check. The checker runs without an account or a workspace. Run it separately from scan and maintenance commands.
+
+| Exit | Meaning |
+|---|---|
+| 0 | No new failures. Check `counts.bothFailed` for cases that failed on both sides. |
+| 1 | A previously passing case regressed. Open the numbers in `regressions` in the desktop app. |
+| 2 | Some comparisons are missing or inconclusive. Check `incomplete` and `issues`. |
+| 3 | Check the command, file access or package format. |
+
+The highest code wins. If #2 regressed and #3 is missing, the command returns 2 and lists both. It checks the recorded results without running the skill.
+
 ### Optional network features
 
 Local replay is independent of these features. Model advice or experiments can transmit input to providers via your signed-in CLI and consume quota. Check the recipient and exact prompt before sending. FreeHand may access tools and keep its own history. Stopping a wait cannot recall an already sent request.
@@ -249,6 +267,7 @@ Run the executable inside the macOS bundle at `MySkills.app/Contents/MacOS/MySki
 | `--tasks`, `--health`, `--governance` | Inspect task outcomes, evidence coverage or cleanup and restore metrics. |
 | `--capabilities --skill <name>` | Inspect the installed copies and past calls. Find each local `skillId` under `entryLocations`. |
 | `--compare-packages <left-id> <right-id>` | Compare those two indexed copies. The JSON lists relative file names, sizes and permission changes. It omits file contents. |
+| `--check-report <path or ->` | [Check an offline case package](#check-a-package-in-a-terminal) and print a JSON summary. Use `-` for standard input. |
 | `--evaluate FILE.json` | Compare local recommendation rankings on an independent case set. |
 | `--diagnostics` | Read a limited diagnostic report. Review the file before sharing. |
 | `--snapshot NEW_DIR --data DIR` | Create a workspace snapshot at an unused destination. |

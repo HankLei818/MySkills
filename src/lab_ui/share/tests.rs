@@ -214,3 +214,30 @@ fn passing_the_regression_check_does_not_hide_a_pair_with_two_failures() {
         0
     );
 }
+
+#[test]
+fn desktop_and_command_line_agree_on_the_same_bytes_for_all_four_states() {
+    let mut screen = Screen::new();
+    let mut report: serde_json::Value = serde_json::from_str(format::sample()).unwrap();
+    for (count, code, label) in [
+        (3, 2, "记录不全"),
+        (2, 1, "退步"),
+        (1, 0, "未发现退步"),
+        (0, 3, "格式错误"),
+    ] {
+        report["cases"].as_array_mut().unwrap().truncate(count);
+        report["results"]
+            .as_array_mut()
+            .unwrap()
+            .truncate(count * 2);
+        let data = serde_json::to_vec(&report).unwrap();
+        let check = format::inspect(&data);
+        assert_eq!(check.exit_code(), code);
+        let shown = screen.read(&data);
+        bounds(&shown, label);
+        bounds(&shown, &msg!("命令行退出码 {}", check.exit_code()));
+        if count == 3 {
+            assert!(has(&shown, "缺少 1 条单侧结果。") && has(&shown, "退步 1"));
+        }
+    }
+}

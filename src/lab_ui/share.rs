@@ -17,7 +17,7 @@ mod tests;
 #[derive(Default)]
 pub(super) struct Offline {
     pub(super) active: bool,
-    reading: Option<mpsc::Receiver<anyhow::Result<format::Review>>>,
+    reading: Option<mpsc::Receiver<format::Review>>,
     document: Option<Document>,
     draft: Option<publish::Draft>,
     error: Option<&'static str>,
@@ -59,7 +59,9 @@ impl Offline {
         if std::thread::Builder::new()
             .name("read-case-package".into())
             .spawn(move || {
-                let result = format::read_file(&path).map(|bytes| format::inspect(&bytes));
+                let result = format::read_file(&path)
+                    .map(|bytes| format::inspect(&bytes))
+                    .unwrap_or_else(format::Review::rejected);
                 let _ = tx.send(result);
             })
             .is_ok()
@@ -72,7 +74,7 @@ impl Offline {
     fn poll(&mut self, ui: &mut Ui) {
         let Some(rx) = &self.reading else { return };
         match rx.try_recv() {
-            Ok(Ok(review)) => {
+            Ok(review) => {
                 self.document = Some(Document::new(review, false));
                 self.reading = None;
             }

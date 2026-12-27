@@ -82,6 +82,7 @@ fn status(ui: &mut Ui, review: &Review) {
     };
     ui.horizontal_wrapped(|ui| {
         ui.label(heading(ui, label, 18.).color(tone));
+        caption(ui, msg!("命令行退出码 {}", review.exit_code()));
         if counts.cases > 0 {
             caption(
                 ui,

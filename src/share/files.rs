@@ -1,40 +1,45 @@
 //! No workspace, model or client is needed to read a review package.
-use super::MAX_BYTES;
+use super::{MAX_BYTES, Problem};
 use anyhow::{Result, ensure};
 use std::{fs, io::Read, path::Path};
 
 /// Never let a file that's still growing bypass the package size limit.
-pub fn read_bounded(input: impl Read) -> Result<Vec<u8>> {
+pub fn read_bounded(input: impl Read) -> Result<Vec<u8>, Problem> {
     let mut buf = Vec::new();
     input
         .take(MAX_BYTES as u64 + 1)
         .read_to_end(&mut buf)
-        .map_err(|_| anyhow::anyhow!("无法读取报告，请检查文件权限。"))?;
-    ensure!(buf.len() <= MAX_BYTES, "报告不能超过 1 MiB。");
+        .map_err(|_| Problem::Unreadable)?;
+    if buf.len() > MAX_BYTES {
+        return Err(Problem::TooLarge);
+    }
     Ok(buf)
 }
 
-pub fn read_file(path: &Path) -> Result<Vec<u8>> {
-    let unreadable = || anyhow::anyhow!("请选择可读取的普通报告文件。");
-    let meta = fs::symlink_metadata(path).map_err(|_| unreadable())?;
-    ensure!(
-        meta.is_file() && !crate::catalog::linked_meta(&meta),
-        unreadable()
-    );
-    ensure!(meta.len() <= MAX_BYTES as u64, "报告不能超过 1 MiB。");
-    let file = fs::File::open(path).map_err(|_| unreadable())?;
-    let opened = file.metadata().map_err(|_| unreadable())?;
-    ensure!(opened.is_file() && opened.len() == meta.len(), unreadable());
+pub fn read_file(path: &Path) -> Result<Vec<u8>, Problem> {
+    let meta = fs::symlink_metadata(path).map_err(|_| Problem::Unreadable)?;
+    if !meta.is_file() || crate::catalog::linked_meta(&meta) {
+        return Err(Problem::Unreadable);
+    }
+    if meta.len() > MAX_BYTES as u64 {
+        return Err(Problem::TooLarge);
+    }
+    let file = fs::File::open(path).map_err(|_| Problem::Unreadable)?;
+    let opened = file.metadata().map_err(|_| Problem::Unreadable)?;
+    if !opened.is_file() || opened.len() != meta.len() {
+        return Err(Problem::Unreadable);
+    }
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        ensure!(
-            (meta.dev(), meta.ino()) == (opened.dev(), opened.ino()),
-            unreadable()
-        );
+        if (meta.dev(), meta.ino()) != (opened.dev(), opened.ino()) {
+            return Err(Problem::Unreadable);
+        }
     }
     let bytes = read_bounded(file)?;
-    ensure!(bytes.len() as u64 == meta.len(), unreadable());
+    if bytes.len() as u64 != meta.len() {
+        return Err(Problem::Unreadable);
+    }
     Ok(bytes)
 }
 
