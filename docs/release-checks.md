@@ -14,7 +14,7 @@ For a repeatable performance profile, use the [isolated benchmark](#4-性能). I
 
 ### Check the desktop layout
 
-On Mac, collapse and expand the sidebar at 70% zoom and at actual size. The sidebar button should stay clear of the three window controls. Drag the window by an empty part of the top row. Double-click that space and check the result against the title bar action in System Settings. Double-clicking a navigation button should leave the window size alone. Enter full screen, exit, then check **MySkills → About MySkills** against the installed version.
+On Mac, collapse and expand the sidebar at 70% zoom and at actual size. The sidebar button should stay clear of the three window controls. Drag the window by an empty part of the top row. Double-click that space and move the pointer immediately. Check the result against the title bar action in System Settings. Double-clicking a navigation button should leave the window size alone. Enter full screen, exit, then check **MySkills → About MySkills** against the installed version.
 
 On the dashboard, open a day with enough events to scroll. Keep the date, event count and first row on separate lines. Check the ranking, activity, failure and single-skill views as well. In a narrow window, check that the replay grouping control leaves room for the title action. Try the long status labels in Portuguese and the comparison diagram in French.
 

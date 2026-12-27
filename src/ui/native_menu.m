@@ -7,6 +7,7 @@
 @property(nonatomic, strong) NSMutableArray<NSMenuItem *> *commands;
 @property(nonatomic) void (*invoke)(size_t, const char *);
 @property(nonatomic) uint64_t enabled;
+@property(nonatomic) BOOL doubleClick;
 - (void)routeEditing:(NSNotification *)notification;
 - (void)invokeItem:(NSMenuItem *)item;
 @end
@@ -97,9 +98,9 @@ void ms_window_controls(float *width, float *height) {
 // AppKit counts clicks using the user's timing and pointer tolerance.
 // Defer resizing until egui has finished drawing the current frame.
 void ms_titlebar_click(void) {
-    NSEvent *event = NSApp.currentEvent;
+    if (!target.doubleClick) return;
+    target.doubleClick = NO;
     NSWindow *window = target.window;
-    if (event.type != NSEventTypeLeftMouseUp || event.window != window || event.clickCount != 2) return;
     dispatch_async(dispatch_get_main_queue(), ^{
         if (window != target.window || !target.ownsKeyboard ||
             (window.styleMask & NSWindowStyleMaskFullScreen)) return;
@@ -120,6 +121,13 @@ void ms_menu_begin(void (*invoke)(size_t index, const char *paste_utf8)) {
     if (!target) {
         target = [MSMenuTarget new];
         target.window = NSApp.mainWindow;
+        // A pointer move can replace NSApp.currentEvent before egui reports
+        // the click. Keep only AppKit's double-click flag for our own window.
+        [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseUp
+                                              handler:^NSEvent *(NSEvent *event) {
+            target.doubleClick = event.window == target.window && event.clickCount == 2;
+            return event;
+        }];
         [NSNotificationCenter.defaultCenter addObserver:target
                                               selector:@selector(routeEditing:)
                                                   name:NSWindowDidBecomeKeyNotification
