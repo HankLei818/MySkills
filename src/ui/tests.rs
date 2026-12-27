@@ -292,6 +292,77 @@ fn shortcuts_open_search_filter_and_navigate_without_a_mouse() -> Result<()> {
 }
 
 #[test]
+fn select_all_in_help_does_not_select_skills_behind_it() -> Result<()> {
+    let seen = |out: &FullOutput, value: &str| {
+        out.shapes
+            .iter()
+            .any(|s| matches!(&s.shape, Shape::Text(text) if text.galley.text().contains(value)))
+    };
+    let mut h = Harness::new()?;
+    h.app.go(Page::Library);
+    h.app.shell.help = true;
+    h.settle();
+    h.key(Key::A, Modifiers::COMMAND);
+    h.app.shell.help = false;
+    assert!(!seen(&h.settle(), "已选 3 项"));
+    h.key(Key::A, Modifiers::COMMAND);
+    assert!(seen(&h.settle(), "已选 3 项"));
+    Ok(())
+}
+
+#[test]
+fn closing_a_window_preserves_draft_until_explicit_discard() -> Result<()> {
+    use myskills::i18n::Locale;
+
+    fn request_close(h: &mut Harness) -> bool {
+        h.time += 0.08;
+        let mut raw = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, h.size)),
+            time: Some(h.time),
+            ..Default::default()
+        };
+        raw.viewports
+            .get_mut(&ViewportId::ROOT)
+            .unwrap()
+            .events
+            .push(ViewportEvent::Close);
+        let out = h.ctx.run(raw, |ctx| h.app.render(ctx));
+        out.viewport_output[&ViewportId::ROOT]
+            .commands
+            .contains(&ViewportCommand::CancelClose)
+    }
+
+    for language in Locale::ALL {
+        let mut h = Harness::new()?;
+        h.app.shell.language = language;
+        h.size = vec2(960., 660.);
+        h.settle();
+        assert!(!request_close(&mut h));
+        h.app.new_skill_draft();
+        h.app.form.text = "example".into();
+        h.settle();
+        for escape in [true, false] {
+            assert!(request_close(&mut h));
+            h.settle();
+            assert!(!h.app.navigation_available(&h.ctx));
+            if escape {
+                h.key(Key::Escape, Modifiers::NONE);
+            } else {
+                h.click_text(tr("继续编辑"));
+            }
+            assert!(h.app.close_request == dialogs::CloseRequest::Idle);
+            assert!(matches!(h.app.dialog, Dialog::Edit(false)));
+            assert_eq!(h.app.form.text, "example");
+        }
+        assert!(request_close(&mut h));
+        h.click_text(tr("放弃修改"));
+        assert!(h.app.close_request == dialogs::CloseRequest::Discard);
+        assert!(!request_close(&mut h));
+    }
+    Ok(())
+}
+
+#[test]
 fn organize_from_sidebar_and_undo_with_keyboard_input() -> Result<()> {
     let mut gui = Harness::new()?;
     gui.size = vec2(960., 660.);

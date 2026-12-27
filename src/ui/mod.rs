@@ -32,6 +32,8 @@ use myskills::palette::pal;
 mod cleanup;
 mod dialogs;
 mod library;
+#[cfg(target_os = "macos")]
+mod mac_menu;
 mod organizer;
 mod prepared;
 use prepared::Prepared;
@@ -139,6 +141,7 @@ pub struct App {
     nav: Nav,
     back: Vec<Nav>,
     dialog: Dialog,
+    close_request: dialogs::CloseRequest,
     history: dialogs::UpgradeHistory,
     form: Input,
     lab: LabUi,
@@ -243,6 +246,7 @@ impl App {
             nav: Nav::default(),
             back: vec![],
             dialog: Dialog::None,
+            close_request: Default::default(),
             history: Default::default(),
             form: Input::default(),
             lab: Default::default(),
@@ -465,7 +469,7 @@ impl App {
         self.notice = None;
     }
     fn go(&mut self, page: Page) {
-        if self.guard_settings(page) {
+        if self.guard_settings(setup::Destination::Page(page)) {
             return;
         }
         if matches!(page, Page::Home | Page::Organize) {
@@ -515,7 +519,7 @@ impl App {
         self.dialog = Dialog::None;
     }
     fn prev(&mut self) {
-        if self.nav.page == Page::Settings && self.guard_settings(Page::Home) {
+        if self.guard_settings(setup::Destination::Back) {
             return;
         }
         self.org.picked.clear();
@@ -761,11 +765,17 @@ impl App {
     }
 }
 impl eframe::App for App {
+    #[cfg(target_os = "macos")]
+    fn raw_input_hook(&mut self, ctx: &Context, input: &mut RawInput) {
+        mac_menu::dispatch(Some(self), ctx, input);
+    }
     fn clear_color(&self, visuals: &Visuals) -> [f32; 4] {
         visuals.panel_fill.to_normalized_gamma_f32()
     }
     fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
         self.render(ctx);
+        #[cfg(target_os = "macos")]
+        mac_menu::sync(Some(self), ctx);
         if !self.access.checking()
             && !self.names.busy()
             && self.task.is_none()
@@ -776,7 +786,39 @@ impl eframe::App for App {
     }
 }
 impl App {
+    fn navigation_available(&self, ctx: &Context) -> bool {
+        self.close_request == dialogs::CloseRequest::Idle
+            && !self.setup.blocks_navigation()
+            && matches!(self.dialog, Dialog::None)
+            && !self.privacy_busy()
+            && !self.schedule.visible()
+            && !self.advice.busy_dialog()
+            && !self.tracking.visible()
+            && self.task_review.is_none()
+            && !self.home.in_dialog()
+            && !self.shell.help
+            && !self.cleanup.modal_open()
+            && !self.access.is_open()
+            && ctx.memory(|m| m.top_modal_layer().is_none())
+    }
+
+    fn find(&mut self) {
+        if matches!(
+            self.nav.page,
+            Page::Library | Page::Replay | Page::Collection | Page::Archived
+        ) {
+            self.search_next = true;
+        } else {
+            self.open(Dialog::Search);
+        }
+    }
+
     fn render(&mut self, ctx: &Context) {
+        self.render_workspace(ctx);
+        self.handle_close(ctx);
+    }
+
+    fn render_workspace(&mut self, ctx: &Context) {
         self.shell.activate(ctx);
         if self.nav.page != Page::Replay || self.privacy_busy() {
             self.replay.close_answers();
@@ -803,30 +845,12 @@ impl App {
                 && !self.snapshots.busy()
                 && self.nav.page != Page::Backup,
         );
-        if matches!(self.dialog, Dialog::None)
-            && !self.privacy_busy()
-            && !self.schedule.visible()
-            && !self.advice.busy_dialog()
-            && !self.tracking.visible()
-            && self.task_review.is_none()
-            && !self.home.in_dialog()
-            && !self.shell.help
-            && !self.cleanup.modal_open()
-            && !self.access.is_open()
-            && ctx.memory(|m| m.top_modal_layer().is_none())
-        {
+        if self.navigation_available(ctx) {
             if ctx.input(|i| i.modifiers.command && i.key_pressed(Key::K)) {
                 self.open(Dialog::Search);
             }
             if !ctx.wants_keyboard_input() && ctx.input(|i| i.key_pressed(Key::Slash)) {
-                if !matches!(
-                    self.nav.page,
-                    Page::Library | Page::Replay | Page::Collection | Page::Archived
-                ) {
-                    self.open(Dialog::Search);
-                } else {
-                    self.search_next = true;
-                }
+                self.find();
             }
             if ctx.input(|i| i.modifiers.command && i.key_pressed(Key::Comma)) {
                 self.go(Page::Settings)

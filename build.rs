@@ -16,10 +16,43 @@ fn sdk_rc() -> Option<PathBuf> {
         .max()
 }
 
+fn macos_menu() -> io::Result<()> {
+    const SOURCE: &str = "src/ui/native_menu.m";
+    println!("cargo:rerun-if-changed={SOURCE}");
+    for key in ["MACOSX_DEPLOYMENT_TARGET", "SDKROOT", "DEVELOPER_DIR"] {
+        println!("cargo:rerun-if-env-changed={key}");
+    }
+    let (arch, minimum) = match env::var("CARGO_CFG_TARGET_ARCH").unwrap().as_str() {
+        "aarch64" => ("arm64", "11.0"),
+        "x86_64" => ("x86_64", "10.12"),
+        other => return Err(io::Error::other(format!("Unsupported macOS arch: {other}"))),
+    };
+    let minimum = env::var("MACOSX_DEPLOYMENT_TARGET").unwrap_or_else(|_| minimum.into());
+    let object = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("native_menu.o");
+    let status = Command::new("xcrun")
+        .args(["--sdk", "macosx", "clang", "-fobjc-arc", "-arch", arch])
+        .arg(format!("-mmacosx-version-min={minimum}"))
+        .args(["-c", SOURCE, "-o"])
+        .arg(&object)
+        .status()?;
+    if !status.success() {
+        return Err(io::Error::other(format!(
+            "Compiling {SOURCE} failed: {status}"
+        )));
+    }
+    // The UI lives in the binary, including its unit-test harness.
+    let bin = env::var("CARGO_PKG_NAME").unwrap();
+    println!("cargo:rustc-link-arg-bin={bin}={}", object.display());
+    println!("cargo:rustc-link-arg-bin={bin}=-Wl,-framework,AppKit,-framework,Foundation,-lobjc");
+    Ok(())
+}
+
 fn main() -> io::Result<()> {
     println!("cargo:rerun-if-changed=build.rs");
-    if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
-        return Ok(());
+    match env::var("CARGO_CFG_TARGET_OS").as_deref() {
+        Ok("macos") => return macos_menu(),
+        Ok("windows") => {}
+        _ => return Ok(()),
     }
 
     const ICON: &str = "assets/MySkills.ico";

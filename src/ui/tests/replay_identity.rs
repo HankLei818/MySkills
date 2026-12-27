@@ -33,6 +33,69 @@ fn seen(frame: &FullOutput, s: &str) -> bool {
 }
 
 #[test]
+fn discard_settings_resumes_the_requested_history_entry() -> Result<()> {
+    for back in [true, false] {
+        let mut h = Harness::new()?;
+        if !back {
+            h.app.go(Page::Settings);
+            h.wait_idle();
+        }
+        h.app.go(Page::Replay);
+        h.app.nav.query = "alpha".into();
+        h.app.nav.filter.clear();
+        let sid = h.app.nav.sid.clone();
+        if back {
+            h.app.go(Page::Settings);
+        } else {
+            h.app.prev();
+        }
+        h.wait_idle();
+        h.app.settings["days"] = json!(42);
+        assert!(h.app.dirty());
+        let navigate = |app: &mut App| if back { app.prev() } else { app.next() };
+        navigate(&mut h.app);
+        h.click_text("取消");
+        assert!(h.app.dirty());
+        assert_eq!(h.app.nav.page, Page::Settings);
+        navigate(&mut h.app);
+        h.click_text("放弃并离开");
+        assert_eq!(h.app.nav.page, Page::Replay);
+        assert_eq!(h.app.nav.sid, sid);
+        assert_eq!(h.app.nav.query, "alpha");
+        assert!(h.app.nav.filter.is_empty());
+        assert!(!h.app.dirty());
+        if back {
+            h.app.next()
+        } else {
+            h.app.prev()
+        }
+        assert_eq!(h.app.nav.page, Page::Settings);
+    }
+    Ok(())
+}
+
+#[test]
+fn manual_rescan_keeps_the_replay_filter_selection_and_history() -> Result<()> {
+    let mut h = Harness::new()?;
+    h.app.go(Page::Replay);
+    h.app.nav.query = "alpha".into();
+    h.app.nav.filter.clear();
+    h.settle();
+    let sid = h.app.nav.sid.clone();
+    assert!(!sid.is_empty());
+    let history = h.app.back.len();
+    h.app.scan();
+    assert!(h.app.task.is_some());
+    h.wait_idle();
+    assert_eq!(h.app.nav.page, Page::Replay);
+    assert_eq!(h.app.nav.sid, sid);
+    assert_eq!(h.app.nav.query, "alpha");
+    assert!(h.app.nav.filter.is_empty());
+    assert_eq!(h.app.back.len(), history);
+    Ok(())
+}
+
+#[test]
 fn same_project_and_minute_show_distinct_stable_ids_without_reading_titles() -> Result<()> {
     let mut h = replay_fixture()?;
     for size in [vec2(1360., 868.), vec2(960., 660.)] {

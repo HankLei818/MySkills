@@ -111,7 +111,74 @@ fn edit(ui: &mut Ui, s: &mut String, label: &str) {
     ui.label(label);
     ui.add(TextEdit::singleline(s).desired_width(f32::INFINITY));
 }
+
+#[derive(Default, PartialEq, Eq)]
+pub(super) enum CloseRequest {
+    #[default]
+    Idle,
+    Confirm,
+    Discard,
+}
+
 impl App {
+    pub(super) fn handle_close(&mut self, ctx: &Context) {
+        // Stay on the normal update loop. A nested system alert can destroy
+        // the host window while the current frame still owns its view.
+        if ctx.input(|i| i.viewport().close_requested()) {
+            if self
+                .task
+                .as_ref()
+                .is_some_and(|t| t.progress.committing.load(Ordering::Acquire))
+            {
+                ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+                self.note(tr("等待本机事务完成，请勿退出。"));
+                return;
+            }
+            if self.close_request == CloseRequest::Discard {
+                return;
+            }
+            if self.dirty()
+                || matches!(
+                    self.dialog,
+                    Dialog::Edit(_) | Dialog::Review(_) | Dialog::Label | Dialog::Rule
+                )
+                || self.advice.unsaved_revision()
+                || self.task_review.as_ref().is_some_and(|r| r.dirty())
+            {
+                ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+                self.close_request = CloseRequest::Confirm;
+            }
+        }
+        if self.close_request != CloseRequest::Confirm {
+            return;
+        }
+        let response = Modal::new(Id::new("confirm-close"))
+            .frame(
+                Frame::popup(&ctx.style())
+                    .inner_margin(22)
+                    .corner_radius(14),
+            )
+            .show(ctx, |ui| {
+                ui.set_width(420.);
+                heading(ui, tr("关闭窗口"), 20.);
+                paragraph(ui, tr("当前修改尚未保存，关闭后会丢失。"), 14., 23.);
+                ui.add_space(8.);
+                ui.horizontal_wrapped(|ui| {
+                    if primary(ui, tr("继续编辑")) {
+                        self.close_request = CloseRequest::Idle;
+                    }
+                    if outline(ui, tr("放弃修改")) {
+                        self.close_request = CloseRequest::Discard;
+                        ctx.send_viewport_cmd(ViewportCommand::Close);
+                        ctx.request_repaint();
+                    }
+                });
+            });
+        if response.should_close() {
+            self.close_request = CloseRequest::Idle;
+        }
+    }
+
     pub(super) fn review_record(&self, slug: &str) -> &V {
         self.data
             .sessions

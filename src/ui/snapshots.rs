@@ -388,8 +388,15 @@ impl Recovery {
     }
 }
 impl eframe::App for Recovery {
+    #[cfg(target_os = "macos")]
+    fn raw_input_hook(&mut self, ctx: &Context, input: &mut RawInput) {
+        mac_menu::dispatch(None, ctx, input);
+    }
+
     fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
         self.draw(ctx);
+        #[cfg(target_os = "macos")]
+        mac_menu::sync(None, ctx);
         style::capture(ctx);
     }
 }

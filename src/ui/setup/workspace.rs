@@ -461,9 +461,13 @@ impl App {
         if yes {
             self.setup.prompt = None;
             match what {
-                Prompt::Discard(page) => {
+                Prompt::Discard(destination) => {
                     self.restore_draft();
-                    self.go(page)
+                    match destination {
+                        Destination::Page(page) => self.go(page),
+                        Destination::Back => self.prev(),
+                        Destination::Forward => self.next(),
+                    }
                 }
                 Prompt::QuitGuide => self.close_guide(),
                 Prompt::Restart => {

@@ -103,7 +103,7 @@ impl Review {
         v["evidence"] = json!(self.evidence.trim());
         v
     }
-    fn dirty(&self) -> bool {
+    pub(super) fn dirty(&self) -> bool {
         self.original != self.payload()
     }
     fn render(&mut self, ctx: &Context, ds: &Dataset, t: &Delivery) -> Option<Command> {

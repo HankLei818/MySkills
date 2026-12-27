@@ -340,6 +340,11 @@ impl LibraryUi {
     }
 }
 impl App {
+    pub(super) fn new_skill_draft(&mut self) {
+        self.open(Dialog::Edit(false));
+        self.form.text = "---\nname: \ndescription: \n---\n\n".into();
+    }
+
     pub(super) fn library_section(&mut self, section: &str) {
         self.go(Page::Library);
         self.lib.clear_selection();
@@ -468,8 +473,7 @@ impl App {
             resp.on_hover_text(name);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if tool(ui, Glyph::Plus, "", 34., false, tr("新建技能草稿")) {
-                    self.open(Dialog::Edit(false));
-                    self.form.text = "---\nname: \ndescription: \n---\n\n".into();
+                    self.new_skill_draft();
                 }
                 let toggle = ui.add(
                     Button::new(
@@ -558,10 +562,7 @@ impl App {
         }
         let groups = self.groups();
         let has_filter = filtered || !self.nav.query.is_empty();
-        let safe = matches!(self.dialog, Dialog::None)
-            && !self.advice.busy_dialog()
-            && !self.cleanup.modal_open()
-            && !ui.memory(|m| m.any_popup_open());
+        let safe = self.navigation_available(ui.ctx()) && !ui.memory(|m| m.any_popup_open());
         if safe
             && !ui.ctx().wants_keyboard_input()
             && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::A))

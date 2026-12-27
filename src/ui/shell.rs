@@ -28,7 +28,7 @@ pub(super) struct Shell {
     pub(super) language: Locale,
     applied: Option<(bool, bool)>,
     pub compact: bool,
-    mini: bool,
+    pub(super) mini: bool,
     fold: [bool; 2],
     pub help: bool,
 }
@@ -217,10 +217,7 @@ pub(super) fn change_language(ctx: &Context, current: &mut Locale, next: Locale)
 
 impl App {
     pub(super) fn next(&mut self) {
-        if self.nav.page == Page::Settings
-            && let Some(n) = self.forward.last()
-            && self.guard_settings(n.page)
-        {
+        if self.guard_settings(setup::Destination::Forward) {
             return;
         }
         if let Some(n) = self.forward.pop() {
@@ -274,6 +271,13 @@ impl App {
             self.go(page)
         }
     }
+    pub(super) fn toggle_sidebar(&mut self, ctx: &Context) {
+        let mini = !self.shell.mini;
+        if self.save_look(ctx, "mini", json!(mini)) {
+            self.shell.mini = mini;
+        }
+    }
+
     pub(super) fn navigation(&mut self, ctx: &Context) {
         let mini = self.shell.mini;
         let w = if mini {
@@ -630,8 +634,7 @@ impl App {
                 ui.horizontal_centered(|ui| {
                     ui.spacing_mut().item_spacing.x = 6.;
                     if icon_button(ui, Glyph::Side, tr("展开或收起侧栏"), true, 30.) {
-                        self.shell.mini = !self.shell.mini;
-                        self.save_look(ctx, "mini", json!(self.shell.mini));
+                        self.toggle_sidebar(ctx);
                     }
                     ui.add_space(7.);
                     if icon_button(ui, Glyph::Back, tr("后退"), !self.back.is_empty(), 30.) {
@@ -713,14 +716,38 @@ impl App {
     pub(super) fn status_area(&mut self, ctx: &Context) {
         if self.shell.help {
             let mut close = false;
-            let m=Modal::new(Id::new("help")).show(ctx,|ui|{
- ui.set_width(395.);heading(ui,tr("使用说明"),20.);
- paragraph(ui,tr("在技能库用右键打开操作菜单，按住 Shift 连选，或将技能拖到左侧分类。复盘时点开会话，在「逐轮对话」查看提问、技能记录和最终回答。若正文已收起，点「显示问答」。左右键切换有技能证据的回合。"),14.,23.);
- for (title,k) in [(tr("全局搜索"),"K"),(tr("技能库"),"1"),(tr("会话复盘"),"2"),(tr("设置"),",")]{
- ui.horizontal(|ui|{ui.label(title);ui.with_layout(Layout::right_to_left(Align::Center),|ui|{ui.monospace(format!("{} + {k}",if cfg!(target_os="macos"){"Cmd"}else{"Ctrl"}));});});
- }
- muted(ui,tr("Alt + ← / →   后退与前进     Esc   关闭弹窗"));
- close=primary(ui,tr("知道了"));});
+            let m = Modal::new(Id::new("help")).show(ctx, |ui| {
+                ui.set_width(395.);
+                heading(ui, tr("使用说明"), 20.);
+                ScrollArea::vertical()
+                    .max_height(ctx.screen_rect().height() * 0.65)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        paragraph(ui,tr("在技能库用右键打开操作菜单，按住 Shift 连选，或将技能拖到左侧分类。复盘时点开会话，在「逐轮对话」查看提问、技能记录和最终回答。若正文已收起，点「显示问答」。左右键切换有技能证据的回合。"),14.,23.);
+                        let modifier = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
+                        let mut shortcut = |title: &str, key: &str| {
+                            ui.horizontal(|ui| {
+                                ui.label(title);
+                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                    ui.monospace(format!("{modifier} + {key}"));
+                                });
+                            });
+                        };
+                        shortcut(tr("全局搜索"), "K");
+                        shortcut(tr("技能库"), "1");
+                        shortcut(tr("会话复盘"), "2");
+                        #[cfg(target_os = "macos")]
+                        {
+                            shortcut(tr("跨端对比"), "3");
+                            shortcut(tr("查找…"), "F");
+                            shortcut(tr("新建技能草稿"), "N");
+                            shortcut(tr("重新扫描"), "R");
+                        }
+                        shortcut(tr("设置"), ",");
+                        muted(ui, tr("Alt + ← / →   后退与前进     Esc   关闭弹窗"));
+                    });
+                close = primary(ui, tr("知道了"));
+            });
             self.shell.help = !(m.should_close() || close);
         }
         if self

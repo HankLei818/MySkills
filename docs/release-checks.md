@@ -8,6 +8,8 @@ Use the tagged [source](../README.md) and [release files](https://github.com/Han
 4. Open a fresh workspace. Check the English welcome screen and try each [language](languages.md) at 960 × 660 and 1360 × 868. Switch themes, restart and verify your choice. The checkout questions, skill names and answers should stay unchanged when you switch the interface.
 5. In the sample, trace the failure in turn 2 and recovery in turn 3. Filter by skill, return to the surrounding conversation and read the final reply. Confirm that loading a skill does not mark the task as accepted.
 
+On Mac, open **View → Session replay**, press `⌘F` and paste a sample title once. Check undo and redo, then open a new draft. Page changes should be unavailable until the draft closes. Switch the interface language and check the menu titles again.
+
 For a repeatable performance profile, use the [isolated benchmark](#4-性能). It generates its own logs. The separate `onboarding_real_local_scan_and_restart` test reads your installed skills and recent logs. Run it only if you intend to grant that access, and keep its output private.
 
 ### Check the desktop layout
@@ -58,6 +60,7 @@ Linux 应在两个真实会话里各运行一次。在 X11 中只保留 `DISPLAY
 
 1. 使用新建的独立用户根及数据目录，核对未授权时无读取、跳过引导、重启和重新选择。先用小范围数据扫描，暂停、继续、取消和断开访问。核对旧索引仍可用，明确变更后再替换。检查系统文件选择器和应用切回前台时的权限刷新。
 2. 检查 960 × 660、1360 × 868、系统跟随、深浅主题、125% 和 150% 缩放。用键盘在任务、详情、筛选和确认窗口间移动。核对长名称、中文与英文混排、滚动后操作入口及返回位置。
+   在 Mac 上从「视图」打开「会话复盘」，按 `⌘F` 粘贴一个样例标题，确认只插入一次。检查撤销、重做。打开草稿后，菜单应暂时禁用页面切换。关闭草稿，切换语言，核对菜单标题。
 3. 用两条同项目、同名、同一分钟的会话核对短编号。展开主会话，选择一个子线程，返回主会话。按标题、技能、模型、编号查询，再隐藏标题，确认搜索结果随之更新。禁用日志来源或清除索引后检查迟到的结果没有重新显示。
 
    在隔离日志中准备三轮问答，只给第一和第三轮加技能事件。自动选中时不显示正文，点会话后核对同一轮的提问、技能和最终回答，核对第二轮没有上一轮的技能证据。测试长会话输入轮次、只记录提问、取消、压缩日志与子线程跳转。故意写入重复的主会话轮次编号，确认不会猜测目标。隐藏问答、换页、换会话或离开页面后确认旧内容消失，索引、诊断及助手预览中均不含测试正文。

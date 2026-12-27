@@ -170,6 +170,9 @@ impl AdviceUi {
     pub(super) fn busy_dialog(&self) -> bool {
         self.mode.is_some() || self.connections.modal_open()
     }
+    pub(super) fn unsaved_revision(&self) -> bool {
+        self.editor.as_ref().is_some_and(revision::Editor::dirty)
+    }
     fn resume_running(&mut self) -> bool {
         if let Some(job) = &self.job {
             self.mode = Some(if job.probe {
@@ -1108,13 +1111,7 @@ impl App {
                     });
             });
         if close || modal.should_close() || follow.is_some() {
-            if matches!(view, Panel::Edit | Panel::Diff)
-                && self
-                    .advice
-                    .editor
-                    .as_ref()
-                    .is_some_and(revision::Editor::dirty)
-            {
+            if matches!(view, Panel::Edit | Panel::Diff) && self.advice.unsaved_revision() {
                 self.advice.discard_revision = true;
                 return;
             }

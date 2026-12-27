@@ -2,14 +2,15 @@
 
 ## [1.0.4](https://github.com/HankLei818/MySkills/releases/tag/v1.0.4) · Replay and desktop fixes
 
-- Codex replay keeps browser comments and follow-up questions in order. Page state, screenshot labels and attachment paths no longer crowd out the question.
+- Codex replay keeps browser comments and follow-up questions in order. Page state, screenshot labels and attachment paths no longer crowd out the question. Rescanning keeps your place in the session list.
 - The dashboard keeps the date and summary above the event list. Longer translations have room beside switches, status icons and review controls.
+- On Mac, choose **View → Session replay** or **File → New Skill Draft…** from the system menu bar. **Edit → Find…** focuses the search field in the library and replay.
 - On Apple Silicon, open the [DMG](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/MySkills-macOS.dmg), drag MySkills into Applications, then eject the disk image. The app is ad hoc signed and has no Apple notarization.
 - The [guide](docs/guide.md) now starts with your first scan, finding a session and following a failed request through its retry.
 
 ### 中文更新
 
-会话复盘保留 Codex 网页批注和后续提问，清理自动附带的页面信息。修复工作台事件标题与统计重叠，以及长文字遮住开关、图标和复核选项的问题。Mac 版改用 DMG 安装。[中文手册](docs/guide.zh-CN.md)
+会话复盘保留 Codex 网页批注和后续提问，清理自动附带的页面信息。重新扫描后保留原来的会话选择和筛选条件。修复工作台事件标题与统计重叠，以及长文字遮住开关、图标和复核选项的问题。Mac 版改用 DMG 安装。现在可以从系统菜单栏的「视图」进入会话复盘，从「文件」新建技能草稿。[中文手册](docs/guide.zh-CN.md)
 
 ## [1.0.3](https://github.com/HankLei818/MySkills/releases/tag/v1.0.3) · First public release
 

@@ -13,9 +13,15 @@ enum Stage {
     Scan,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Destination {
+    Page(Page),
+    Back,
+    Forward,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Prompt {
     Privacy,
-    Discard(Page),
+    Discard(Destination),
     QuitGuide,
     CancelScan,
     Replace,
@@ -40,6 +46,10 @@ pub(super) struct Setup {
     clicked_pause: bool,
 }
 impl Setup {
+    pub(super) fn blocks_navigation(&self) -> bool {
+        self.stage.is_some() || self.prompt.is_some()
+    }
+
     pub(super) fn new(db: &Store) -> Self {
         let state = db.setup_state().unwrap_or_else(|_| "new".into());
         Self {
@@ -157,13 +167,20 @@ impl App {
                     .iter()
                     .any(|k| self.settings[*k] != self.setup.original[*k]))
     }
-    pub(super) fn guard_settings(&mut self, page: Page) -> bool {
+    pub(super) fn guard_settings(&mut self, destination: Destination) -> bool {
+        let Some(page) = (match destination {
+            Destination::Page(page) => Some(page),
+            Destination::Back => self.back.last().map(|nav| nav.page),
+            Destination::Forward => self.forward.last().map(|nav| nav.page),
+        }) else {
+            return true;
+        };
+        if self.nav.page == Page::Settings && page != Page::Settings && self.dirty() {
+            self.setup.prompt = Some(Prompt::Discard(destination));
+            return true;
+        }
         if page != Page::Home {
             self.setup.after_scan = false;
-        }
-        if self.nav.page == Page::Settings && page != Page::Settings && self.dirty() {
-            self.setup.prompt = Some(Prompt::Discard(page));
-            return true;
         }
         if self.nav.page == Page::Settings && page != Page::Settings {
             self.setup.editing = false;
@@ -325,7 +342,7 @@ impl App {
             {
                 Ok(()) => {
                     self.reload();
-                    self.finish_to_home();
+                    self.finish_scope();
                     self.note(tr("已保留设置，未读取数据"))
                 }
                 Err(e) => self.note(e.to_string()),
@@ -367,18 +384,24 @@ impl App {
             )
         })
     }
-    fn finish_to_home(&mut self) {
+    fn finish_scope(&mut self) {
+        // Only setup and settings lead to the dashboard. A manual refresh
+        // should keep the current selection, filters and navigation history.
+        let show_home =
+            self.setup.stage.is_some() || matches!(self.nav.page, Page::Home | Page::Settings);
         self.setup.state = "ready".into();
         self.setup.original = self.settings.clone();
         self.setup.stage = None;
         self.setup.upgrade = false;
         self.setup.needs_refresh = false;
-        self.setup.after_scan = true;
+        self.setup.after_scan = show_home;
         self.setup.editing = false;
         self.setup.checked = false;
         self.init_assistant();
         self.access.stop_check();
-        self.go(Page::Home)
+        if show_home {
+            self.go(Page::Home)
+        }
     }
     pub(super) fn scan_finished(&mut self, success: bool) {
         let foreground = self.setup.stage == Some(Stage::Scan);
@@ -387,7 +410,7 @@ impl App {
             self.setup.prompt = None;
             if success {
                 self.settings = self.data.config.clone();
-                self.finish_to_home();
+                self.finish_scope();
                 return;
             }
         }

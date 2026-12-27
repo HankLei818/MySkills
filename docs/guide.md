@@ -135,14 +135,16 @@ Check **Settings → Local data** before switching builds. The index retains sou
 | On screen | What it does | Shortcut |
 | --- | --- | --- |
 | Dashboard | See recent sessions and activity. A session is grouped by latest activity. A skill event belongs to the day it occurred. | |
-| Skill library | Find installed skills, compare copies and inspect installation locations. | `/` inside the library |
+| Skill library | Find installed skills, compare copies and inspect installation locations. | `⌘1` or `Ctrl+1` |
 | Session replay | Replay questions, skill records and answers. | `⌘2` or `Ctrl+2` |
 | Compare agents | Compare evidence by client, model or project. | |
 | Experiments | Review controlled text comparisons and imported test results. | |
 | Search | Find skills or sessions. | `⌘K` or `Ctrl+K` |
-| Settings | Review permissions, appearance, assistants, data and privacy. | |
+| Settings | Review permissions, appearance, assistants, data and privacy. | `⌘,` or `Ctrl+,` |
 
-Use `Alt+Left` and `Alt+Right` for back and forward. The compact window is 960 × 660. Use the theme control in the top bar or set it to follow your operating system.
+In the library or replay, press `/` to focus the search field. Use `Alt+Left` and `Alt+Right` for back and forward.
+
+On Mac, choose **View → Session replay** and press `⌘F` to search within the current filters. **File** lets you start a skill draft (`⌘N`) or rescan (`⌘R`). **Help → Keyboard shortcuts** shows the most common commands.
 
 ## Build from source
 
