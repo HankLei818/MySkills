@@ -1,6 +1,43 @@
 use super::*;
 use myskills::i18n::{self, Locale};
 
+#[cfg(target_os = "macos")]
+#[test]
+fn mac_toolbar_keeps_window_controls_clear_when_toggling_the_sidebar() -> Result<()> {
+    let mut h = Harness::new()?;
+    for zoom in [1., 0.7, 1.3] {
+        h.ctx.set_zoom_factor(zoom);
+        h.app.go(Page::Home);
+        let y = 26. / zoom;
+        for page in [Page::Settings, Page::Home] {
+            h.app.go(page);
+            let frame = h.settle();
+            for shape in frame.shapes {
+                if let Shape::Text(t) = shape.shape {
+                    let text = t.galley.text();
+                    let ink = t.visual_bounding_rect();
+                    assert!(text != "MySkills" && text != env!("CARGO_PKG_VERSION"));
+                    assert!(
+                        ink.left() * zoom >= 88. || ink.top() * zoom >= 52.,
+                        "{page:?} at {zoom}: {text} under the window controls"
+                    );
+                }
+            }
+        }
+        h.click(pos2(188., y));
+        assert!(h.app.shell.mini, "failed to collapse at {zoom}");
+        // The native buttons occupy the same screen points at every UI zoom.
+        h.click(pos2(74. / zoom, y));
+        assert!(h.app.shell.mini && matches!(h.app.dialog, Dialog::None));
+        h.click(pos2(88. / zoom + 35., y));
+        assert!(!h.app.shell.mini, "failed to expand at {zoom}");
+        h.click(pos2(36., 52. / zoom + 17.));
+        assert!(matches!(h.app.dialog, Dialog::Search));
+        h.key(Key::Escape, Modifiers::NONE);
+    }
+    Ok(())
+}
+
 #[test]
 fn welcome_defaults_to_english_and_remembers_the_language_before_setup() -> Result<()> {
     let mut h = Harness::first_launch(None, None)?;
@@ -161,7 +198,17 @@ fn translated_labels_leave_room_for_adjacent_actions_and_values() -> Result<()> 
         h.app.shell.language = language;
         h.size = vec2(960., 660.);
         h.app.go(Page::Home);
+        #[cfg(not(target_os = "macos"))]
         separate(h.settle(), "MySkills", env!("CARGO_PKG_VERSION"));
+        #[cfg(target_os = "macos")]
+        {
+            let frame = h.settle();
+            let search = visible(&frame, tr("搜索"));
+            assert!(
+                search.top() >= 52. && search.bottom() < 86.,
+                "{language:?}: {search:?}"
+            );
+        }
         separate(h.settle(), tr("常用技能"), tr("会话数"));
         separate(h.settle(), tr("继续上次工作"), tr("会话复盘"));
         let home = h.settle();

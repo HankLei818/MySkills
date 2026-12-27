@@ -37,19 +37,19 @@ MySkills 把每轮对话里的技能记录放在你的提问和 Agent 的回答�
 
 ## 下载与使用
 
-先按系统下载，打开前[计算文件的 SHA-256](docs/guide.zh-CN.md#安装与校验)，与[同一版本的校验清单](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/SHA256SUMS)核对。
+先按系统下载，打开前[计算文件的 SHA-256](docs/guide.zh-CN.md#安装与校验)，与[同一版本的校验清单](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/SHA256SUMS)核对。
 
 | 系统 | 下载 | 运行条件 |
 | --- | --- | --- |
-| macOS，Apple 芯片 | [DMG](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/MySkills-macOS.dmg) | 打开磁盘映像，将 MySkills.app 拖入「应用程序」，弹出映像后启动。应用采用本机临时签名，未经 Apple 公证。 |
-| Windows x64 | [EXE](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/MySkills-Windows-x64.exe) | 直接运行，程序没有发布者签名。若提示缺少 `VCRUNTIME140.dll`，请看[运行库说明](https://github.com/HankLei818/MySkills/releases/tag/v1.0.4)。 |
-| Linux x64 | [tar.gz](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/MySkills-Linux-x64.tar.gz) | 需要 glibc 2.39 及以上、OpenGL、X11 或 Wayland，以及中文字体。解压后运行 `./myskills`。较早的发行版可尝试[从源码构建](docs/guide.zh-CN.md#从源码构建)。 |
+| macOS，Apple 芯片 | [DMG](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/MySkills-macOS.dmg) | 打开磁盘映像，将 MySkills.app 拖入「应用程序」，弹出映像后启动。应用采用本机临时签名，未经 Apple 公证。 |
+| Windows x64 | [EXE](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/MySkills-Windows-x64.exe) | 直接运行，程序没有发布者签名。若提示缺少 `VCRUNTIME140.dll`，请看[运行库说明](https://github.com/HankLei818/MySkills/releases/tag/v1.0.5)。 |
+| Linux x64 | [tar.gz](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/MySkills-Linux-x64.tar.gz) | 需要 glibc 2.39 及以上、OpenGL、X11 或 Wayland，以及中文字体。解压后运行 `./myskills`。较早的发行版可尝试[从源码构建](docs/guide.zh-CN.md#从源码构建)。 |
 
-首次启动可在欢迎页右上角把 English 换成「简体中文」。
+首次启动可在欢迎页右上角把 English 换成「简体中文」。在 Mac 上，从菜单栏选「MySkills → 关于 MySkills」查看版本号。
 
 ## 不接入个人日志，先试一次复盘
 
-下载 [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/demo.py)。macOS 安装后运行 `python3 demo.py --binary /Applications/MySkills.app --language zh-CN`。Windows 和 Linux 用户把脚本放在可执行文件旁，分别运行 `py demo.py --language zh-CN` 和 `python3 demo.py --language zh-CN`。只有这个示例需要 Python 3.8 或更新版本。
+下载 [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/demo.py)。macOS 安装后运行 `python3 demo.py --binary /Applications/MySkills.app --language zh-CN`。Windows 和 Linux 用户把脚本放在可执行文件旁，分别运行 `py demo.py --language zh-CN` 和 `python3 demo.py --language zh-CN`。只有这个示例需要 Python 3.8 或更新版本。
 
 打开「修复满 50 美元免运费的规则」。如果还没看到标题，搜索 `#552b04`。示例只生成虚构日志，不运行商店的测试。正常退出后，脚本会清理临时数据。
 
@@ -61,4 +61,4 @@ MySkills 把每轮对话里的技能记录放在你的提问和 Agent 的回答�
 
 如果遇到技能记录错位，请用虚构示例[反馈问题](https://github.com/HankLei818/MySkills/issues/new/choose)，写清应该出现在哪一轮、实际显示在哪一轮。请勿上传真实日志或密钥。
 
-[使用手册](docs/guide.zh-CN.md) · [从源码构建](docs/guide.zh-CN.md#从源码构建) · [贡献指南](CONTRIBUTING.md) · [路线图](docs/roadmap.md#中文路线图) · [版本记录](CHANGELOG.md#中文更新) · [MIT 许可](LICENSE) · [第三方声明](THIRD-PARTY.md)
+[使用手册](docs/guide.zh-CN.md) · [从源码构建](docs/guide.zh-CN.md#从源码构建) · [贡献指南](CONTRIBUTING.md) · [路线图](docs/roadmap.md#中文路线图) · [版本记录](CHANGELOG.md#mac-版更新) · [MIT 许可](LICENSE) · [第三方声明](THIRD-PARTY.md)

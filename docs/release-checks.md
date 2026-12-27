@@ -14,6 +14,8 @@ For a repeatable performance profile, use the [isolated benchmark](#4-性能). I
 
 ### Check the desktop layout
 
+On Mac, collapse and expand the sidebar at 70% zoom and at actual size. The sidebar button should stay clear of the three window controls. Drag the window by an empty part of the top row. Enter full screen, exit, then check **MySkills → About MySkills** against the installed version.
+
 On the dashboard, open a day with enough events to scroll. Keep the date, event count and first row on separate lines. Check the ranking, activity, failure and single-skill views as well. In a narrow window, check that the replay grouping control leaves room for the title action. Try the long status labels in Portuguese and the comparison diagram in French.
 
 ## 中文验收说明
@@ -60,7 +62,8 @@ Linux 应在两个真实会话里各运行一次。在 X11 中只保留 `DISPLAY
 
 1. 使用新建的独立用户根及数据目录，核对未授权时无读取、跳过引导、重启和重新选择。先用小范围数据扫描，暂停、继续、取消和断开访问。核对旧索引仍可用，明确变更后再替换。检查系统文件选择器和应用切回前台时的权限刷新。
 2. 检查 960 × 660、1360 × 868、系统跟随、深浅主题、125% 和 150% 缩放。用键盘在任务、详情、筛选和确认窗口间移动。核对长名称、中文与英文混排、滚动后操作入口及返回位置。
-   在 Mac 上从「视图」打开「会话复盘」，按 `⌘F` 粘贴一个样例标题，确认只插入一次。检查撤销、重做。打开草稿后，菜单应暂时禁用页面切换。关闭草稿，切换语言，核对菜单标题。
+   在 Mac 上分别缩小至 70% 和恢复实际大小，收起、展开侧栏，确认开关和三个窗口按钮没有重叠。拖动顶栏空白处，进入并退出全屏，从「MySkills → 关于 MySkills」核对版本。
+   从「视图」打开「会话复盘」，按 `⌘F` 粘贴一个样例标题，确认只插入一次。检查撤销、重做。打开草稿后，菜单应暂时禁用页面切换。关闭草稿，切换语言，核对菜单标题。
 3. 用两条同项目、同名、同一分钟的会话核对短编号。展开主会话，选择一个子线程，返回主会话。按标题、技能、模型、编号查询，再隐藏标题，确认搜索结果随之更新。禁用日志来源或清除索引后检查迟到的结果没有重新显示。
 
    在隔离日志中准备三轮问答，只给第一和第三轮加技能事件。自动选中时不显示正文，点会话后核对同一轮的提问、技能和最终回答，核对第二轮没有上一轮的技能证据。测试长会话输入轮次、只记录提问、取消、压缩日志与子线程跳转。故意写入重复的主会话轮次编号，确认不会猜测目标。隐藏问答、换页、换会话或离开页面后确认旧内容消失，索引、诊断及助手预览中均不含测试正文。

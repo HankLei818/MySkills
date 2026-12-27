@@ -228,7 +228,11 @@ impl App {
     fn guide_top(&mut self, ui: &Ui) {
         let r = ui.max_rect();
         let y = r.top() + if r.height() <= 800. { 28. } else { 35. };
-        let left = pos2(r.left() + 42., y);
+        #[cfg(target_os = "macos")]
+        let inset = mac_menu::titlebar(ui.ctx()).x + 40.;
+        #[cfg(not(target_os = "macos"))]
+        let inset = 42.;
+        let left = pos2(r.left() + inset, y);
         let p = ui.painter();
         logo(p, self.brand.id(), left, 31.);
         let label = p.text(

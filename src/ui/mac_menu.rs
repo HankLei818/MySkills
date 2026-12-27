@@ -18,6 +18,18 @@ unsafe extern "C" {
     );
     fn ms_menu_commit();
     fn ms_menu_state(enabled: u64, checked: u64);
+    fn ms_window_controls(width: *mut f32, height: *mut f32);
+}
+
+/// Reserve space for the native buttons before the first key-window event too.
+pub(super) fn titlebar(ctx: &Context) -> Vec2 {
+    let mut size = vec2(88., 52.);
+    if MENU.with_borrow(Option::is_some) {
+        // SAFETY: the menu is installed only on the AppKit thread. Both
+        // output pointers are valid for this synchronous call.
+        unsafe { ms_window_controls(&mut size.x, &mut size.y) };
+    }
+    (size / ctx.zoom_factor()).max(vec2(64., 36.))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

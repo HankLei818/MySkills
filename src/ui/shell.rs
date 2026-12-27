@@ -278,10 +278,63 @@ impl App {
         }
     }
 
-    pub(super) fn navigation(&mut self, ctx: &Context) {
+    fn sidebar_button(&mut self, ui: &mut Ui) {
+        if icon_button(ui, Glyph::Side, tr("展开或收起侧栏"), true, 30.) {
+            self.toggle_sidebar(ui.ctx());
+        }
+    }
+
+    pub(super) fn sidebar_brand(&mut self, ui: &mut Ui, height: f32, mini: bool) {
+        let settings = self.nav.page == Page::Settings;
+        let (r, res) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
+        let center = if mini {
+            r.center()
+        } else {
+            r.left_center() + vec2(24., if settings { -7. } else { 0. })
+        };
+        let p = ui.painter();
+        p.image(
+            self.brand.id(),
+            Rect::from_center_size(center, vec2(31., 31.)),
+            Rect::from_min_max(Pos2::ZERO, pos2(1., 1.)),
+            C::WHITE,
+        );
+        if !mini {
+            let title = p.layout_no_wrap(
+                "MySkills".into(),
+                FontId::new(if settings { 18. } else { 19. }, medium()),
+                pal().text,
+            );
+            let version = p.layout_no_wrap(
+                env!("CARGO_PKG_VERSION").into(),
+                FontId::proportional(12.),
+                pal().muted,
+            );
+            let x = center.x + if settings { 24. } else { 25. };
+            let next = x + title.size().x + 7.;
+            let stacked = next + version.size().x > r.right();
+            let top =
+                center.y - (title.size().y + if stacked { version.size().y } else { 0. }) / 2.;
+            let at = if stacked {
+                pos2(x, top + title.size().y)
+            } else {
+                pos2(
+                    next,
+                    center.y + if settings { 1. } else { 2. } - version.size().y / 2.,
+                )
+            };
+            p.galley(pos2(x, top), title, pal().text);
+            p.galley(at, version, pal().muted);
+        }
+        if res.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+            self.go(Page::Home)
+        }
+    }
+
+    pub(super) fn navigation(&mut self, ctx: &Context, titlebar: Option<Vec2>) {
         let mini = self.shell.mini;
         let w = if mini {
-            64.
+            titlebar.map_or(64., |bar| bar.x)
         } else if ctx.screen_rect().width() <= 980. {
             180.
         } else if ctx.screen_rect().width() <= 1140. {
@@ -309,54 +362,25 @@ impl App {
                     bounds.y_range(),
                     Stroke::new(1_f32, pal().line),
                 );
-                let (r, res) = ui.allocate_exact_size(
-                    vec2(
-                        ui.available_width(),
-                        if short {
-                            54.
-                        } else if h < 37. {
-                            60.
-                        } else {
-                            69.
-                        },
-                    ),
-                    Sense::click(),
-                );
-                let center = if mini {
-                    r.center()
-                } else {
-                    r.left_center() + vec2(24., 0.)
-                };
-                let p = ui.painter();
-                p.image(
-                    self.brand.id(),
-                    Rect::from_center_size(center, vec2(31., 31.)),
-                    Rect::from_min_max(Pos2::ZERO, pos2(1., 1.)),
-                    C::WHITE,
-                );
-                if !mini {
-                    let title =
-                        p.layout_no_wrap("MySkills".into(), FontId::new(19., medium()), pal().text);
-                    let version = p.layout_no_wrap(
-                        env!("CARGO_PKG_VERSION").into(),
-                        FontId::proportional(12.),
-                        pal().muted,
-                    );
-                    let x = center.x + 25.;
-                    let next = x + title.size().x + 7.;
-                    let stacked = next + version.size().x > r.right();
-                    let top = center.y
-                        - (title.size().y + if stacked { version.size().y } else { 0. }) / 2.;
-                    let at = if stacked {
-                        pos2(x, top + title.size().y)
+                if let Some(bar) = titlebar {
+                    if mini {
+                        ui.add_space(bar.y);
                     } else {
-                        pos2(next, center.y + 2. - version.size().y / 2.)
+                        ui.allocate_ui_with_layout(
+                            vec2(ui.available_width(), bar.y),
+                            Layout::right_to_left(Align::Center),
+                            |ui| self.sidebar_button(ui),
+                        );
+                    }
+                } else {
+                    let height = if short {
+                        54.
+                    } else if h < 37. {
+                        60.
+                    } else {
+                        69.
                     };
-                    p.galley(pos2(x, top), title, pal().text);
-                    p.galley(at, version, pal().muted);
-                }
-                if res.on_hover_cursor(CursorIcon::PointingHand).clicked() {
-                    self.go(Page::Home)
+                    self.sidebar_brand(ui, height, mini);
                 }
                 let (r, x) =
                     ui.allocate_exact_size(vec2(ui.available_width(), 34.), Sense::click());
@@ -614,10 +638,16 @@ impl App {
                     self.go(Page::Settings)
                 }
             });
+        self.toolbar(
+            ctx,
+            titlebar.map_or(58., |bar| bar.y),
+            titlebar.is_none() || mini,
+        );
     }
-    pub(super) fn toolbar(&mut self, ctx: &Context) {
+
+    fn toolbar(&mut self, ctx: &Context, height: f32, show_toggle: bool) {
         TopBottomPanel::top("workspace-bar")
-            .exact_height(58.)
+            .exact_height(height)
             .show_separator_line(false)
             .frame(
                 Frame::new()
@@ -633,10 +663,10 @@ impl App {
                 );
                 ui.horizontal_centered(|ui| {
                     ui.spacing_mut().item_spacing.x = 6.;
-                    if icon_button(ui, Glyph::Side, tr("展开或收起侧栏"), true, 30.) {
-                        self.toggle_sidebar(ctx);
+                    if show_toggle {
+                        self.sidebar_button(ui);
+                        ui.add_space(7.);
                     }
-                    ui.add_space(7.);
                     if icon_button(ui, Glyph::Back, tr("后退"), !self.back.is_empty(), 30.) {
                         self.prev()
                     }

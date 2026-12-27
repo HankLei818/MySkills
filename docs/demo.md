@@ -6,7 +6,7 @@ The fictional Paper Kite store offers free shipping on orders of $50 or more. On
 
 ## Start the demo
 
-If you [installed MySkills](guide.md#install-and-verify), download [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/demo.py) and check it against [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/SHA256SUMS). The script needs Python 3.8 or newer. You can run the example without an agent, account or API key.
+If you [installed MySkills](guide.md#install-and-verify), download [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/demo.py) and check it against [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/SHA256SUMS). The script needs Python 3.8 or newer. You can run the example without an agent, account or API key.
 
 | System | From the folder containing `demo.py` |
 | --- | --- |

@@ -155,11 +155,17 @@ fn main() -> Result<()> {
     } else {
         [1360., 868.]
     };
+    let viewport = egui::ViewportBuilder::default()
+        .with_inner_size(size)
+        .with_min_inner_size([960.0, 660.0])
+        .with_icon(ui::icon());
+    #[cfg(target_os = "macos")]
+    let viewport = viewport
+        .with_fullsize_content_view(true)
+        .with_titlebar_shown(false)
+        .with_title_shown(false);
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size(size)
-            .with_min_inner_size([960.0, 660.0])
-            .with_icon(ui::icon()),
+        viewport,
         ..Default::default()
     };
     let scan = !has("--no-scan") && !matches!(view.as_str(), "privacy" | "snapshots");

@@ -871,11 +871,14 @@ impl App {
             }
         }
         self.no_match = false;
+        #[cfg(target_os = "macos")]
+        let titlebar = Some(mac_menu::titlebar(ctx));
+        #[cfg(not(target_os = "macos"))]
+        let titlebar = None;
         if self.nav.page == Page::Settings {
-            self.settings_chrome(ctx);
+            self.settings_chrome(ctx, titlebar);
         } else {
-            self.navigation(ctx);
-            self.toolbar(ctx);
+            self.navigation(ctx, titlebar);
         }
         if matches!(self.nav.page, Page::Library | Page::Replay) {
             self.side(ctx)

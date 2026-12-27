@@ -2,7 +2,7 @@
 
 MySkills is distributed under the [MIT License](LICENSE). The libraries, fonts and other components it uses retain their own terms.
 
-**[Download the license texts and credits for MySkills 1.0.4](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/THIRD-PARTY-NOTICES.txt)**. Keep this file with the executable when redistributing it. The [release](https://github.com/HankLei818/MySkills/releases/tag/v1.0.4) also provides checksums.
+**[Download the license texts and credits for MySkills 1.0.5](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/THIRD-PARTY-NOTICES.txt)**. Keep this file with the executable when redistributing it. The [release](https://github.com/HankLei818/MySkills/releases/tag/v1.0.5) also provides checksums.
 
 ## What the file covers
 

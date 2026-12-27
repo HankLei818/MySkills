@@ -6,17 +6,17 @@ Use MySkills to see which skills your coding agent loaded during a conversation.
 
 ## Install and verify
 
-Download the file matching your CPU and operating system from [v1.0.4](https://github.com/HankLei818/MySkills/releases/tag/v1.0.4). Download `SHA256SUMS` from the same release. Compare the hash of the file you received with the line bearing its name.
+Download the file matching your CPU and operating system from [v1.0.5](https://github.com/HankLei818/MySkills/releases/tag/v1.0.5). Download `SHA256SUMS` from the same release. Compare the hash of the file you received with the line bearing its name.
 
 | System | Calculate SHA-256 | Start |
 | --- | --- | --- |
 | Apple Silicon Mac | `shasum -a 256 MySkills-macOS.dmg` | Open the DMG. Drag `MySkills.app` to Applications, eject the disk image and open the app from Applications. |
-| Windows x64, PowerShell | `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | Run the EXE. If `VCRUNTIME140.dll` is missing, see the [runtime instructions](https://github.com/HankLei818/MySkills/releases/tag/v1.0.4). |
+| Windows x64, PowerShell | `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | Run the EXE. If `VCRUNTIME140.dll` is missing, see the [runtime instructions](https://github.com/HankLei818/MySkills/releases/tag/v1.0.5). |
 | Linux x64 | `sha256sum MySkills-Linux-x64.tar.gz` | Run `tar -xzf MySkills-Linux-x64.tar.gz` and then `./myskills`. |
 
 Stop if the file differs. A matching digest checks the downloaded bytes. The macOS bundle uses an ad hoc signature and has no Apple notarization. The Windows executable lacks a publisher signature. If your OS blocks the download, check the provenance or [build the source](#build-from-source). Keep your device protections enabled.
 
-The Linux download needs glibc 2.39 or newer, X11 or Wayland, working OpenGL, a desktop portal for file dialogs and a font such as Noto Sans CJK. See the [release](https://github.com/HankLei818/MySkills/releases/tag/v1.0.4) for exact build and test coverage.
+The Linux download needs glibc 2.39 or newer, X11 or Wayland, working OpenGL, a desktop portal for file dialogs and a font such as Noto Sans CJK. See the [release](https://github.com/HankLei818/MySkills/releases/tag/v1.0.5) for exact build and test coverage.
 
 Change the interface language on the welcome screen or under **Settings → Appearance → Language**.
 
@@ -65,7 +65,7 @@ MySkills rechecks the skill folders and reuses the index for unchanged logs. It 
 
 ## Try the sample
 
-Download [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/demo.py) and run it with Python 3.8 or newer. On macOS use `python3 demo.py --binary /Applications/MySkills.app`. On Windows or Linux, save the script next to the executable and run `py demo.py` or `python3 demo.py`. Python is optional for the app itself.
+Download [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/demo.py) and run it with Python 3.8 or newer. On macOS use `python3 demo.py --binary /Applications/MySkills.app`. On Windows or Linux, save the script next to the executable and run `py demo.py` or `python3 demo.py`. Python is optional for the app itself.
 
 Open **Fix free shipping at $50**. In turn 2, `cart-tests` fails to load. Click **Recovered in turn 3** and compare the next two replies. The [walkthrough](demo.md) explains what the log confirms and how the script keeps the sample separate.
 
@@ -144,7 +144,9 @@ Check **Settings → Local data** before switching builds. The index retains sou
 
 In the library or replay, press `/` to focus the search field. Use `Alt+Left` and `Alt+Right` for back and forward.
 
-On Mac, choose **View → Session replay** and press `⌘F` to search within the current filters. **File** lets you start a skill draft (`⌘N`) or rescan (`⌘R`). **Help → Keyboard shortcuts** shows the most common commands.
+On a Mac, the window buttons share a row with **Back** and **Forward**. To hide the sidebar, click the button in its top-right corner. To show it again, click the button to the left of **Back**. Choose **MySkills → About MySkills** to check your version.
+
+Choose **View → Session replay** and press `⌘F` to search within the current filters. **File** lets you start a skill draft (`⌘N`) or rescan (`⌘R`). **Help → Keyboard shortcuts** shows the most common commands.
 
 ## Build from source
 
@@ -155,7 +157,7 @@ On Ubuntu, follow the packages in the [native build workflow](../.github/workflo
 ```sh
 git clone https://github.com/HankLei818/MySkills.git
 cd MySkills
-git checkout v1.0.4
+git checkout v1.0.5
 cargo test --release --locked
 cargo build --release --locked
 python3 scripts/demo.py --check

@@ -1,17 +1,17 @@
 # MySkills 시작하기
 
-[프로젝트 홈](../../README.md) · [1.0.4 다운로드](https://github.com/HankLei818/MySkills/releases/tag/v1.0.4) · [한국어 자막으로 데모 보기](https://hanklei818.github.io/MySkills/?cc=ko#watch)
+[프로젝트 홈](../../README.md) · [1.0.5 다운로드](https://github.com/HankLei818/MySkills/releases/tag/v1.0.5) · [한국어 자막으로 데모 보기](https://hanklei818.github.io/MySkills/?cc=ko#watch)
 
 에이전트가 테스트를 모두 통과했다고 답했습니다. 그 전에 테스트 스킬을 제대로 불러왔을까요? MySkills에서 각 턴의 질문, 스킬 사용 기록, 최종 답변을 함께 확인하세요. 오프라인에서도 계정이나 API 키 없이 사용할 수 있습니다.
 
 ## 설치하기
 
-운영체제에 맞는 파일과 [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/SHA256SUMS)를 받으세요. 다운로드 폴더에서 아래 명령을 실행한 뒤 같은 파일 이름 옆에 적힌 값과 비교하세요. 값이 다르면 파일을 열지 마세요.
+운영체제에 맞는 파일과 [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/SHA256SUMS)를 받으세요. 다운로드 폴더에서 아래 명령을 실행한 뒤 같은 파일 이름 옆에 적힌 값과 비교하세요. 값이 다르면 파일을 열지 마세요.
 
 | 운영체제 | SHA-256 확인 명령 | 확인 후 설치 및 실행 |
 | --- | --- | --- |
 | Apple Silicon Mac | `shasum -a 256 MySkills-macOS.dmg` | 디스크 이미지를 열고 `MySkills.app`을 응용 프로그램 폴더로 드래그한 뒤 이미지를 꺼내세요. 로컬 서명만 있고 Apple 공증은 없습니다. |
-| Windows x64 | PowerShell에서 `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | 게시자 서명이 없는 실행 파일입니다. 실행할 때 `VCRUNTIME140.dll`이 없다는 메시지가 나오면 [릴리스 안내](https://github.com/HankLei818/MySkills/releases/tag/v1.0.4)를 확인하세요. |
+| Windows x64 | PowerShell에서 `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | 게시자 서명이 없는 실행 파일입니다. 실행할 때 `VCRUNTIME140.dll`이 없다는 메시지가 나오면 [릴리스 안내](https://github.com/HankLei818/MySkills/releases/tag/v1.0.5)를 확인하세요. |
 | Linux x64 | `sha256sum MySkills-Linux-x64.tar.gz` | glibc 2.39 이상, OpenGL, X11 또는 Wayland, 한글 글꼴이 필요합니다. 압축을 풀고 `./myskills`를 실행하세요. |
 
 파일 출처가 불분명하면 운영체제의 보호 기능을 그대로 두고 [소스에서 빌드하는 방법](../guide.md#build-from-source)을 확인하세요.
@@ -27,7 +27,7 @@
 
 ## 개인 기록 없이 체험하기
 
-[demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/demo.py)를 받으세요. Windows와 Linux에서는 실행 파일과 같은 폴더에 저장하세요. 스크립트가 있는 폴더에서 터미널을 열고 아래 명령을 실행하세요. Python 3.8 이상은 데모에만 필요합니다.
+[demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/demo.py)를 받으세요. Windows와 Linux에서는 실행 파일과 같은 폴더에 저장하세요. 스크립트가 있는 폴더에서 터미널을 열고 아래 명령을 실행하세요. Python 3.8 이상은 데모에만 필요합니다.
 
 - macOS — `python3 demo.py --binary /Applications/MySkills.app --language ko`
 - Windows — `py -3 demo.py --language ko`

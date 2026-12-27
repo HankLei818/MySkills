@@ -35,6 +35,16 @@ static uint64_t commandBit(NSMenuItem *item) {
     if (!self.window && [key isKindOfClass:NSClassFromString(@"WinitWindow")]) {
         self.window = key;
     }
+    // AppKit positions the traffic lights and handles dragging, double-click
+    // and full screen. The content view draws the navigation in the same row.
+    if (self.window && !self.window.toolbar) {
+        NSWindow *window = self.window;
+        if (@available(macOS 11.0, *)) {
+            window.toolbarStyle = NSWindowToolbarStyleUnified;
+            window.titlebarSeparatorStyle = NSTitlebarSeparatorStyleNone;
+        }
+        window.toolbar = [[NSToolbar alloc] initWithIdentifier:@"MySkills.Navigation"];
+    }
     BOOL local = key && key == self.window;
     for (NSMenuItem *item in self.commands) {
         NSString *selector = item.representedObject;
@@ -68,6 +78,21 @@ static uint64_t commandBit(NSMenuItem *item) {
     self.invoke((size_t)item.tag, paste.UTF8String);
 }
 @end
+
+// Window coordinates are in AppKit points, independent of the user's UI zoom.
+// Full-screen controls can temporarily move to a separate system window.
+void ms_window_controls(float *width, float *height) {
+    NSWindow *window = target.window;
+    if (!window || (window.styleMask & NSWindowStyleMaskFullScreen)) return;
+    NSButton *button = [window standardWindowButton:NSWindowZoomButton];
+    if (button.window != window || button.hidden) return;
+    NSRect bounds = [button convertRect:button.bounds toView:nil];
+    CGFloat middle = NSHeight(window.frame) - NSMidY(bounds);
+    if (middle > 0 && middle < 40) {
+        *width = MAX(*width, NSMaxX(bounds) + 8);
+        *height = 2 * middle;
+    }
+}
 
 static NSString *menuText(const char *value) {
     return value ? [NSString stringWithUTF8String:value] : @"";

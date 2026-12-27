@@ -1,18 +1,18 @@
 # MySkills · Primeiros passos
 
-[Página inicial](../../README.md) · [Baixar o MySkills 1.0.4](https://github.com/HankLei818/MySkills/releases/tag/v1.0.4) · [Vídeo com legendas em português](https://hanklei818.github.io/MySkills/?cc=pt-BR#watch)
+[Página inicial](../../README.md) · [Baixar o MySkills 1.0.5](https://github.com/HankLei818/MySkills/releases/tag/v1.0.5) · [Vídeo com legendas em português](https://hanklei818.github.io/MySkills/?cc=pt-BR#watch)
 
 O agente disse que todos os testes passaram. Quando ele conseguiu carregar a skill de testes? No MySkills, você pode rever a pergunta, o que o agente registrou sobre cada skill e a resposta final de cada turno. Dá para consultar as conversas offline, sem conta nem chave de API.
 
 <a name="1-escolha-o-arquivo-do-seu-sistema"></a>
 ## Escolha o arquivo do seu sistema
 
-Baixe o arquivo do seu sistema e a [lista de hashes SHA-256](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/SHA256SUMS). Na pasta de downloads, execute o comando da tabela e compare o resultado com a linha do mesmo arquivo na lista. Se os valores forem diferentes, não abra o arquivo.
+Baixe o arquivo do seu sistema e a [lista de hashes SHA-256](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/SHA256SUMS). Na pasta de downloads, execute o comando da tabela e compare o resultado com a linha do mesmo arquivo na lista. Se os valores forem diferentes, não abra o arquivo.
 
 | Sistema | Verificação | Depois de conferir o SHA-256 |
 | --- | --- | --- |
 | Mac com Apple Silicon | `shasum -a 256 MySkills-macOS.dmg` | Abra a imagem de disco, arraste `MySkills.app` para Aplicativos e ejete a imagem. O app tem assinatura local e não passou pela notarização da Apple. |
-| Windows x64 | No PowerShell, `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | Abra `MySkills-Windows-x64.exe`. O arquivo não tem assinatura do fornecedor. Se faltar `VCRUNTIME140.dll`, consulte as [notas da versão](https://github.com/HankLei818/MySkills/releases/tag/v1.0.4). |
+| Windows x64 | No PowerShell, `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | Abra `MySkills-Windows-x64.exe`. O arquivo não tem assinatura do fornecedor. Se faltar `VCRUNTIME140.dll`, consulte as [notas da versão](https://github.com/HankLei818/MySkills/releases/tag/v1.0.5). |
 | Linux x64 | `sha256sum MySkills-Linux-x64.tar.gz` | É preciso ter glibc 2.39 ou superior, OpenGL e X11 ou Wayland. Extraia o arquivo e execute `./myskills`. |
 
 Se tiver dúvidas sobre a origem do arquivo, mantenha as proteções do sistema ativas e [compile o código-fonte](../guide.md#build-from-source).
@@ -33,7 +33,7 @@ Escolha **Todas as sessões** e confira o período e as permissões em **Configu
 <a name="2-experimente-sem-usar-seu-histórico"></a>
 ## Experimente sem usar seu histórico
 
-Baixe [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/demo.py). No Windows e no Linux, salve o script na pasta do executável. Abra o terminal na pasta do script e rode o comando do seu sistema. Só a demonstração precisa do Python 3.8 ou superior.
+Baixe [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/demo.py). No Windows e no Linux, salve o script na pasta do executável. Abra o terminal na pasta do script e rode o comando do seu sistema. Só a demonstração precisa do Python 3.8 ou superior.
 
 - macOS — `python3 demo.py --binary /Applications/MySkills.app --language pt-BR`
 - Windows — `py -3 demo.py --language pt-BR`

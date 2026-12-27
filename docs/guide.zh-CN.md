@@ -4,13 +4,13 @@
 
 ## 安装与校验
 
-在 [v1.0.4 发布页](https://github.com/HankLei818/MySkills/releases/tag/v1.0.4)下载适合自己电脑的文件和同一版本的 [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/SHA256SUMS)。桌面应用无需安装 Python。
+在 [v1.0.5 发布页](https://github.com/HankLei818/MySkills/releases/tag/v1.0.5)下载适合自己电脑的文件和同一版本的 [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/SHA256SUMS)。桌面应用无需安装 Python。
 
 | 系统和下载文件 | 运行条件 | 在下载目录执行校验 |
 |---|---|---|
-| macOS · [MySkills-macOS.dmg](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/MySkills-macOS.dmg) | Apple Silicon。应用使用本机临时签名，未经 Apple 公证 | `shasum -a 256 MySkills-macOS.dmg` |
-| Windows · [MySkills-Windows-x64.exe](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/MySkills-Windows-x64.exe) | x64，图形桌面和可用的显卡驱动。程序未签名 | PowerShell 执行 `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` |
-| Linux · [MySkills-Linux-x64.tar.gz](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/MySkills-Linux-x64.tar.gz) | x64，glibc 2.39 或更高版本，X11 或 Wayland，OpenGL。文件选择器使用桌面门户，中文字体推荐 Noto Sans CJK | `sha256sum MySkills-Linux-x64.tar.gz` |
+| macOS · [MySkills-macOS.dmg](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/MySkills-macOS.dmg) | Apple Silicon。应用使用本机临时签名，未经 Apple 公证 | `shasum -a 256 MySkills-macOS.dmg` |
+| Windows · [MySkills-Windows-x64.exe](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/MySkills-Windows-x64.exe) | x64，图形桌面和可用的显卡驱动。程序未签名 | PowerShell 执行 `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` |
+| Linux · [MySkills-Linux-x64.tar.gz](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/MySkills-Linux-x64.tar.gz) | x64，glibc 2.39 或更高版本，X11 或 Wayland，OpenGL。文件选择器使用桌面门户，中文字体推荐 Noto Sans CJK | `sha256sum MySkills-Linux-x64.tar.gz` |
 
 打开 `SHA256SUMS`，找到文件名相同的那一行。核对完整哈希值，一致后再安装。哈希只能核对文件内容。若系统拦截，请先核实下载来源，也可以[从源码构建](#从源码构建)。
 
@@ -50,7 +50,7 @@
 
 ### 不读取个人目录，能先试一次吗？
 
-可以。下载并核对同版本的 [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/demo.py)。示例需要 Python 3.8 或更高版本。进入脚本所在目录，按系统运行下面的命令。
+可以。下载并核对同版本的 [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/demo.py)。示例需要 Python 3.8 或更高版本。进入脚本所在目录，按系统运行下面的命令。
 
 | 系统 | 运行示例 |
 |---|---|
@@ -108,7 +108,9 @@
 
 按 `⌘K` 或 `Ctrl+K` 打开全局搜索。在技能库和会话复盘中，按 `/` 搜索当前列表。`Alt + ←` 和 `Alt + →` 可以后退、前进。
 
-在 Mac 上，从菜单栏选「视图 → 会话复盘」，按 `⌘F` 搜索当前筛选范围内的会话。「文件」菜单可以新建技能草稿（`⌘N`）或重新扫描（`⌘R`）。常用按键见「帮助 → 键盘快捷键」。
+在 Mac 上，左上角的红、黄、绿三个按钮和导航按钮排在同一行。点侧栏右上角的开关收起侧栏，再点「后退」左边的开关展开。要查版本号，从菜单栏选「MySkills → 关于 MySkills」。
+
+从菜单栏选「视图 → 会话复盘」，按 `⌘F` 搜索当前筛选范围内的会话。「文件」菜单可以新建技能草稿（`⌘N`）或重新扫描（`⌘R`）。常用按键见「帮助 → 键盘快捷键」。
 
 ### 整理、归档和清理
 

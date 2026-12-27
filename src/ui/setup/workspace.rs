@@ -28,7 +28,7 @@ fn tab_meta(n: usize) -> (usize, &'static str, Glyph, &'static str) {
 }
 
 impl App {
-    pub(in crate::ui) fn settings_chrome(&mut self, ctx: &Context) {
+    pub(in crate::ui) fn settings_chrome(&mut self, ctx: &Context, titlebar: Option<Vec2>) {
         let t = pal();
         let width = if ctx.screen_rect().width() <= 1050. {
             196.
@@ -49,31 +49,12 @@ impl App {
                 let b = ui.max_rect();
                 ui.painter()
                     .vline(b.right() + 12.5, b.y_range(), Stroke::new(1_f32, t.line));
-                let area = ui.allocate_exact_size(vec2(ui.available_width(), 86.), Sense::click());
-                let center = area.0.left_center() + vec2(24., -7.);
-                ui.painter().image(
-                    self.brand.id(),
-                    Rect::from_center_size(center, Vec2::splat(31.)),
-                    Rect::from_min_max(Pos2::ZERO, pos2(1., 1.)),
-                    C::WHITE,
-                );
-                let r = ui.painter().text(
-                    center + vec2(24., 0.),
-                    Align2::LEFT_CENTER,
-                    "MySkills",
-                    FontId::new(18., medium()),
-                    t.text,
-                );
-                ui.painter().text(
-                    r.right_center() + vec2(7., 1.),
-                    Align2::LEFT_CENTER,
-                    env!("CARGO_PKG_VERSION"),
-                    FontId::proportional(12.),
-                    t.muted,
-                );
-                if area.1.on_hover_cursor(CursorIcon::PointingHand).clicked()
-                    || shell::navrow(ui, false, 43., Glyph::Home, tr("工作台"), 0, false).clicked()
-                {
+                if let Some(bar) = titlebar {
+                    ui.add_space(bar.y);
+                } else {
+                    self.sidebar_brand(ui, 86., false);
+                }
+                if shell::navrow(ui, false, 43., Glyph::Home, tr("工作台"), 0, false).clicked() {
                     self.go(Page::Home)
                 }
                 ui.add_space(21.);
@@ -112,7 +93,7 @@ impl App {
                 });
             });
         TopBottomPanel::top("preferences-top")
-            .exact_height(59.)
+            .exact_height(titlebar.map_or(59., |bar| bar.y))
             .show_separator_line(false)
             .frame(
                 Frame::new()
