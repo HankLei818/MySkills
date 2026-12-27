@@ -186,7 +186,7 @@ impl App {
                     .corner_radius(16),
             )
             .show(ctx, |ui| {
-                ui.set_width(490_f32.min(ctx.screen_rect().width() - 82.));
+                ui.set_width(580_f32.min(ctx.screen_rect().width() - 82.));
                 let title = match step {
                     Step::Choose => tr("隐私与诊断"),
                     Step::Review => tr("清除预览"),
@@ -207,12 +207,12 @@ impl App {
                 ui.add_space(8.);
                 // A centered popup would move its actions under the pointer
                 // when the background check replaces its one-line spinner.
-                let available = (ctx.screen_rect().height() - 210.).max(130.);
+                let available = (ctx.screen_rect().height() - 236.).max(130.);
                 let body = match step {
                     Step::Review if self.privacy.scope.sessions && self.privacy.scope.feedback => {
-                        336.
+                        300.
                     }
-                    Step::Review => 256.,
+                    Step::Review => 212.,
                     Step::Diagnostics => 520.,
                     _ => available,
                 };
@@ -361,13 +361,7 @@ impl Privacy {
             14.,
             22.,
         );
-        if plan.has_changes() {
-            ui.add_space(5.);
-            ui.colored_label(
-                pal().warn,
-                tr("本次清除无法撤销。独立快照和备份仍保留原内容。"),
-            );
-        } else {
+        if !plan.has_changes() {
             muted(ui, tr("所选范围没有需要清除的数据。"));
         }
     }
@@ -414,6 +408,17 @@ impl Privacy {
     }
 
     fn footer(&self, ui: &mut Ui, click: &mut Option<Click>) {
+        // Keep the irreversible-action warning with the confirmation, outside
+        // the scroll area. Reserve both slots while the preview is pending.
+        let ready = matches!(&self.preview, Check::Checked(Ok(p)) if p.has_changes());
+        if self.step == Step::Review {
+            let warning = tr("本次清除无法撤销。独立快照和备份仍保留原内容。");
+            ui.add_visible(
+                ready,
+                Label::new(RichText::new(warning).color(pal().warn)).wrap(),
+            );
+            ui.add_space(4.);
+        }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             match self.step {
                 Step::Choose => {
@@ -426,7 +431,6 @@ impl Privacy {
                     }
                 }
                 Step::Review => {
-                    let ready = matches!(&self.preview, Check::Checked(Ok(p)) if p.has_changes());
                     if ui
                         .add_visible(
                             ready,

@@ -199,6 +199,8 @@ fn late_privacy_preview_keeps_cancel_and_confirm_at_their_painted_positions() ->
         assert_eq!(confirm, target(&mut h, tr("确认清除所选")));
         assert_eq!(adjust, target(&mut h, tr("调整范围")));
         assert_eq!(cancel, target(&mut h, tr("取消")));
+        let warning = target(&mut h, tr("本次清除无法撤销。独立快照和备份仍保留原内容。"));
+        assert!(warning.y < confirm.y);
         h.click(cancel);
         assert!(!h.app.privacy_busy());
         assert_eq!(h.app.db.load()?.sessions.len(), 1);
