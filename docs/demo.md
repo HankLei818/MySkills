@@ -1,46 +1,39 @@
-# Replay a checkout bug in a minute
+# Replay a checkout bug
 
-A shopper at the fictional Paper Kite store qualified for free shipping. Why did a $50 order still cost $55? Follow four turns to find which skill failed, when it loaded again and what the final answer actually claims.
+The fictional Paper Kite store offers free shipping on orders of $50 or more. One shopper paid $55 for a $50 order. The agent says it fixed the rule. See when the testing skill failed to load, when it recovered and what the agent said about the tests.
 
-The app opens in English. Add `--language zh-CN`, `--language pt-BR`, `--language fr`, `--language ko` or `--language ja` to change both the interface and the checkout example for this run. The script generates an original fictional thread in the selected language. Switching languages inside the app leaves all conversation text untouched. It needs Python 3.8 or later and a MySkills executable. No agent installation, account, model key or Python package is required.
+[Walk through the example in a browser](https://hanklei818.github.io/MySkills/#story) · [Watch the 36-second video](https://hanklei818.github.io/MySkills/#watch)
 
 ## Start the demo
 
-From the root of the [source tree](../README.md), run these commands to build and launch.
+If you [installed MySkills](guide.md#install-and-verify), download [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/demo.py) and check it against [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/SHA256SUMS). The script needs Python 3.8 or newer. You can run the example without an agent, account or API key.
 
-```sh
-cargo build --release --locked
-python3 scripts/demo.py
-```
-
-If you already have a [release](https://github.com/HankLei818/MySkills/releases/latest), extract it first and skip the build. Use the matching command below from the source tree, adjusting the path to your copy. The script also works on its own if you download [demo.py](../scripts/demo.py) next to the executable and run `python3 demo.py`. On Windows, use `py -3` in place of `python3`.
-
-| Platform | Example |
+| System | From the folder containing `demo.py` |
 | --- | --- |
-| macOS | `python3 scripts/demo.py --binary /Applications/MySkills.app` |
-| Windows PowerShell | `py -3 scripts/demo.py --binary .\MySkills-Windows-x64.exe` |
-| Linux | `python3 scripts/demo.py --binary ./myskills` |
+| macOS | Drag the app from the DMG into Applications and eject the image. Run `python3 demo.py --binary /Applications/MySkills.app`. |
+| Windows | Keep the script next to `MySkills-Windows-x64.exe`. Run `py demo.py`. |
+| Linux | Extract the archive. Keep the script next to `myskills` and run `python3 demo.py`. |
+
+If you have the source tree, run `cargo build --release --locked` and then `python3 scripts/demo.py` from the project root. Use `py` on Windows. To try the example in another language, append `--language` with `en`, `zh-CN`, `pt-BR`, `fr`, `ko` or `ja`.
 
 ## Find the missed boundary
 
-1. In **Session replay**, click **Fix free shipping at $50**. If you see project names, click **Load titles** or pick the first Codex session, `#552b04`. **Show Q&A** reveals the conversation.
-2. Read **Conversation**. The first reply identifies the strict `>` comparison. In turn 2, **Request failed** marks a failed `cart-tests` request. The reply says no tests ran.
-3. Click **Recovered in turn 3**. The later receipt confirms `cart-tests` loaded. Only the final reply in turn 4 reports the outcomes for $49.99, $50 and $50.01. These are fictional claims in the transcript. The demo executes no checkout code.
-4. Open **Skill overview** to compare `checkout-audit` and `cart-tests`. Use **Timeline** to return to a particular turn.
-5. Select **Check guest checkout** under FreeHand. Its journal lacks a matching receipt, so **Inferred read** means an inferred read. Compare this with the confirmed load under Codex.
+1. In **Session replay**, open **Fix free shipping at $50**. You can also search for `#552b04`. Click **Show Q&A** if the conversation is hidden.
+2. In turn 1 the agent spots the strict `>` comparison. In turn 2, **Request failed** appears next to `cart-tests`. The reply explains why the tests couldn’t run.
+3. Click **Recovered in turn 3**. The log confirms the skill loaded. In turn 4, the agent reports that $49.99, $50 and $50.01 all passed. This is a fictional transcript. The demo doesn’t run the store’s code.
+4. In **Skill overview**, compare `checkout-audit` and `cart-tests`. In **Timeline**, click an event to return to its turn.
+5. Open **Check guest checkout** under FreeHand. Its journal shows a request to read a skill file and no result for that request. MySkills labels the event **Inferred read**.
 
 ## Verify without a desktop
 
-```sh
-python3 scripts/demo.py --check
-```
+Append `--check` to your launch command. For example, after installing the Mac app, run `python3 demo.py --binary /Applications/MySkills.app --check`. From the source tree, run `python3 scripts/demo.py --check`.
 
-This runs the actual scanner and checks the event sequence without opening a window. Expect **3 sessions, 7 events**, a failure in turn 2 and a successful load in turn 3. The four-turn shipping session accounts for five of those events. Add the same `--binary` option if needed.
+The script runs the scanner, verifies **3 sessions and 7 events** and exits. It checks that `cart-tests` failed on turn 2 and loaded on turns 3 and 4. Omit `--check` to open the window.
 
-To capture just the app's initial frame on a graphical desktop, run `python3 scripts/demo.py --capture sample.ppm`. This uses the app's own framebuffer and requires a new output file. It does not capture the surrounding desktop.
+To save only the app’s initial frame on a graphical desktop, use `--capture sample.ppm` with a new filename. The surrounding desktop stays out of the capture.
 
 ## What stays on your machine
 
-The script writes three fictional session logs and four skill copies under a fresh temporary home. It passes explicit `--home` and `--data` paths to MySkills. Closing the app normally removes the temporary home and index. An explicitly requested capture remains.
+The script writes three fictional logs and four skill copies to a temporary folder. It passes separate `--home` and `--data` paths to MySkills. Closing the demo normally removes that folder. A capture you requested stays where you saved it.
 
-The demo uses the full application. Keep the sample sources selected and leave agent connections, analysis requests, file exports and repository sync untouched for an offline walkthrough. If you launch MySkills directly later, it uses its regular data location.
+This is the full desktop application. To keep the walkthrough offline, stick to the sample sources and leave model requests and repository sync off. Opening MySkills directly uses your normal workspace.

@@ -27,7 +27,7 @@ Automatic masking and file exclusions do not catch every sensitive value. Check 
 
 ## Verify the release
 
-Get the archive and `SHA256SUMS` from the [same release](https://github.com/HankLei818/MySkills/releases/latest). The [install guide](docs/guide.md#install-and-verify) includes platform commands and signing limitations. If the file differs, stop. If you cannot verify its origin, build from a reviewed tag with the committed lockfile. Keep OS protections enabled.
+Get the download for your platform and `SHA256SUMS` from the [same release](https://github.com/HankLei818/MySkills/releases/latest). The [install guide](docs/guide.md#install-and-verify) includes platform commands and signing limitations. If the file differs, stop. If you cannot verify its origin, build from a reviewed tag with the committed lockfile. Keep OS protections enabled.
 
 ## 中文提示
 

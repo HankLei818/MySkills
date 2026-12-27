@@ -1,44 +1,50 @@
 # MySkills · Prise en main
 
-[Accueil](../../README.md) · [Langues](../languages.md) · [Télécharger la version 1.0.3](https://github.com/HankLei818/MySkills/releases/tag/v1.0.3) · [Voir la démo en anglais](https://hanklei818.github.io/MySkills/#watch)
+[Accueil](../../README.md) · [Télécharger MySkills 1.0.4](https://github.com/HankLei818/MySkills/releases/tag/v1.0.4) · [Démo sous-titrée en français](https://hanklei818.github.io/MySkills/?cc=fr#watch)
 
-L’agent affirme avoir corrigé le calcul des frais de port. A-t-il réussi à charger le skill de test avant de répondre ? MySkills rassemble, pour chaque tour, votre demande, les traces d’utilisation des skills et la réponse finale. Vous pouvez ainsi distinguer ce que l’agent annonce de ce que le journal permet de vérifier.
-
-Au premier lancement, choisissez **Français** en haut de l’écran d’accueil. Vous pouvez aussi ouvrir **Settings → Appearance → Language**. Le changement est immédiat et mémorisé dans cet espace de travail. Les conversations, les noms des skills et le code restent dans leur langue d’origine.
-
-![Session fictive de la boutique Paper Kite dans la version anglaise](../../assets/replay.png)
+Votre agent dit que les tests passent. A-t-il chargé le skill de test du premier coup ? MySkills affiche, tour par tour, votre question, les traces d’utilisation des skills et la réponse finale. La relecture fonctionne hors ligne, sans compte ni clé d’API.
 
 ## Installer l’application
 
-Téléchargez le fichier de votre plateforme et `SHA256SUMS` depuis la même version. Exécutez la commande indiquée et comparez la valeur obtenue à celle du fichier correspondant. En cas de différence, arrêtez l’installation.
+Téléchargez le fichier adapté à votre système et [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/SHA256SUMS). Dans le dossier de téléchargement, exécutez la commande indiquée. Si le résultat diffère de la valeur indiquée pour ce fichier dans la liste, ne l’ouvrez pas.
 
-| Système | Vérifier | Lancer |
+| Système | Vérification | Après vérification |
 | --- | --- | --- |
-| Mac avec puce Apple | `shasum -a 256 MySkills-macOS.zip` | Décompressez l’archive et ouvrez MySkills.app. La signature est locale, sans notarisation Apple. |
-| Windows x64 | `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | Ouvrez l’exécutable. Il ne porte pas de signature d’éditeur. |
-| Linux x64 | `sha256sum MySkills-Linux-x64.tar.gz` | Décompressez et lancez `./myskills` avec X11 ou Wayland et OpenGL. |
+| Mac avec puce Apple | `shasum -a 256 MySkills-macOS.dmg` | Ouvrez l’image disque, faites glisser `MySkills.app` dans Applications, puis éjectez l’image. La signature est locale et l’application n’est pas notariée par Apple. |
+| Windows x64 | `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` dans PowerShell | Lancez l’exécutable non signé. Si `VCRUNTIME140.dll` manque, consultez les [notes de version](https://github.com/HankLei818/MySkills/releases/tag/v1.0.4). |
+| Linux x64 | `sha256sum MySkills-Linux-x64.tar.gz` | Il faut glibc 2.39 ou plus, OpenGL et X11 ou Wayland. Extrayez l’archive et lancez `./myskills`. |
 
-## Essayer sans partager son historique
-
-Placez [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.3/demo.py) à côté de l’application décompressée. Exécutez `python3 demo.py --language fr` ou `py demo.py --language fr` sous Windows. Seul cet exemple nécessite Python 3.8 ou une version ultérieure. Il utilise un répertoire temporaire, sans compte ni clé de modèle.
-
-Vous pouvez également partir du code source avec Rust stable et les [outils de compilation](../guide.md#build-from-source).
-
-```sh
-cargo build --release --locked
-python3 scripts/demo.py --check
-python3 scripts/demo.py --language fr
-```
-
-1. Dans **Relecture**, ouvrez **Corriger la livraison offerte dès 50 $**. Si le titre manque, utilisez **Charger les titres** ou recherchez `#552b04`. Sélectionnez **Voir les échanges** pour afficher le texte.
-2. Dans **Conversation**, le premier tour explique pourquoi une commande de 50 dollars a été facturée 55 dollars. Au deuxième tour, **Échec de la requête** apparaît pour `cart-tests`. La réponse indique qu’aucun test n’a été exécuté.
-3. Cliquez sur **Rétabli au tour 3**. Le journal confirme alors le chargement. Au quatrième tour, l’agent annonce les résultats pour 49,99, 50 et 50,01 dollars. Il s’agit d’une conversation fictive. La démo n’exécute aucun test sur une boutique réelle.
-4. **Par skill** regroupe les événements par skill. **Chronologie** permet de revenir à un tour précis. Dans la session FreeHand **Check guest checkout**, la mention **Lecture déduite** signale l’absence d’une confirmation fiable. Réservez votre verdict au résultat que vous avez réellement vérifié.
+En cas de doute sur la provenance du fichier, gardez les protections du système activées et [compilez l’application](../guide.md#build-from-source).
 
 ## Utiliser ses propres données
 
-Fermez la démo, puis lancez l’application directement. Sélectionnez **Commencer**. Autorisez d’abord un seul agent et vérifiez séparément les dossiers de skills et les journaux. La période initiale couvre les fichiers modifiés au cours des 30 derniers jours. Vous pouvez laisser l’assistant IA désactivé. Utilisez `⌘2` ou `Ctrl+2` pour revenir à la relecture, et `⌘K` ou `Ctrl+K` pour rechercher une session.
+1. Ouvrez MySkills. Si l’accueil est en anglais, sélectionnez **Français** en haut à droite. Cliquez sur **Commencer**.
+2. À côté de **Journaux de session**, cliquez sur **Choisir les sources**. Cochez les agents voulus, puis cliquez sur **Terminé**. Par défaut, seuls les journaux modifiés ces 30 derniers jours sont inclus. Les dossiers de skills se règlent séparément.
+3. Cliquez sur **Suivant**. Pour travailler hors ligne, choisissez **Laisser désactivé** dans **Assistant IA**, puis **Lancer l’analyse**.
+4. Ouvrez **Relecture** avec `⌘2` ou `Ctrl+2`. Recherchez le projet et cliquez sur le titre de la session. Si le texte reste masqué, cliquez sur **Voir les échanges**.
 
-Si une session manque, vérifiez la période, les autorisations et les filtres. Pour afficher une réponse, le journal d’origine doit encore être accessible. Les formats pris en charge sont détaillés dans le [guide de compatibilité](../guide.md#compatibility).
+Il manque une session ? Sélectionnez **Toutes les sessions**. Vérifiez la période et l’accès au journal d’origine dans **Paramètres → Sources et accès**. Pour retrouver une question intermédiaire, choisissez **Tous les tours** dans **Conversation**. [Formats compatibles](../guide.md#compatibility)
 
-L’index et la relecture fonctionnent hors ligne. Une analyse assistée peut envoyer des données au modèle configuré et consommer votre quota. La synchronisation Git peut transférer les paquets sélectionnés. Examinez les fichiers et la destination avant de confirmer. Pour [signaler un problème](../../SECURITY.md), utilisez des exemples fictifs et ne joignez ni journaux réels, ni clés, ni base de données.
+## Essayer sans partager son historique
+
+Téléchargez [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/demo.py). Sous Windows et Linux, placez-le dans le dossier de l’exécutable. Ouvrez un terminal dans le dossier du script. Seule la démo nécessite Python 3.8 ou plus.
+
+- macOS — `python3 demo.py --binary /Applications/MySkills.app --language fr`
+- Windows — `py -3 demo.py --language fr`
+- Linux — `python3 demo.py --language fr`
+
+Ouvrez **Corriger la livraison offerte dès 50 $** ou recherchez `#552b04`. Pourquoi payer 5 $ de port pour un panier de 50 $ ? La première réponse relève que la condition `> 50` exclut 50 $ tout juste.
+
+![Session fictive de la boutique Paper Kite dans l’interface anglaise](../../assets/replay.png)
+
+Au tour 2, **Échec de la requête** apparaît à côté de `cart-tests`. Aucun test n’a été lancé, selon l’agent. Cliquez sur **Rétabli au tour 3** pour vérifier que le skill a bien été chargé. Au tour 4, l’agent annonce trois tests réussis. Seuls les résultats des tests permettraient de le confirmer.
+
+Comparez les deux skills dans **Par skill**. Dans la session FreeHand **Check guest checkout**, **Lecture déduite** indique que le journal contient une demande de lecture sans confirmation de réussite.
+
+La [démo](../demo.md) ne teste aucune boutique réelle. Elle efface ses journaux fictifs à la fermeture normale de l’application.
+
+## Protéger ses données
+
+L’index local contient des chemins et des métadonnées. Vérifiez les titres et les chemins avant de partager une capture. L’analyse par IA peut transmettre des données au service configuré et consommer votre quota. Vérifiez le dépôt et les fichiers avant d’activer la synchronisation Git ou les sauvegardes programmées.
+
+[Signalez un bug](https://github.com/HankLei818/MySkills/issues/new/choose) avec un exemple fictif. [Signalez une faille en privé](https://github.com/HankLei818/MySkills/security/advisories/new). Ne joignez ni journaux réels, ni base de données, ni identifiants.

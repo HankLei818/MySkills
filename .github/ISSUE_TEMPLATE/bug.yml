@@ -10,8 +10,9 @@ body:
   - type: input
     id: environment
     attributes:
-      label: MySkills version, OS, language and agent version
-      placeholder: MySkills 1.0.3, Linux x64, English, sample shop
+      label: MySkills version, OS and interface language
+      description: Include the agent version for log issues. For a layout problem, include the window size and display scale.
+      placeholder: MySkills 1.0.4, Linux x64, English, sample shop at 960 × 660
     validations:
       required: true
   - type: textarea

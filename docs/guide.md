@@ -1,59 +1,73 @@
 # MySkills user guide
 
-[Home](../README.md) · [Languages](languages.md) · [Sample session](demo.md) · [Privacy](../SECURITY.md) · [Contributing](../CONTRIBUTING.md)
+[Downloads](#install-and-verify) · [First scan](#choose-your-own-sources) · [Session replay](#replay-a-conversation) · [Troubleshooting](#troubleshooting) · [Supported clients](#compatibility) · [Workspace data](#data-and-recovery) · [Command line](#command-line)
 
-MySkills is a native Rust desktop app for people who use coding agents and maintain `SKILL.md` packages. It indexes selected local directories and supported session logs. You can review evidence, compare copies, investigate a failure and decide what to change. New workspaces start in English. Switch to Simplified Chinese, Brazilian Portuguese, French, Korean or Japanese on the welcome screen or in **Settings → Appearance → Language**. This changes the controls immediately. The same workspace remembers the language across restarts. File contents, session text and model output stay in their original language.
+Use MySkills to see which skills your coding agent loaded during a conversation. You can [try a fictional checkout bug](demo.md) before giving the app access to any personal logs.
 
 ## Install and verify
 
-Download the file matching your CPU and operating system from [v1.0.3](https://github.com/HankLei818/MySkills/releases/tag/v1.0.3). Download `SHA256SUMS` from the same release. Compare the hash of the file you received with the line bearing its name.
+Download the file matching your CPU and operating system from [v1.0.4](https://github.com/HankLei818/MySkills/releases/tag/v1.0.4). Download `SHA256SUMS` from the same release. Compare the hash of the file you received with the line bearing its name.
 
 | System | Calculate SHA-256 | Start |
 | --- | --- | --- |
-| Apple Silicon Mac | `shasum -a 256 MySkills-macOS.zip` | Unzip. Move `MySkills.app` to Applications and open it. |
-| Windows x64, PowerShell | `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | Double-click the EXE. |
+| Apple Silicon Mac | `shasum -a 256 MySkills-macOS.dmg` | Open the DMG. Drag `MySkills.app` to Applications, eject the disk image and open the app from Applications. |
+| Windows x64, PowerShell | `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | Run the EXE. If `VCRUNTIME140.dll` is missing, see the [runtime instructions](https://github.com/HankLei818/MySkills/releases/tag/v1.0.4). |
 | Linux x64 | `sha256sum MySkills-Linux-x64.tar.gz` | Run `tar -xzf MySkills-Linux-x64.tar.gz` and then `./myskills`. |
 
 Stop if the file differs. A matching digest checks the downloaded bytes. The macOS bundle uses an ad hoc signature and has no Apple notarization. The Windows executable lacks a publisher signature. If your OS blocks the download, check the provenance or [build the source](#build-from-source). Keep your device protections enabled.
 
-Linux needs X11 or Wayland, working OpenGL, a desktop portal for file dialogs and a font such as Noto Sans CJK. See the [release](https://github.com/HankLei818/MySkills/releases/tag/v1.0.3) for exact build and test coverage.
+The Linux download needs glibc 2.39 or newer, X11 or Wayland, working OpenGL, a desktop portal for file dialogs and a font such as Noto Sans CJK. See the [release](https://github.com/HankLei818/MySkills/releases/tag/v1.0.4) for exact build and test coverage.
 
-## Try the sample
-
-To try MySkills without selecting personal files, download [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.3/demo.py) beside the extracted application. Run `python3 demo.py` or `py demo.py` on Windows. This optional sample uses only Python 3.8+ and its standard library. Launching MySkills directly does not require Python.
-
-The example uses a fresh temporary home and data directory. Choose **Fix free shipping at $50**. The first attempt to load `cart-tests` fails. The recovery link takes you to a later receipt. The demo's fourth answer reports three passing cases. The app does not execute the store's code or independently verify those tests. See [the walkthrough](demo.md).
+Change the interface language on the welcome screen or under **Settings → Appearance → Language**.
 
 ## Choose your own sources
 
-1. Open MySkills directly. On the welcome screen, choose **Get started** to review access. Personal skill directories and session logs have separate switches. The initial log window uses files modified in the last 30 days. Project directories are optional.
-2. Enable one client first. Confirm its scope and scan. You can pause a scan or cancel it and keep the previous completed index. To explore without scanning, choose **Explore first**. This decision is remembered.
-3. The **AI assistant** page is optional. Leave the assistant disabled to use local replay, organization, review and file operations without a model service.
-4. Return to **Settings → Sources & access** to change sources, log windows or project locations. If a permission changes, inspect the affected source before reconfirming a smaller scope. Reopen setup with **Reopen setup**.
+1. Open MySkills and click **Get started**. If you choose **Explore first**, the app remembers your choice and skips the automatic scan. You can return to setup under **Settings → Sources & access**.
+2. Next to **Session logs**, click **Select sources**, check the agents you use and click **Done**. The initial scan includes logs modified in the last 30 days. Choose personal skill folders and project folders separately.
+3. Click **Next**. On the assistant screen, choose **Keep off for now** for local replay. Click **Start scan**.
 
-### Navigation
-
-| On screen | What it does | Shortcut |
-| --- | --- | --- |
-| Dashboard | See recent sessions and activity. A session is grouped by latest activity. A skill event belongs to the day it occurred. | |
-| Skill library | Find installed skills, compare copies and inspect installation locations. | `/` inside the library |
-| Session replay | Replay questions, skill records and answers. | `⌘2` or `Ctrl+2` |
-| Compare agents | Compare evidence by client, model or project. | |
-| Experiments | Review controlled text comparisons and imported test results. | |
-| Search | Find skills or sessions. | `⌘K` or `Ctrl+K` |
-| Settings | Review permissions, appearance, assistants, data and privacy. | |
-
-Use `Alt+Left` and `Alt+Right` for back and forward. The compact window is 960 × 660. Use the theme control in the top bar or set it to follow your operating system.
+You can pause, resume or cancel. Cancelling keeps the previous completed index. To change the time window or the list of folders, open **Settings → Sources & access**. If an enabled folder becomes unreadable, check its permissions before accepting a smaller scope.
 
 ## Replay a conversation
 
-**Find it.** Search by title, project, skill, model or `#` followed by the short identifier. The list initially focuses on threads with skill events. Change to all conversations if needed. Linked parent and child threads retain independent turn numbers. A parent link appears only when the records establish the connection.
+### How do I find last week’s session?
 
-**Read it.** Click a title or **Show Q&A** to read the current page. Merely highlighting a result can leave text hidden. **Conversation** places **Question**, **Skill** and **Final answer** together. Up to 12 turns are read per page. Long conversations with evidence start with the relevant turns. Use **All turns** to include follow-ups without a skill.
+Press `⌘2` or `Ctrl+2`. Search by title, project, skill or model. If a project has several similar conversations, check the time and the short ID. To search for a specific ID, include the `#`. Select **All sessions** to include conversations without skill events.
 
-**Investigate.** Select a failure count or one skill. Select **Turn details** to inspect individual records. **Context** opens the surrounding dialogue. Return to the prior filter when finished. Clicking a recovery link jumps to a later successful read or load of the same skill. Supported Codex checks can be summarized or skipped with **Skip routine checks**. Checks with skill events remain visible.
+Click a title or **Show Q&A**. Highlighting a search result with the keyboard keeps the text private. Related threads can appear together, but each has its own turn numbers.
 
-**Navigate.** Click the turn number, enter the original number and press Enter. Left and right follow the selected range. Space starts or pauses playback. **Skill overview** groups records by skill, while **Timeline** compares activity across turns. Use **Hide Q&A** and **Hide titles** before sharing your screen. Check the remaining labels for private data.
+### Which turn shows the retry?
+
+Click the failure count at the top of the session. Read the question and final answer on that turn. Open **Turn details** to inspect each request and its outcome. When there’s a recovery link, click it to jump to the next confirmed read or load of that skill. **Context** shows the turns in between.
+
+Use **Skill overview** to follow one skill or **Timeline** to see several at once. If the agent reports that a test passed, check the test output before recording your verdict.
+
+### Why are some turn numbers missing?
+
+The app shows up to 12 turns per page. Long conversations with skill activity open on the turns that have records. Select **All turns** to include intervening questions. Click the turn number, type an original turn number and press Enter. The left and right arrows follow your current filter. Space starts or pauses playback.
+
+For Codex, **Skip routine checks** keeps checks with skill activity in view. In browser-assisted conversations the replay shows your comments and follow-up request. It leaves out automatically supplied page state and attachment paths.
+
+Before sharing your screen, use **Hide Q&A** and **Hide titles**. Review project names and skill names too.
+
+## Troubleshooting
+
+| What you see | What to check |
+| --- | --- |
+| A skill appears in the library but there are no sessions | Check the [log reader](#compatibility), access to the log folder and the modification date range. Clear the filters, choose **All sessions** and scan again. |
+| A question or answer is missing | Select the conversation and click **Show Q&A**. Check that the original file is still readable. An interrupted turn may have no final answer. |
+| The workspace looks empty after you move the app | Compare the [data locations](#data-and-recovery). A build inside a checkout can use a different folder from the app in Applications. |
+| A blank window or missing characters | Check OpenGL support and the required system fonts. On Linux, include the display server and distribution in your report. |
+
+### Does each scan read every conversation again?
+
+MySkills rechecks the skill folders and reuses the index for unchanged logs. It reads new files, changed files and files that failed to parse last time. If an agent adds a single turn to a large log, MySkills reads that file from the beginning.
+
+## Try the sample
+
+Download [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/demo.py) and run it with Python 3.8 or newer. On macOS use `python3 demo.py --binary /Applications/MySkills.app`. On Windows or Linux, save the script next to the executable and run `py demo.py` or `python3 demo.py`. Python is optional for the app itself.
+
+Open **Fix free shipping at $50**. In turn 2, `cart-tests` fails to load. Click **Recovered in turn 3** and compare the next two replies. The [walkthrough](demo.md) explains what the log confirms and how the script keeps the sample separate.
 
 ## Compatibility
 
@@ -79,17 +93,16 @@ Other clients, including Cursor, Gemini and Windsurf, can appear in the inventor
 | Inferred read | A read-like action was seen without a dependable matching success receipt. |
 | Requested | A request was observed. Its outcome is unknown. |
 | Request failed | A recorded request failed. A later receipt can establish that access recovered. |
-| Pending | A person has yet to verify the result. |
 
-A load does not establish that the instructions were followed or caused a correct result. A missing event might reflect missing logs or an unsupported format. Historical records grouped by name may cover different packages. Today's fingerprint cannot establish which version was used in an old session.
+**Pending** refers to your review of the result. Even after a successful load, you still need to check the work against your requirements. A missing event might reflect missing logs or an unsupported format. Historical records grouped by name may cover different packages. Today's fingerprint cannot establish which version was used in an old session.
 
 ## Improve a skill
 
 1. **Identify a copy.** In **Skill library**, compare locations, linked files and package fingerprints. Inspect the actual files before changes. Archiving hides an item in the workspace. Cleanup can move eligible files to the recovery area.
 2. **Define the case.** Record the intended task, expected skill and acceptance criteria in your own words. Use a fictional or redacted case. Keep notes free of confidential input.
 3. **Stage a change.** Edit an independent draft. Compare text, files and executable attributes with the selected original. Review any upstream code before running it.
-4. **Compare.** Check capabilities in **Compare agents**. In **Experiments**, freeze the same case, vary one condition, then assess both outputs. Codex and Pi support tool-disabled text trials. FreeHand keeps its own tools and instructions. Treat it as an ordinary workflow. External tools can be evaluated using reviewed JSON plans and imported results.
-5. **Deploy deliberately.** Preview destinations in **Install & deploy**. Install to empty locations or choose the explicit upgrade flow for eligible, unchanged copies. Review the backup and receipt. Inspect **Changes & rollback** for interrupted actions or rollback. A report does not deploy a draft.
+4. **Try both versions.** Check capabilities in **Compare agents**. In **Experiments**, freeze the same case, vary one condition, then assess both outputs. Codex and Pi support tool-disabled text trials. FreeHand keeps its own tools and instructions. Treat it as an ordinary workflow. External tools can be evaluated using reviewed JSON plans and imported results.
+5. **Install or upgrade.** Preview destinations in **Install & deploy**. Install to empty locations or choose the explicit upgrade flow for eligible, unchanged copies. Review the backup and receipt. Inspect **Changes & rollback** for interrupted actions or rollback. A report does not deploy a draft.
 
 ### Optional network features
 
@@ -117,6 +130,38 @@ Check **Settings → Local data** before switching builds. The index retains sou
 
 **Remove.** Review pending operations, deployed skills, drafts and recovery files first. Removing the executable leaves your workspace and installed skills in place. **Manage privacy** lets you preview diagnostics and logically clear the session index or recommendation feedback. Original logs and external snapshots remain.
 
+## Keyboard shortcuts
+
+| On screen | What it does | Shortcut |
+| --- | --- | --- |
+| Dashboard | See recent sessions and activity. A session is grouped by latest activity. A skill event belongs to the day it occurred. | |
+| Skill library | Find installed skills, compare copies and inspect installation locations. | `/` inside the library |
+| Session replay | Replay questions, skill records and answers. | `⌘2` or `Ctrl+2` |
+| Compare agents | Compare evidence by client, model or project. | |
+| Experiments | Review controlled text comparisons and imported test results. | |
+| Search | Find skills or sessions. | `⌘K` or `Ctrl+K` |
+| Settings | Review permissions, appearance, assistants, data and privacy. | |
+
+Use `Alt+Left` and `Alt+Right` for back and forward. The compact window is 960 × 660. Use the theme control in the top bar or set it to follow your operating system.
+
+## Build from source
+
+Use stable Rust with edition 2024 support, Cargo, Git and a system C/C++ toolchain. macOS needs Xcode Command Line Tools. Windows needs the MSVC build tools and Windows SDK for native builds. The first Cargo run normally fetches dependencies. Once cached, add `--offline` to use only local crates.
+
+On Ubuntu, follow the packages in the [native build workflow](../.github/workflows/native.yml). Install Noto Sans CJK to render Chinese, Japanese and Korean text.
+
+```sh
+git clone https://github.com/HankLei818/MySkills.git
+cd MySkills
+git checkout v1.0.4
+cargo test --release --locked
+cargo build --release --locked
+python3 scripts/demo.py --check
+cargo run --release --locked
+```
+
+Windows users can run `py scripts/demo.py --check`. The executable is `target/release/myskills` or `target/release/myskills.exe`. On macOS, `bash scripts/package-macos.sh` packages a locally signed app in `dist/MySkills.app`. Add `--dmg` to also create `dist/MySkills-macOS.dmg` with a shortcut to Applications.
+
 ## Command line
 
 Run the executable inside the macOS bundle at `MySkills.app/Contents/MacOS/MySkills`. For a source build on macOS or Linux, use the path below. On Windows the release build uses the GUI subsystem. Redirect standard output to a file or call it through a subprocess if the console is empty.
@@ -134,7 +179,7 @@ Run the executable inside the macOS bundle at `MySkills.app/Contents/MacOS/MySki
 | `--help`, `--version` | Print basic help or the version without opening a workspace. Help defaults to English. Use e.g. `--help ja` for Japanese. |
 | `--home DIR --data DIR` | Select the agent home and workspace independently. Set both to isolate a test. |
 | `--no-scan` | Skip startup refresh and backup plans. A new data directory may still be initialized. |
-| `--scan`, `--status` | Rebuild the configured index or read the saved summary and exit. |
+| `--scan`, `--status` | Refresh the configured index or read the last saved summary and exit. |
 | `--events` | List indexed events. Narrow by `--days`, `--agent` or `--skill`. Keep exports private. |
 | `--tasks`, `--health`, `--governance` | Inspect task outcomes, evidence coverage or cleanup and restore metrics. |
 | `--capabilities` | Inspect client capabilities and available evidence without sending model requests. |
@@ -145,28 +190,4 @@ Run the executable inside the macOS bundle at `MySkills.app/Contents/MacOS/MySki
 | `--restore-snapshot DIR --data NEW_DIR` | Restore to an independent, previously unused location. |
 | `--view NAME` | Open a screen such as `home`, `library`, `matrix`, `replay`, `tasks`, `compare`, `labs`, `backup`, `settings`, `privacy` or `snapshots`. |
 
-## Build from source
-
-Use stable Rust with edition 2024 support, Cargo, Git and a system C/C++ toolchain. macOS needs Xcode Command Line Tools. Windows needs the MSVC build tools and Windows SDK for native builds. The first Cargo run normally fetches dependencies. Once cached, add `--offline` to use only local crates.
-
-On Ubuntu, follow the packages in the [native build workflow](../.github/workflows/native.yml). Install Noto Sans CJK to render Chinese, Japanese and Korean text.
-
-```sh
-git clone https://github.com/HankLei818/MySkills.git
-cd MySkills
-git checkout v1.0.3
-cargo test --release --locked
-cargo build --release --locked
-python3 scripts/demo.py --check
-cargo run --release --locked -- --no-scan --view settings
-```
-
-Windows users can run `py scripts/demo.py --check`. The executable is `target/release/myskills` or `target/release/myskills.exe`. On macOS, `bash scripts/package-macos.sh` packages a locally signed app in `dist/MySkills.app`.
-
-## Troubleshooting
-
-- **No sessions.** Check the separate log permission, client type, file modification window and source status. Clear the skill filter and include all conversations. Rescan after the agent writes new data.
-- **Missing question or answer.** Select the session or **Show Q&A**. Verify that the original file is still readable and the source remains enabled. A partial log may lack a final response.
-- **Missing characters or a blank window.** Install a Chinese font and check desktop OpenGL support. On Linux, note whether X11 or Wayland is in use.
-- **Workspace looks empty after moving the app.** Compare the data paths in settings. A build inside the checkout can use a different location than an app in Applications.
-- **Need to report a problem.** [File a synthetic reproducer](https://github.com/HankLei818/MySkills/issues/new/choose). For suspected security issues, use [private reporting](../SECURITY.md).
+[Report a problem with fictional data](https://github.com/HankLei818/MySkills/issues/new/choose) · [Report a security issue privately](../SECURITY.md) · [Contributing](../CONTRIBUTING.md)

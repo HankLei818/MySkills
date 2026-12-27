@@ -1,21 +1,28 @@
 # Roadmap
 
-MySkills starts with a specific question. **What does the local record show about a skill in this conversation?** v1.0.3 is the first public source snapshot. These are priorities for future work, with no promised delivery dates.
+The [changelog](../CHANGELOG.md) covers what has shipped. These are open questions for the next releases. Dates depend on what we can reproduce and test.
 
-| Priority | Why it matters | What would demonstrate progress |
-| --- | --- | --- |
-| Language coverage | Localized labels, operating system dialogs and client diagnostics can vary in length and terminology. | Improve keyboard access and layout with reports from native speakers across all six languages. Keep session content and user-defined names unchanged. |
-| Platform validation | A successful build cannot establish that a file picker or font works on a particular desktop. | Publish reproducible clean-install results for Windows x64, macOS arm64 and Linux X11 and Wayland, including failures and signing status. |
-| Better log coverage | Some clients omit a receipt or change their log format. | Add small synthetic examples with expected events, missing receipts, retries and cancellation. Show incomplete coverage explicitly. |
-| Safer portability | Moving a skill can change its path and deployment history. | Round-trip a sample across two machines. Check conflict handling, recovery and Git object format compatibility. |
-| Quality comparisons | A skill can load and still fail a task. | Compare baseline and draft on a frozen set of redacted cases. Show unknown results and independent verdicts alongside timing. |
+## Can replay stay accurate as sessions grow?
+
+MySkills reuses the index for unchanged files. When an agent adds a turn, the scanner still reads the changed file from the start. We want to read just the new records where it’s safe. An interrupted write, a truncated file or a replaced log should yield the same turns, usage totals and skill events as a fresh scan.
+
+Client updates can also change what a log records. We need small, fictional examples of cancelled requests, missing responses and retries. Each example should identify the exact turn and what the reader can confirm.
+
+## How can I tell whether a draft helps?
+
+You can already [compare a draft with its original](guide.md#improve-a-skill). A reusable set of fictional tasks would let contributors repeat the comparison and check it against known outcomes. Cases with missing results should stay visible alongside the passes and failures.
+
+## What happens on a second computer?
+
+- Try a clean install on macOS, Windows, Linux X11 and Linux Wayland. Check file selection, keyboard navigation and long translated labels at different display scales. Keep a record of which desktops were tested.
+- Move a sample skill between two machines. Check which copy is active, what happens if both copies changed, and how to restore the original. The built-in sync currently expects 40-character Git object IDs.
 
 ## Help choose what comes next
 
-[Describe a workflow](https://github.com/HankLei818/MySkills/issues/new/choose), including your operating system, agent version and the decision you wanted to make. For reader bugs, use a fictional fixture. Please omit private logs, real skill bodies and personal paths.
+[Share a reproducible example](https://github.com/HankLei818/MySkills/issues/new/choose). Include the agent, app version, operating system and the result you expected. For a display issue, add the interface language and window size. Use fictional names and data.
 
 ## 中文路线图
 
-优先根据母语使用者的反馈打磨六种界面的用词、键盘操作和小窗口布局，补充跨平台桌面验收。在日志适配上，优先补充缺回执、重试和取消等易误判的合成案例。迁移与评测分别以跨设备复现、冻结用例和独立验收作为检验依据。以上是候选方向，尚无承诺日期。
+接下来想解决几个常见问题。长会话新增一轮时，能否只读追加的记录，同时处理好文件被改写、截断或只写了一半的情况？用同一组虚构任务比较技能原版和草稿，换个人能否复现结论？换台电脑后，两边都改过的技能能不能安全取回？
 
-[Current release](../CHANGELOG.md) · [How to contribute](../CONTRIBUTING.md)
+桌面测试会继续覆盖文件选择、键盘操作、长文字和不同显示缩放。已发布内容见[版本记录](../CHANGELOG.md#中文更新)。

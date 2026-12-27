@@ -1,59 +1,63 @@
 # MySkills · Primeiros passos
 
-[Página inicial](../../README.md) · [Idiomas](../languages.md) · [Baixar a versão 1.0.3](https://github.com/HankLei818/MySkills/releases/tag/v1.0.3) · [Assistir ao vídeo em inglês](https://github.com/HankLei818/MySkills/releases/download/v1.0.3/MySkills-demo-en.mp4)
+[Página inicial](../../README.md) · [Baixar o MySkills 1.0.4](https://github.com/HankLei818/MySkills/releases/tag/v1.0.4) · [Vídeo com legendas em português](https://hanklei818.github.io/MySkills/?cc=pt-BR#watch)
 
-O agente conseguiu carregar a skill de testes antes de dizer que corrigiu o problema? O MySkills é um aplicativo de desktop para quem usa agentes de programação ou mantém arquivos `SKILL.md`. Você pode rever a pergunta, as skills envolvidas e a resposta final de cada rodada sem procurar esses trechos em vários arquivos de log.
+O agente disse que todos os testes passaram. Quando ele conseguiu carregar a skill de testes? No MySkills, você pode rever a pergunta, o que o agente registrou sobre cada skill e a resposta final de cada turno. Dá para consultar as conversas offline, sem conta nem chave de API.
 
-O aplicativo abre em inglês na primeira vez. Escolha **Português (Brasil)** na tela de boas-vindas ou em **Settings → Appearance → Language**. A mudança é imediata e fica salva neste espaço de trabalho. Perguntas, respostas, nomes de skills e código permanecem no idioma original.
+<a name="1-escolha-o-arquivo-do-seu-sistema"></a>
+## Escolha o arquivo do seu sistema
 
-![Conversa fictícia da loja Paper Kite com a pergunta, as skills e a resposta de cada rodada](../../assets/replay.png)
+Baixe o arquivo do seu sistema e a [lista de hashes SHA-256](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/SHA256SUMS). Na pasta de downloads, execute o comando da tabela e compare o resultado com a linha do mesmo arquivo na lista. Se os valores forem diferentes, não abra o arquivo.
 
-## 1. Escolha o arquivo do seu sistema
+| Sistema | Verificação | Depois de conferir o SHA-256 |
+| --- | --- | --- |
+| Mac com Apple Silicon | `shasum -a 256 MySkills-macOS.dmg` | Abra a imagem de disco, arraste `MySkills.app` para Aplicativos e ejete a imagem. O app tem assinatura local e não passou pela notarização da Apple. |
+| Windows x64 | No PowerShell, `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | Abra `MySkills-Windows-x64.exe`. O arquivo não tem assinatura do fornecedor. Se faltar `VCRUNTIME140.dll`, consulte as [notas da versão](https://github.com/HankLei818/MySkills/releases/tag/v1.0.4). |
+| Linux x64 | `sha256sum MySkills-Linux-x64.tar.gz` | É preciso ter glibc 2.39 ou superior, OpenGL e X11 ou Wayland. Extraia o arquivo e execute `./myskills`. |
 
-| Sistema | Arquivo e instruções |
-| --- | --- |
-| macOS com Apple Silicon | Descompacte `MySkills-macOS.zip` e abra `MySkills.app`. O aplicativo tem assinatura local e não passou pela notarização da Apple. |
-| Windows x64 | Abra `MySkills-Windows-x64.exe` na área de trabalho. |
-| Linux x64 | Extraia `MySkills-Linux-x64.tar.gz` e execute `./myskills`. É preciso ter X11 ou Wayland, OpenGL. Para caracteres asiáticos, instale uma fonte como Noto Sans CJK. |
+Se tiver dúvidas sobre a origem do arquivo, mantenha as proteções do sistema ativas e [compile o código-fonte](../guide.md#build-from-source).
 
-Antes de abrir o programa, compare o SHA-256 do arquivo baixado com a linha correspondente em `SHA256SUMS` da mesma versão. Use `shasum -a 256` no macOS, `Get-FileHash` no PowerShell ou `sha256sum` no Linux, seguido do nome do arquivo. Se os valores forem diferentes, interrompa a instalação.
+<a name="5-configure-suas-fontes"></a>
+## Abra uma conversa sua
 
-## 2. Experimente sem usar seu histórico
+1. Abra o MySkills. Se a tela de boas-vindas estiver em inglês, selecione **Português (Brasil)** no canto superior direito. Clique em **Começar**.
+2. Ao lado de **Logs de sessão**, clique em **Escolher fontes**. Marque os agentes que quer consultar e clique em **Concluir**. Por padrão, entram os logs modificados nos últimos 30 dias. As pastas de skills são selecionadas à parte.
+3. Clique em **Avançar**. Para trabalhar offline, escolha **Deixar desativado** em **Assistente de IA** e clique em **Iniciar varredura**.
+4. Use `⌘2` ou `Ctrl+2` para abrir **Rever sessões**. Busque pelo nome do projeto e clique no título da sessão. Se o texto estiver oculto, clique em **Mostrar diálogo**.
 
-Para compilar o aplicativo, instale a versão estável do Rust, o Cargo e as ferramentas de compilação de C/C++. Consulte os pacotes do Ubuntu no [fluxo de compilação](../../.github/workflows/native.yml). Abra um terminal na raiz do código-fonte. A demonstração usa apenas a biblioteca padrão do Python 3.8 ou superior.
+<a name="7-se-uma-sessão-não-aparecer"></a>
+## Se uma sessão não aparecer
 
-```sh
-cargo build --release --locked
-python3 scripts/demo.py --check
-python3 scripts/demo.py --language pt-BR
-```
+Escolha **Todas as sessões** e confira o período e as permissões em **Configurações → Fontes e acesso**. O MySkills precisa ter acesso ao log original para mostrar as respostas. Se faltar uma pergunta no meio da conversa, selecione **Todos os turnos** em **Conversa**. [Formatos de log compatíveis](../guide.md#compatibility)
 
-Se você já baixou o executável, pule a primeira linha e acrescente `--binary CAMINHO` aos dois comandos do Python. Outra opção é salvar [demo.py](../../scripts/demo.py) ao lado do executável e rodar `python3 demo.py --language pt-BR`. No Windows, troque `python3` por `py -3`. O parâmetro `--check` verifica os dados de exemplo sem abrir uma janela. O último comando inicia o aplicativo com um perfil temporário. Use só as fontes de exemplo e deixe as conexões externas desativadas. Ao encerrar o aplicativo normalmente, o script apaga o perfil.
+<a name="2-experimente-sem-usar-seu-histórico"></a>
+## Experimente sem usar seu histórico
 
-## 3. Investigue uma cobrança de frete
+Baixe [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.4/demo.py). No Windows e no Linux, salve o script na pasta do executável. Abra o terminal na pasta do script e rode o comando do seu sistema. Só a demonstração precisa do Python 3.8 ou superior.
 
-Em **Rever sessões**, clique em **Corrigir o frete grátis a partir de US$ 50**. A loja fictícia Paper Kite cobrou 5 dólares de frete em uma compra de 50 dólares. Em **Conversa**, a primeira resposta mostra que a condição `>` excluía o valor exato do limite.
+- macOS — `python3 demo.py --binary /Applications/MySkills.app --language pt-BR`
+- Windows — `py -3 demo.py --language pt-BR`
+- Linux — `python3 demo.py --language pt-BR`
 
-Na segunda rodada, **Falha no pedido** indica que a solicitação de `cart-tests` falhou. Clique em **Recuperação no turno 3** para ver o carregamento bem-sucedido na terceira rodada. Só na quarta resposta o agente relata o resultado dos testes com três valores de compra. O exemplo reproduz registros fictícios, sem executar o código de uma loja.
+O script cria logs fictícios e os apaga quando você fecha o app normalmente. Ele não executa os testes da loja. [Mais sobre a demonstração](../demo.md)
 
-## 4. Entenda os registros de uso
+<a name="3-investigue-uma-cobrança-de-frete"></a>
+## Investigue uma cobrança de frete
 
-A **Biblioteca** usa 24 regras para localizar diretórios pessoais. O MySkills também lê os logs de sessão de oito agentes, entre eles Codex, Claude Code e Pi. A cobertura varia conforme a versão e o histórico disponível. Ter um arquivo instalado não garante que o agente o tenha usado.
+Em **Rever sessões**, abra **Corrigir o frete grátis a partir de US$ 50**. Se o título não aparecer, busque por `#552b04`. Por que a loja cobrou US$ 5 de frete numa compra de US$ 50? A primeira resposta mostra que a regra `> 50` excluía o valor exato do limite.
 
-Em **Por skill**, **Carregada** indica que o carregamento foi confirmado. **Leitura inferida** indica uma provável leitura sem confirmação correspondente. Use **Linha do tempo** para voltar à pergunta e avaliar a resposta por conta própria.
+![Conversa fictícia da loja Paper Kite na interface em inglês](../../assets/replay.png)
 
-## 5. Configure suas fontes
+No turno 2, **Falha no pedido** ao lado de `cart-tests` indica que o agente tentou carregar a skill e não conseguiu. A resposta diz que nenhum teste foi executado. Clique em **Recuperação no turno 3** para ver quando a skill foi carregada. Só no turno 4 o agente diz que os três testes passaram. Para saber se passaram mesmo, consulte a saída dos testes.
 
-Abra o MySkills diretamente. Em **Escopo**, escolha as pastas de skills e os logs de cada agente. Por padrão, entram os logs alterados nos últimos 30 dias. As pastas de projetos exigem uma seleção à parte. Você pode pular **Assistente de IA** e clicar em **Iniciar varredura** para iniciar a indexação local.
+<a name="4-entenda-os-registros-de-uso"></a>
+## Entenda os registros de uso
 
-Use `⌘2` ou `Ctrl+2` para abrir as sessões e `⌘K` ou `Ctrl+K` para pesquisar. As setas para a esquerda e para a direita percorrem as rodadas filtradas.
+Em **Por skill**, procure **Carregada** ao lado de `checkout-audit`. Compare com a sessão **Check guest checkout** do FreeHand. Ali, o log registra o pedido de leitura do arquivo, mas não informa se deu certo. Por isso aparece **Leitura inferida**. A **Linha do tempo** leva você de volta a cada turno.
 
-## 6. Cuide dos dados compartilhados
+<a name="6-cuide-dos-dados-compartilhados"></a>
+## Cuide dos dados compartilhados
 
-O índice local guarda caminhos de arquivos e metadados. Evite compartilhá-lo e revise as capturas de tela antes de publicá-las. As perguntas e respostas são lidas por página quando você abre a conversa. A sincronização com Git, as consultas a repositórios e a análise opcional com um agente podem enviar dados a serviços externos. Confira o destino e o conteúdo antes de confirmar. As solicitações ao modelo podem gerar cobranças.
+O índice local guarda caminhos e metadados. Confira os títulos e caminhos antes de compartilhar a tela. A análise por IA pode enviar dados ao serviço configurado e gerar cobranças. Verifique os arquivos e a visibilidade do repositório antes de ativar a sincronização com Git ou os backups agendados.
 
-## 7. Se uma sessão não aparecer
-
-Confira **Configurações → Fontes e acesso**, amplie o período e refaça a indexação. Exiba todas as sessões para incluir as que não têm eventos de skills. Clique em **Mostrar diálogo** para mostrar as perguntas e respostas.
-
-Veja o [guia completo](../guide.md) e a [demonstração](../demo.md), em inglês. Para [relatar um problema](https://github.com/HankLei818/MySkills/issues/new/choose), inclua sistema, versão e passos com dados fictícios. Para falhas de segurança, siga a [política de segurança](../../SECURITY.md).
+[Relate um bug](https://github.com/HankLei818/MySkills/issues/new/choose) com um exemplo fictício. [Comunique falhas de segurança em particular](https://github.com/HankLei818/MySkills/security/advisories/new). Não anexe logs reais, bancos de dados nem credenciais.

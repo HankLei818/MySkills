@@ -2,13 +2,17 @@
 
 Use the tagged [source](../README.md) and [release files](https://github.com/HankLei818/MySkills/releases/latest) together. Record the operating system, CPU, display server, scale factor, build identifier and untested features. A successful cross-build only confirms compilation. Record desktop and hardware checks separately.
 
-1. Compare the **specific file** you downloaded with its line in `SHA256SUMS`. Use `shasum -a 256 MySkills-macOS.zip`, `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` or `sha256sum MySkills-Linux-x64.tar.gz`. Check the signing status in the release notes.
+1. Compare the **specific file** you downloaded with its line in `SHA256SUMS`. Use `shasum -a 256 MySkills-macOS.dmg`, `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` or `sha256sum MySkills-Linux-x64.tar.gz`. Check the signing status in the release notes.
 2. Run `cargo test --release --locked` and `python3 scripts/demo.py --binary <path> --check`. The [shop exercise](demo.md) should find three sessions and seven events without accessing your own logs.
-3. On a desktop, set `MYSKILLS_TEST_APP` to the extracted executable. Run `cargo test --release --locked --test desktop packaged_desktop_smoke -- --exact --ignored --nocapture`. This opens ten native windows with temporary data. Unset the variable when done. Examples for each platform appear below.
+3. On a desktop, set `MYSKILLS_TEST_APP` to the installed executable. Run `cargo test --release --locked --test desktop packaged_desktop_smoke -- --exact --ignored --nocapture`. This opens ten native windows with temporary data. Unset the variable when done. Examples for each platform appear below.
 4. Open a fresh workspace. Check the English welcome screen and try each [language](languages.md) at 960 × 660 and 1360 × 868. Switch themes, restart and verify your choice. The checkout questions, skill names and answers should stay unchanged when you switch the interface.
 5. In the sample, trace the failure in turn 2 and recovery in turn 3. Filter by skill, return to the surrounding conversation and read the final reply. Confirm that loading a skill does not mark the task as accepted.
 
 For a repeatable performance profile, use the [isolated benchmark](#4-性能). It generates its own logs. The separate `onboarding_real_local_scan_and_restart` test reads your installed skills and recent logs. Run it only if you intend to grant that access, and keep its output private.
+
+### Check the desktop layout
+
+On the dashboard, open a day with enough events to scroll. Keep the date, event count and first row on separate lines. Check the ranking, activity, failure and single-skill views as well. In a narrow window, check that the replay grouping control leaves room for the title action. Try the long status labels in Portuguese and the comparison diagram in French.
 
 ## 中文验收说明
 
@@ -20,7 +24,7 @@ For a repeatable performance profile, use the [isolated benchmark](#4-性能). I
 
 | 平台 | 文件检查 | 需要单独记录 |
 |---|---|---|
-| macOS Apple Silicon | 在包目录运行 `shasum -a 256 -c SHA256SUMS`。解压后执行 `codesign --verify --strict --deep MySkills.app` | 本机临时签名仅用于本地验收。未做开发者发布签名及 Apple 公证 |
+| macOS Apple Silicon | 在包目录运行 `shasum -a 256 -c SHA256SUMS`。打开磁盘映像，确认「应用程序」指向 `/Applications`。拖入应用、弹出映像后执行 `codesign --verify --strict --deep /Applications/MySkills.app` | 本机临时签名仅用于本地验收。未做开发者发布签名及 Apple 公证 |
 | Windows x64 | `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256`，与同名记录比对 | Windows 签名、GUI 子系统、系统库、中文字体及长路径 |
 | Linux x64 | `sha256sum -c SHA256SUMS`。解包后检查 `test -x ./myskills` | 分别记录 X11 和 Wayland 会话中的窗口、图形驱动、桌面门户和中文字体 |
 
@@ -30,10 +34,10 @@ For a repeatable performance profile, use the [isolated benchmark](#4-性能). I
 
 在对应源码目录运行。第一步用临时数据核对诊断、中文目录、快照、误选数据库、缺失配置、损坏记录及回退。第二步需本机图形桌面，会依次启动并关闭 10 个窗口，只读取应用自身的画面。测试使用临时的用户根和索引。检查尺寸、有效像素、深浅主题、不同页面、扫描结果、故障文件及默认目录是否保持原状。运行时保持桌面解锁。
 
-macOS 和 Linux 使用解包后程序的绝对路径。macOS 示例中的目录为本机测试包，Linux 对应解包后的 `myskills`。
+macOS 使用拖入「应用程序」后的可执行文件。Linux 把变量改为解压后 `myskills` 的绝对路径。
 
 ```sh
-export MYSKILLS_TEST_APP="$PWD/dist/MySkills.app/Contents/MacOS/MySkills"
+export MYSKILLS_TEST_APP="/Applications/MySkills.app/Contents/MacOS/MySkills"
 cargo test --release --locked --test desktop
 cargo test --release --locked --test desktop packaged_desktop_smoke -- --exact --ignored --nocapture
 unset MYSKILLS_TEST_APP
@@ -63,6 +67,8 @@ Linux 应在两个真实会话里各运行一次。在 X11 中只保留 `DISPLAY
 5. 在备用目录验证上一版数据、人工记录、实验和回执。创建并核验本机快照，中断一次创建和恢复，确认没有发布半成品。恢复后保持来源停用，旧回执只读。先用升级前原目录的副本验证旧版可读性，再尝试回退。
 6. 在隔离数据上分别预览、取消和确认清除会话及推荐反馈。验证原始文件未改、索引计数归零、人工验收与草稿保留。另一个打开的窗口不应重新写回旧数据。检查脱敏诊断导出是否与预览一致。
 7. 模型登录、双端受控实验、GitHub 和 GitLab 的真实私库以及异机取回，均分开记录授权范围、实际运行协议和回读结果。目录存在不能证明运行时加载。应核对上传清单与排除项，使用无敏感内容的示例。测试结束后按授权核实清理结果。
+
+在「技能活动」里选择一天，检查日期、统计和首条记录是否分行，滚动时标题和统计是否还在。再从排行点「查看事件」并返回，核对长技能名、复核表单和来源开关。用带浏览器批注和附件的虚构日志检查折叠与展开状态，确保用户的提问留下，浏览器元数据没有混入正文。
 
 ## 4. 性能
 

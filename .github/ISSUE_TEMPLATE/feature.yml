@@ -5,14 +5,14 @@ body:
   - type: textarea
     id: workflow
     attributes:
-      label: What are you trying to decide?
-      description: Describe the task, agent and missing information. Use invented examples only.
+      label: What would you like to do?
+      description: Describe the task and what gets in the way. For a translation, name the language, screen and current wording.
     validations:
       required: true
   - type: textarea
     id: example
     attributes:
       label: What would a useful result look like?
-      description: For reader requests, explain how a fictional request, failure and retry should appear. Never paste real logs or skill files.
+      description: Suggest a translation or show a fictional example of the expected behavior. Never paste real logs or skill files.
     validations:
       required: true
