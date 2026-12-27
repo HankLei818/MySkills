@@ -19,6 +19,7 @@ pub mod community;
 pub(crate) mod coverage;
 #[cfg(test)]
 pub(crate) mod fixtures;
+pub mod migration;
 mod portable;
 mod restore;
 pub mod upstream;

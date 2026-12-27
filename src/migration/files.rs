@@ -10,7 +10,7 @@ use std::{
     path::{Component, PathBuf},
 };
 
-const DIRS: &[&str] = &[
+pub(crate) const DIRS: &[&str] = &[
     "lab-evidence",
     "drafts",
     "recovery",
@@ -59,7 +59,7 @@ fn resolve(path: &Path) -> Result<PathBuf> {
     ensure!(resolved.to_str().is_some(), "无法识别所选目录的名称");
     Ok(resolved)
 }
-pub(super) fn root(path: &Path) -> Result<PathBuf> {
+pub(crate) fn root(path: &Path) -> Result<PathBuf> {
     let src = resolve(path)?;
     ensure!(src.parent().is_some(), "不能以磁盘根目录作为迁移来源");
     ensure!(

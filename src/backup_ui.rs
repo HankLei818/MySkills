@@ -1,8 +1,10 @@
 //! Native backup workspace; network and Git only run on a worker thread.
 use crate::i18n::{msg, tr};
 use crate::{palette::pal, repository};
+mod move_plan;
 mod portable;
 use eframe::egui::{self, Align2, FontFamily, FontId, RichText, Shape, Stroke, vec2};
+pub use move_plan::MigrationAction;
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -335,6 +337,9 @@ fn name(s: &Value) -> &str {
 #[derive(Default)]
 pub struct BackupUi {
     schedule_requested: bool,
+    planner: Option<move_plan::Planner>,
+    planned: Option<BTreeSet<String>>,
+    migration_action: Option<MigrationAction>,
     metadata: bool,
     review: portable::Review,
     inbox: Option<Receiver<Result<Value, String>>>,
@@ -368,6 +373,9 @@ pub struct BackupUi {
     focused: Option<String>,
 }
 impl BackupUi {
+    pub fn take_migration_action(&mut self) -> Option<MigrationAction> {
+        self.migration_action.take()
+    }
     pub fn take_schedule(&mut self) -> bool {
         std::mem::take(&mut self.schedule_requested)
     }
@@ -411,6 +419,8 @@ impl BackupUi {
         });
     }
     fn reset(&mut self) {
+        self.planner = None;
+        self.planned = None;
         self.confirm = false;
         self.disconnect = false;
         self.review = portable::Review::default();
@@ -444,6 +454,9 @@ impl BackupUi {
             Err(_) => Err(tr("仓库任务中断，请先核对远端状态").into()),
         };
         self.inbox = None;
+        if self.pending == "discard-preview" {
+            return false;
+        }
         let v = match result {
             Ok(v) => v,
             Err(e) => {
@@ -532,10 +545,34 @@ impl BackupUi {
         selected: Option<&str>,
     ) -> bool {
         let restored = self.poll(selected);
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(title(ui, tr("备份同步"), 26.));
-            if ui.button(tr("备份计划")).clicked() {
-                self.schedule_requested = true;
+            if self.planner.is_some() {
+                if ui.button(tr("返回备份同步")).clicked() {
+                    self.planner = None;
+                }
+            } else {
+                if ui.button(tr("备份计划")).clicked() {
+                    self.schedule_requested = true;
+                }
+                if ui
+                    .add_enabled(
+                        self.loaded && self.inbox.is_none(),
+                        egui::Button::new(tr("换机清单")),
+                    )
+                    .clicked()
+                {
+                    let repo = self
+                        .repos
+                        .iter()
+                        .find(|r| r["id"] == self.repo)
+                        .unwrap_or(&Value::Null);
+                    self.planner = Some(move_plan::Planner::new(
+                        repo,
+                        selected.filter(|_| !self.all),
+                        self.planned.as_ref(),
+                    ));
+                }
             }
         });
         hint(
@@ -545,6 +582,12 @@ impl BackupUi {
         ui.add_space(6.);
         if self.focused.as_deref() != selected {
             self.focused = selected.map(str::to_owned);
+            self.planned = None;
+            if self.inbox.is_some() && matches!(self.pending, "preview" | "restorePreview") {
+                // Let an in-flight read finish, but never adopt its old scope.
+                self.pending = "discard-preview";
+            }
+            self.planner = None;
             self.review = portable::Review::default();
             self.all = false;
             self.preview = Value::Null;
@@ -569,6 +612,33 @@ impl BackupUi {
             });
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(200));
+            return restored;
+        }
+        if let Some(planner) = self.planner.as_mut() {
+            use move_plan::Next;
+            let repo = self
+                .repos
+                .iter()
+                .find(|r| r["id"] == self.repo)
+                .unwrap_or(&Value::Null);
+            let next = egui::ScrollArea::vertical()
+                .id_salt("migration-checklist")
+                .show(ui, |ui| planner.show(ui, data, repo))
+                .inner;
+            match next {
+                Some(Next::Scope) => {
+                    self.tab = if repo.is_null() { 3 } else { 2 };
+                    self.planner = None;
+                    self.review = portable::Review::default();
+                    self.confirm = false;
+                }
+                Some(Next::Preview(ids)) => {
+                    let request = self.plan_preview(ids);
+                    self.run(ui.ctx(), "preview", request, data, skills);
+                }
+                Some(Next::Snapshot) => self.migration_action = Some(MigrationAction::Snapshot),
+                None => {}
+            }
             return restored;
         }
         if !self.message.is_empty() {
@@ -667,6 +737,7 @@ impl BackupUi {
                         ));
                     }
                 });
+            let mut changed = false;
             ui.horizontal_wrapped(|ui| {
                 for (i, label) in [tr("预览同步"), tr("同步历史"), tr("备份范围")]
                     .iter()
@@ -679,16 +750,33 @@ impl BackupUi {
                         self.message.clear()
                     }
                 }
-                if let Some(s) = selected.and_then(|k| skills.iter().find(|s| s["id"] == k))
-                    && ui
-                        .checkbox(&mut self.all, msg!("查看全部 · 当前 {}", name(s)))
-                        .changed()
+                if (self.tab != 0 || self.planned.is_none())
+                    && let Some(s) = selected.and_then(|k| skills.iter().find(|s| s["id"] == k))
                 {
-                    self.preview = Value::Null;
-                    self.review = portable::Review::default();
-                    self.restore = Value::Null
+                    changed = ui
+                        .checkbox(&mut self.all, msg!("查看全部 · 当前 {}", name(s)))
+                        .changed();
                 }
             });
+            if self.tab == 0
+                && let Some(ids) = &self.planned
+            {
+                ui.horizontal_wrapped(|ui| {
+                    ui.strong(msg!(
+                        "本次换机选中 {} 项 · 连接范围 {} 项",
+                        ids.len(),
+                        scope.len()
+                    ));
+                    changed = ui.button(tr("退出本次选择")).clicked();
+                });
+            }
+            if changed {
+                self.planned = None;
+                self.confirm = false;
+                self.preview = Value::Null;
+                self.review = portable::Review::default();
+                self.restore = Value::Null
+            }
             if self.all {
                 selected = None
             }
@@ -904,7 +992,12 @@ impl BackupUi {
         } else {
             let items = scope
                 .iter()
-                .filter(|s| selected.is_none_or(|k| s["id"] == k))
+                .filter(|s| {
+                    self.planned.as_ref().map_or_else(
+                        || selected.is_none_or(|k| s["id"] == k),
+                        |ids| ids.contains(field(s, "id")),
+                    )
+                })
                 .collect::<Vec<_>>();
             if items.is_empty() {
                 ui.label(tr("尚未选择此范围中的技能。"));
@@ -914,10 +1007,7 @@ impl BackupUi {
                 return;
             }
             if button(ui, tr("检查并预览")) {
-                *request = Some((
-                    "preview",
-                    json!({"repo":id,"ids":items.iter().map(|s|&s["id"]).collect::<Vec<_>>()}),
-                ))
+                *request = Some(("preview", self.preview_request(&items)))
             }
             if self.preview.is_null() {
                 for s in items {

@@ -978,6 +978,44 @@ fn sample_can_reopen_from_help_without_changing_an_existing_workspace() -> Resul
 }
 
 #[test]
+fn planning_a_private_move_opens_snapshot_settings_without_creating_anything() -> Result<()> {
+    let mut h = Harness::new()?;
+    h.size = vec2(960., 660.);
+    let config = h.app.db.config()?;
+    let skills = h.app.data.skills.clone();
+    h.app.go(Page::Backup);
+    let started = Instant::now();
+    loop {
+        h.click_text("换机清单");
+        let panel = h.settle();
+        if panel
+            .shapes
+            .iter()
+            .any(|s| matches!(&s.shape,Shape::Text(t) if t.galley.text()=="返回备份同步"))
+        {
+            break;
+        }
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "migration view did not open"
+        );
+        std::thread::yield_now();
+    }
+    h.click_text("任务复核");
+    h.click_text("核对换机清单");
+    let pos = h.wait_visible_label("前往工作区快照");
+    h.click(pos);
+    h.wait_visible_label("收起快照");
+    assert_eq!(h.app.nav.page, Page::Settings);
+    assert_eq!(h.app.nav.tab, 1);
+    assert!(h.app.snapshots.open && !h.app.snapshots.busy());
+    assert!(h.app.task.is_none());
+    assert_eq!(h.app.db.config()?, config);
+    assert_eq!(h.app.data.skills, skills);
+    Ok(())
+}
+
+#[test]
 fn offline_review_works_from_the_sidebar_without_enabling_a_source() -> Result<()> {
     let mut h = Harness::unconfigured(None)?;
     h.size = vec2(960., 660.);

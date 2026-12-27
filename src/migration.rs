@@ -8,6 +8,7 @@ use std::{fs, io::Write, path::Path};
 mod database;
 mod files;
 mod history;
+pub(crate) use files::{DIRS as SNAPSHOT_DIRS, root as snapshot_root};
 const DATABASES: &[&str] = &["index.sqlite3", "lab.sqlite3"];
 const MAX_MANIFEST: u64 = 32 * 1024 * 1024;
 pub(crate) const MANIFEST: &str = "myskills-snapshot.json";

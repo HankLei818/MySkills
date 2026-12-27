@@ -424,6 +424,16 @@ impl App {
             self.configure_advisor()
         }
     }
+    fn handle_migration_action(&mut self, action: myskills::backup_ui::MigrationAction) {
+        use myskills::backup_ui::MigrationAction;
+        match action {
+            MigrationAction::Snapshot => {
+                self.go(Page::Settings);
+                self.nav.tab = 1;
+                self.snapshots.open = true;
+            }
+        }
+    }
     fn load(&mut self, ds: Dataset) {
         self.apply(Prepared::new(ds, &self.db));
     }
@@ -1175,6 +1185,9 @@ impl App {
                                 db.inventory()?;
                                 Ok(tr("已取回到独立草稿").into())
                             })
+                        }
+                        if let Some(action) = self.backup.take_migration_action() {
+                            self.handle_migration_action(action);
                         }
                         if self.backup.take_schedule() || self.nav.focus == "schedule" {
                             self.nav.focus.clear();

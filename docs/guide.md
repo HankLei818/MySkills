@@ -195,6 +195,15 @@ Local replay is independent of these features. Model advice or experiments can t
 
 A Git backup is distinct from a local workspace snapshot. Agent logs, session indexes and credentials do not belong in your skills repository. Scan selected files yourself. Sensitive data detection can miss content.
 
+## Move to another device
+
+On your current device, open **Backup & sync → Move to another device**. Select the items you need and choose **Review transfer**. This first check stays on your device.
+
+- **Skills**. Choose a subset from the connection and preview the Git changes. Rechecking keeps that selection until you clear it or change the connection. Review any exclusions and the destination before confirming. Tags travel only if the connection allows them.
+- **Reviews and experiments**. Use a private workspace snapshot. Selecting either category shows what the whole snapshot includes. It can contain paths, settings and other private records. Store it separately from the skills repository. Opening snapshot settings alone creates no files.
+
+You can move workspace records without connecting a Git repository. If you only need skills, you can skip the snapshot.
+
 ## Data and recovery
 
 An explicit `--data` value takes precedence over `MYSKILLS_DATA`. An executable inside a detected MySkills source tree defaults to `.myskills/` in that tree, even inside `dist/`. A standalone executable uses the system location.
