@@ -94,6 +94,10 @@ fn status(ui: &mut Ui, review: &Review) {
             );
         }
     });
+    totals(ui, counts);
+}
+
+pub(super) fn totals(ui: &mut Ui, counts: format::Counts) {
     if counts.pairs == 0 {
         return;
     }
@@ -166,10 +170,10 @@ fn row(ui: &mut Ui, r: &Row, labels: [&str; 2]) {
     });
 }
 
-pub(super) fn body(ui: &mut Ui, body: &format::Body) {
+pub(super) fn body(ui: &mut Ui, body: &format::Body, selectable: bool) {
     let mut field = |label: &str, value: &str| {
         caption(ui, label);
-        ui.add(egui::Label::new(value).wrap().selectable(true));
+        ui.add(egui::Label::new(value).wrap().selectable(selectable));
     };
     field(tr("任务"), &body.task);
     if let Some(candidate) = &body.candidate_task {
@@ -220,7 +224,7 @@ impl Document {
                     self.show_body = !self.show_body;
                 }
                 if self.show_body {
-                    body(ui, contents);
+                    body(ui, contents, true);
                 }
             } else {
                 caption(ui, tr("此题未附正文。"));

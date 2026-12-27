@@ -630,7 +630,7 @@ impl LabUi {
                 }
                 if self.report.is_null() {
                     self.landing(ui, skill, counts[2]);
-                } else {
+                } else if !self.offline.report_actions(ui, &self.report)? {
                     self.report_view(ui, ctx, skill)?;
                 }
             }
@@ -1730,6 +1730,12 @@ impl LabUi {
                 self.switch(0);
             }
             return Ok(());
+        }
+        if !done {
+            caption(
+                ui,
+                tr("导出的计划包含完整题面和验收规则，请只交给可信的实验执行者。"),
+            );
         }
         for p in plans {
             ui.separator();

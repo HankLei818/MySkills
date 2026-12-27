@@ -155,6 +155,16 @@ In **Experiments**, choose **Offline review**. If you haven’t selected a skill
 
 **Save sample package** writes a new JSON file. **Open case package** accepts `myskills.review/v1` files up to 1 MiB. Case numbers keep their original order. Missing results, duplicate positions and results outside the plan are flagged separately. The viewer won’t run a script, contact a model or add anything to your experiments.
 
+### Share a comparison
+
+Open a report in **Experiments**.
+
+- **Preview public summary** for a quick decision. It shows counts, case numbers and issue codes. Prompts, answers, paths and notes stay out.
+- **Choose case text** to send results someone else can check. Leave all boxes clear to share results alone. To discuss one case, open it, check the question, any rewrite and the criteria for private details, then tick that case.
+- **Raw local JSON** is for troubleshooting. It can contain private records. An exported execution plan includes the full prompts and criteria, so send it only to a trusted tester.
+
+Review the preview, then copy it or save it as a new file. Cancelling before either action writes nothing. Closing the preview leaves earlier copies intact. Each new export starts with no text selected.
+
 ### Optional network features
 
 Local replay is independent of these features. Model advice or experiments can transmit input to providers via your signed-in CLI and consume quota. Check the recipient and exact prompt before sending. FreeHand may access tools and keep its own history. Stopping a wait cannot recall an already sent request.

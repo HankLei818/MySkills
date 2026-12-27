@@ -1,7 +1,10 @@
 //! Read-only, offline review of two recorded results. Parsing a report cannot
 //! open a workspace, invoke a client or follow a link.
 use std::fmt;
+mod export;
 mod inspect;
+mod summary;
+pub use export::from_report;
 pub use inspect::inspect;
 
 pub const MAX_BYTES: usize = 1024 * 1024;

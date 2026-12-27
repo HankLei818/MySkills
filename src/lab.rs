@@ -131,7 +131,7 @@ fn preflight(loc: &V) -> Result<Vec<String>> {
     Ok(issues)
 }
 
-fn slots(plan: &V) -> Vec<V> {
+pub(crate) fn slots(plan: &V) -> Vec<V> {
     let kind = comparison(plan);
     let mut result = vec![];
     for (index, case) in list(&plan["cases"]).iter().enumerate() {
@@ -271,7 +271,7 @@ fn measurement(slot: &mut V, row: &V) -> Result<()> {
     Ok(())
 }
 
-fn matches_slot(slot: &V, row: &V) -> bool {
+pub(crate) fn matches_slot(slot: &V, row: &V) -> bool {
     slot.as_object().is_some_and(|fields| {
         fields
             .iter()

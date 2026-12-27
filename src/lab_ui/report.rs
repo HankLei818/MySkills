@@ -786,7 +786,7 @@ impl LabUi {
                 );
             }
             reload = secondary(ui, tr("按当前版本另建计划"));
-            if link(ui, "JSON") {
+            if link(ui, tr("本机原始 JSON")) {
                 self.inspect = Some(Inspect::Json(
                     serde_json::to_string_pretty(&self.report).unwrap_or_default(),
                 ));
@@ -896,8 +896,9 @@ impl Inspect {
                     .auto_shrink([false, false])
                     .show(ui, |ui| match self {
                         Inspect::Json(raw) => {
+                            ui.colored_label(pal().warn, tr("这里含用例正文和本机记录。对外分享请使用公开摘要或用例包。"));
                             ui.add(
-                                egui::Label::new(RichText::new(raw.as_str()).monospace().size(13.)).wrap(),
+                                egui::Label::new(RichText::new(raw.as_str()).monospace().size(13.)).wrap().selectable(false),
                             );
                         }
                         Inspect::Inputs{details,..} => {
@@ -914,24 +915,16 @@ impl Inspect {
                         }
                     });
                 rule(ui);
-                match self {
-                    Inspect::Inputs{stored,confirm,..} => {
-                        ui.horizontal_wrapped(|ui|{
-                            repeat=primary(ui,tr("按当前版本另建计划"));
-                            if *stored {
-                                if *confirm {
-                                    forget=secondary(ui,tr("确认移除输入原文"));
-                                    if link(ui,tr("取消")) { *confirm=false; }
-                                } else if link(ui,tr("移除输入原文")) { *confirm=true; }
-                            }
-                        });
-                    }
-                    Inspect::Json(raw) => {
-                        if primary(ui, tr("复制 JSON")) {
-                            ctx.copy_text(raw.clone());
-                            close = true;
+                if let Inspect::Inputs{stored,confirm,..} = self {
+                    ui.horizontal_wrapped(|ui|{
+                        repeat=primary(ui,tr("按当前版本另建计划"));
+                        if *stored {
+                            if *confirm {
+                                forget=secondary(ui,tr("确认移除输入原文"));
+                                if link(ui,tr("取消")) { *confirm=false; }
+                            } else if link(ui,tr("移除输入原文")) { *confirm=true; }
                         }
-                    }
+                    });
                 }
             });
         (close || forget || shown.should_close(), repeat, forget)

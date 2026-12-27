@@ -10,6 +10,7 @@ use eframe::egui::{self, Ui};
 use std::{path::PathBuf, sync::mpsc, time::Duration};
 
 mod details;
+mod publish;
 #[cfg(test)]
 mod tests;
 
@@ -18,6 +19,7 @@ pub(super) struct Offline {
     pub(super) active: bool,
     reading: Option<mpsc::Receiver<anyhow::Result<format::Review>>>,
     document: Option<Document>,
+    draft: Option<publish::Draft>,
     error: Option<&'static str>,
     notice: Option<&'static str>,
 }
@@ -84,6 +86,12 @@ impl Offline {
         }
     }
     pub(super) fn show(&mut self, ui: &mut Ui, can_return: bool) {
+        if let Some(draft) = &mut self.draft {
+            if draft.show(ui) {
+                *self = Self::default();
+            }
+            return;
+        }
         self.poll(ui);
         let filter = self
             .document
