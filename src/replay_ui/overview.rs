@@ -120,6 +120,7 @@ pub(super) fn show(
     row: &Value,
     follow_ups: &FollowUps,
     action: &mut Option<Action>,
+    read_only: bool,
 ) -> Option<usize> {
     let items = skills(row, follow_ups);
     if items.is_empty() {
@@ -128,7 +129,7 @@ pub(super) fn show(
             14.,
             pal().muted,
         ));
-        if link(ui, tr("+ 补录预期技能")) {
+        if !read_only && link(ui, tr("+ 补录预期技能")) {
             *action = Some(Action::Add);
         }
         return None;
@@ -151,7 +152,7 @@ pub(super) fn show(
                 .on_hover_text(tr("补录的预期技能参与人工验收，不计入技能访问次数。"));
         }
         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-            if link(ui, tr("+ 补录预期技能")) {
+            if !read_only && link(ui, tr("+ 补录预期技能")) {
                 *action = Some(Action::Add);
             }
         });
@@ -163,6 +164,7 @@ pub(super) fn show(
     let review = w - BUTTON - if compact { 107. } else { 154. };
     let evidence = if compact { 40. } else { (w * 0.38).max(252.) };
     let cols = Columns {
+        read_only,
         compact,
         evidence,
         review,
@@ -210,6 +212,7 @@ const BUTTON: f32 = 60.;
 
 #[derive(Clone, Copy)]
 struct Columns {
+    read_only: bool,
     compact: bool,
     evidence: f32,
     review: f32,
@@ -223,6 +226,7 @@ fn skill_row(
     action: &mut Option<Action>,
 ) -> Option<usize> {
     let Columns {
+        read_only,
         compact,
         evidence,
         review,
@@ -430,6 +434,9 @@ fn skill_row(
             *action = Some(Action::Review(name.to_owned()));
         }
     }
+    if read_only {
+        return target;
+    }
     let edit_center = pos2(
         r.right() - BUTTON / 2.,
         if compact { top + 10. } else { r.center().y },
@@ -529,7 +536,7 @@ mod tests {
             egui::CentralPanel::default().show(ctx, |ui| {
                 ui.spacing_mut().button_padding = vec2(12., 7.);
                 let edge = ui.available_rect_before_wrap().right();
-                jump = show(ui, row, &FollowUps::new(row), &mut action);
+                jump = show(ui, row, &FollowUps::new(row), &mut action, false);
                 assert!(ui.min_rect().right() <= edge + 1.);
             });
         });

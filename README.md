@@ -19,9 +19,9 @@ In turn 2, `cart-tests` fails to load. Click **Skill loaded in turn 3** to see t
 
 ## Replay your first session
 
-1. Open MySkills and choose **Get started**. Click **Select sources** next to **Session logs** and pick your agent. Click **Done**. The initial scan covers files modified in the last 30 days.
-2. Click **Next**. For local replay, choose **Keep off for now** on the AI assistant screen, then **Start scan**.
-3. Open **Session replay** with `⌘2` or `Ctrl+2`. Search by project or title and click the session. If the text is hidden, click **Show Q&A**.
+1. Click **Review my sessions**. Choose one client and a time range. The default is 30 days. Include its skill folders only if you need them.
+2. Click **Confirm and scan**. The dashboard takes you to a failure that needs review or to your latest task.
+3. To find a different session, press `⌘2` or `Ctrl+2`. Search by project or title and click the session. If the text is hidden, click **Show Q&A**.
 
 Can’t find a session? Switch the list to **All sessions**. If a follow-up is missing from a long conversation, select **All turns** inside the session. [More troubleshooting](docs/guide.md#troubleshooting)
 
@@ -49,9 +49,7 @@ Change the interface language in **Settings → Appearance → Language**. On a 
 
 ## Try the checkout example
 
-Download [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/demo.py). On a Mac, run `python3 demo.py --binary /Applications/MySkills.app`. On Windows or Linux, save the script next to the executable and run `py demo.py` or `python3 demo.py`, respectively. Only the example needs Python 3.8+.
-
-Open **Fix free shipping at $50**. If titles haven’t loaded, search for `#552b04`. The script generates fictional logs and removes them when you close the demo normally. It doesn’t run the shop’s tests. [Walkthrough](docs/demo.md)
+Choose **Try the demo** on the welcome screen or in Help. It opens the failed request in turn 2. Follow the retry, then compare the last answer with the evidence. The three fictional sessions disappear when you exit. No personal folders, Python or account required. [Walkthrough](docs/demo.md)
 
 ## What stays on your computer?
 

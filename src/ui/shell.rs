@@ -174,6 +174,23 @@ pub(super) fn navrow(
         let width = (right - r.left() - 41.).max(1.);
         let mut g = clipped(p, name, font.clone(), color, width);
         if g.elided && name.len() <= 96 {
+            // Keep a final CJK character on the same line if a small size
+            // adjustment is enough. Longer labels still wrap.
+            for size in [13., 12., 11.5] {
+                let fit = clipped(
+                    p,
+                    name,
+                    FontId::new(size, font.family.clone()),
+                    color,
+                    width,
+                );
+                if !fit.elided {
+                    g = fit;
+                    break;
+                }
+            }
+        }
+        if g.elided && name.len() <= 96 {
             let wrapped = p.layout(name.into(), FontId::new(12.5, font.family), color, width);
             if wrapped.size().y <= h - 2. {
                 g = wrapped;
@@ -782,7 +799,13 @@ impl App {
                         shortcut(tr("设置"), ",");
                         muted(ui, tr("Alt + ← / →   后退与前进     Esc   关闭弹窗"));
                     });
-                close = primary(ui, tr("知道了"));
+                ui.horizontal_wrapped(|ui| {
+                    close = primary(ui, tr("知道了"));
+                    if outline(ui,tr("先体验示例")) {
+                        self.open_sample();
+                        close=true;
+                    }
+                });
             });
             self.shell.help = !(m.should_close() || close);
         }

@@ -235,7 +235,7 @@ fn fresh_install_can_review_a_snapshot_before_granting_access() -> Result<()> {
         assert!(h.app.db.load()?.skills.is_empty());
         assert_eq!(h.app.db.setup_state()?, "new");
         h.click_text("返回引导");
-        assert!(contains(&h.settle(), "开始设置"));
+        assert!(contains(&h.settle(), "自定义设置"));
         h.app.switch_theme(&h.ctx);
     }
     h.app.start_at("snapshots", None);

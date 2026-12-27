@@ -39,6 +39,7 @@ mod prepared;
 use prepared::Prepared;
 mod privacy;
 mod replay_names;
+mod sample;
 mod snapshots;
 pub(crate) use snapshots::Recovery;
 mod style;
@@ -157,6 +158,8 @@ pub struct App {
     snapshots: snapshots::Snapshots,
     schedule: backup_schedule::Schedule,
     replay: ReplayUi,
+    sample: Option<sample::Sample>,
+    resume: Option<(String, usize)>,
     names: replay_names::Names,
     tracking: changes::Hub,
     task_review: Option<task_review::Review>,
@@ -236,6 +239,8 @@ impl App {
         let mut app = Self {
             brand: brand_texture(ctx),
             setup: setup::Setup::new(&db),
+            sample: None,
+            resume: db.replay_position().unwrap_or_default(),
             schedule: backup_schedule::Schedule::new(&db, startup),
             access: Default::default(),
             lib: Default::default(),
@@ -288,6 +293,10 @@ impl App {
         app
     }
     pub fn start_at(&mut self, view: &str, skill: Option<&str>) {
+        if view == "sample" {
+            self.open_sample();
+            return;
+        }
         if self.start_setup_view(view) {
             return;
         }
@@ -400,6 +409,13 @@ impl App {
             self.names.reset(false);
         }
         self.threads = ready.threads;
+        if self
+            .resume
+            .as_ref()
+            .is_some_and(|(sid, _)| self.threads.get(sid).is_none())
+        {
+            self.resume = None;
+        }
         self.selected.retain(|id| {
             ds.skills
                 .iter()
@@ -701,9 +717,29 @@ impl App {
             }
         }
     }
+    fn last_replay(&self) -> Option<(String, usize)> {
+        let (sid, n) = self.resume.as_ref()?;
+        let row = self.data.sessions.get(self.threads.get(sid)?)?;
+        let agent = text(&row["agent"]);
+        (!self.data.retained.contains(sid)
+            && myskills::access::enabled(&self.data.config, &format!("logs|{agent}"))
+            && row["turns"]
+                .as_u64()
+                .is_some_and(|total| total >= *n as u64))
+        .then(|| (sid.clone(), *n))
+    }
+
+    fn open_replay_turn(&mut self, sid: &str, n: usize) {
+        self.session(sid, "");
+        if self.nav.page == Page::Replay {
+            self.replay.focus_turn(sid, n);
+            self.replay.read_selected(sid);
+        }
+    }
+
     fn replay(&mut self, ui: &mut Ui) {
         let ds = self.data.clone();
-        let Some(action) = self.replay.show_named(
+        let action = self.replay.show_named(
             ui,
             self.threads
                 .get(&self.nav.sid)
@@ -729,9 +765,20 @@ impl App {
                     .get(&self.nav.sid)
                     .and_then(|i| ds.sessions.get(self.threads.root(i))),
             },
-        ) else {
-            return;
-        };
+        );
+        let sid = &self.nav.sid;
+        if self.replay.answers_open()
+            && !self.privacy_busy()
+            && let Some(n) = self.replay.selected_turn(sid)
+            && self
+                .resume
+                .as_ref()
+                .is_none_or(|(last, turn)| last != sid || *turn != n)
+            && self.db.save_replay_position(&ds, sid, n).is_ok()
+        {
+            self.resume = Some((sid.clone(), n));
+        }
+        let Some(action) = action else { return };
         match action {
             Action::Reread => {
                 if self.task.is_some() || self.privacy_busy() {
@@ -815,6 +862,7 @@ impl eframe::App for App {
             && !self.names.busy()
             && self.task.is_none()
             && !self.replay.answers_open()
+            && self.sample.as_ref().is_none_or(|s| s.ready())
         {
             style::capture(ctx);
         }
@@ -822,7 +870,8 @@ impl eframe::App for App {
 }
 impl App {
     fn navigation_available(&self, ctx: &Context) -> bool {
-        self.close_request == dialogs::CloseRequest::Idle
+        self.sample.is_none()
+            && self.close_request == dialogs::CloseRequest::Idle
             && !self.setup.blocks_navigation()
             && matches!(self.dialog, Dialog::None)
             && !self.privacy_busy()
@@ -855,6 +904,9 @@ impl App {
 
     fn render_workspace(&mut self, ctx: &Context) {
         self.shell.activate(ctx);
+        if self.sample_screen(ctx) {
+            return;
+        }
         if self.nav.page != Page::Replay || self.privacy_busy() {
             self.replay.close_answers();
         }

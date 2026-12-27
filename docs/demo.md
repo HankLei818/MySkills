@@ -6,6 +6,10 @@ The fictional Paper Kite store offers free shipping on orders of $50 or more. On
 
 ## Start the demo
 
+Click **Try the demo** on the welcome screen or in Help. It opens the second turn in a temporary workspace with three fictional sessions. The app needs no agent, Python installation, account or permission to read your own logs. Click **Exit demo** to return to your workspace.
+
+### Optional command-line demo
+
 If you [installed MySkills](guide.md#install-and-verify), download [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/demo.py) and check it against [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/SHA256SUMS). The script needs Python 3.8 or newer. You can run the example without an agent, account or API key.
 
 | System | From the folder containing `demo.py` |
@@ -18,11 +22,12 @@ If you have the source tree, run `cargo build --release --locked` and then `pyth
 
 ## Find the missed boundary
 
-1. In **Session replay**, open **Fix free shipping at $50**. You can also search for `#552b04`. Click **Show Q&A** if the conversation is hidden.
+1. The built-in demo starts at turn 2. If you ran the script, open **Fix free shipping at $50** or search for `#552b04`. Click **Show Q&A** if the conversation is hidden.
+
 2. In turn 1 the agent spots the strict `>` comparison. In turn 2, **Request failed** appears next to `cart-tests`. The reply explains why the tests couldn’t run.
 3. Click **Skill loaded in turn 3**. The log confirms the skill loaded. In turn 4, the agent reports that $49.99, $50 and $50.01 all passed. This is a fictional transcript. The demo doesn’t run the store’s code.
 4. In **Skill overview**, compare `checkout-audit` and `cart-tests`. In **Timeline**, click an event to return to its turn.
-5. Open **Check guest checkout** under FreeHand. Its journal shows a request to read a skill file and no result for that request. MySkills labels the event **Inferred read**.
+5. Open **Guest checkout** in the demo. The script calls this session **Check guest checkout**. Its journal shows a request to read a skill file and no result for that request. MySkills labels the event **Inferred read**.
 
 ## Verify without a desktop
 

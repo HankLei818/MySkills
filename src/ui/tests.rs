@@ -897,6 +897,87 @@ impl Harness {
     }
 }
 #[test]
+fn quick_replay_starts_with_no_access_and_only_scans_the_confirmed_client() -> Result<()> {
+    let mut h = Harness::unconfigured(None)?;
+    h.size = vec2(960., 660.);
+    let home = &h.app.db.home;
+    let logs = home.join(".codex/sessions");
+    fs::create_dir_all(&logs)?;
+    fs::write(
+        logs.join("hidden.jsonl"),
+        r#"{"type":"session_meta","payload":{"id":"hidden"}}"#,
+    )?;
+    let folder = home.join(".freehand/skills/visible");
+    fs::create_dir_all(&folder)?;
+    fs::write(folder.join("SKILL.md"), "---\nname: visible\n---\nsample")?;
+    let before = h.app.db.config()?;
+    h.click_text("复盘我的会话");
+    h.click_text("确认并扫描");
+    assert!(!h.app.access.checking() && h.app.task.is_none());
+    h.click_text("FreeHand");
+    h.click_text("近 7 天");
+    h.click_text("返回");
+    assert_eq!(h.app.db.setup_state()?, "new");
+    assert_eq!(h.app.db.config()?, before);
+    h.click_text("复盘我的会话");
+    h.click_text("FreeHand");
+    h.click_text("近 7 天");
+    h.click_text("确认并扫描");
+    h.wait_idle();
+    let cfg = h.app.db.config()?;
+    assert_eq!(cfg["days"], 7);
+    assert_eq!(cfg["assistant"], "");
+    assert_eq!(cfg["skills"], false);
+    assert_eq!(h.app.nav.page, Page::Home);
+    assert!(h.app.data.skills.is_empty());
+    assert_eq!(h.app.data.sessions.len(), 1);
+    assert_eq!(h.app.data.sessions[0]["agent"], "FreeHand");
+    assert_eq!(h.app.data.status["total"], 1);
+    assert!(h.app.last_replay().is_none());
+    h.click_text("查看全部轮次");
+    h.wait_idle();
+    assert_eq!(h.app.nav.page, Page::Replay);
+    assert!(h.app.replay.answers_open());
+    let sid = h.app.nav.sid.clone();
+    assert_eq!(h.app.last_replay(), Some((sid.clone(), 1)));
+    h.restart()?;
+    assert_eq!(h.app.nav.page, Page::Home);
+    assert_eq!(h.app.last_replay(), Some((sid, 1)));
+    assert!(!h.app.replay.answers_open());
+    assert_eq!(h.app.db.config()?, cfg);
+    let old = h.app.data.clone();
+    h.app.db.clear_index()?;
+    assert!(h.app.db.replay_position()?.is_none());
+    assert!(
+        h.app
+            .db
+            .save_replay_position(&old, &h.app.nav.sid, 1)
+            .is_err()
+    );
+    Ok(())
+}
+
+#[test]
+fn sample_can_reopen_from_help_without_changing_an_existing_workspace() -> Result<()> {
+    let mut h = Harness::new()?;
+    let before = h.app.data.sessions.clone();
+    let prefs = h.app.db.appearance()?;
+    let scope = h.app.db.config()?;
+    h.app.shell.help = true;
+    h.click_text("先体验示例");
+    assert!(h.app.sample.is_some() && !h.app.shell.help);
+    h.key(Key::Num2, Modifiers::COMMAND);
+    assert_eq!(h.app.nav.page, Page::Home);
+    h.click_text("退出示例");
+    assert!(h.app.sample.is_none());
+    assert_eq!(h.app.data.sessions, before);
+    assert_eq!(h.app.db.config()?, scope);
+    assert_eq!(h.app.db.appearance()?, prefs);
+    assert_eq!(h.app.db.replay_position()?, None);
+    Ok(())
+}
+
+#[test]
 fn onboarding_skip_is_durable_and_can_be_revisited() -> Result<()> {
     let mut h = Harness::unconfigured(None)?;
     h.size = vec2(960., 660.);
@@ -924,7 +1005,7 @@ fn onboarding_skip_is_durable_and_can_be_revisited() -> Result<()> {
 #[test]
 fn onboarding_scope_revisions_and_reset_preserve_files() -> Result<()> {
     let mut h = Harness::unconfigured(None)?;
-    h.click_text("开始设置");
+    h.click_text("自定义设置");
     h.wait_idle();
     assert!(h.app.db.load()?.skills.is_empty());
     h.click_text("近 7 天");
@@ -965,7 +1046,7 @@ fn onboarding_scope_revisions_and_reset_preserve_files() -> Result<()> {
 #[test]
 fn onboarding_source_loss_guards_snapshot_until_recovery() -> Result<()> {
     let mut h = Harness::unconfigured(None)?;
-    h.click_text("开始设置");
+    h.click_text("自定义设置");
     h.wait_idle();
     h.click_text("下一步");
     h.click_text("暂不启用");
@@ -996,11 +1077,73 @@ fn onboarding_source_loss_guards_snapshot_until_recovery() -> Result<()> {
     Ok(())
 }
 #[test]
+#[ignore = "requires an explicitly supplied, disposable session fixture"]
+fn local_replay_from_welcome_to_resumed_turn() -> Result<()> {
+    let home =
+        PathBuf::from(std::env::var_os("MYSKILLS_TEST_HOME").expect("supply a fixture home"));
+    assert!(home.is_absolute() && home.is_dir());
+    let mut h = Harness::unconfigured(Some(home))?;
+    h.size = vec2(960., 660.);
+    h.click_text("先体验示例");
+    let start = Instant::now();
+    while h.app.sample.as_ref().is_some_and(|s| !s.ready()) {
+        h.draw(vec![]);
+        assert!(start.elapsed() < Duration::from_secs(30));
+        std::thread::sleep(Duration::from_millis(12));
+    }
+    h.click_text("查看第 3 轮重试");
+    h.click_text("退出示例");
+    assert_eq!(h.app.db.setup_state()?, "new");
+    assert!(h.app.db.load()?.sessions.is_empty());
+    h.click_text("复盘我的会话");
+    h.click_text("Codex");
+    h.click_text("全部历史");
+    h.click_text("确认并扫描");
+    h.wait_idle();
+    assert!(!h.app.data.sessions.is_empty());
+    assert!(
+        h.app
+            .data
+            .sessions
+            .iter()
+            .all(|r| r["agent"] == "Codex" && r["model"] != "demo-model")
+    );
+    assert!(h.app.data.skills.is_empty());
+    assert_eq!(h.app.nav.page, Page::Home);
+    h.click_text("有失败待核对");
+    h.wait_idle();
+    let start = Instant::now();
+    while !h.app.replay.answers_settled() {
+        h.draw(vec![]);
+        assert!(start.elapsed() < Duration::from_secs(60));
+        std::thread::sleep(Duration::from_millis(15));
+    }
+    let remembered = h.app.last_replay().expect("selected session");
+    let row = &h.app.data.sessions[h.app.threads.get(&remembered.0).unwrap()];
+    assert!(
+        list(&row["events"])
+            .iter()
+            .any(|e| e["turn"] == remembered.1 && e["failed"] == true)
+    );
+    h.restart()?;
+    assert_eq!(h.app.nav.page, Page::Home);
+    h.click_text("继续上次复盘");
+    h.wait_idle();
+    assert!(h.app.nav.sid == remembered.0);
+    assert_eq!(
+        h.app.replay.selected_turn(&h.app.nav.sid),
+        Some(remembered.1)
+    );
+    assert!(h.app.replay.answers_open());
+    Ok(())
+}
+
+#[test]
 #[ignore = "Explicit local opt-in: read installed skills and recent logs into a temporary database"]
 fn onboarding_real_local_scan_and_restart() -> Result<()> {
     let mut h = Harness::unconfigured(Some(std::env::home_dir().unwrap()))?;
     assert_eq!(h.app.db.setup_state()?, "new");
-    h.click_text("开始设置");
+    h.click_text("自定义设置");
     h.wait_idle();
     let report = h.app.access.report.as_ref().unwrap();
     println!(

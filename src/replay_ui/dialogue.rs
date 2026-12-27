@@ -383,7 +383,7 @@ impl ReplayUi {
                 .id_salt(("skill-overview", &self.sid))
                 .show(ui, |ui| {
                     ui.add_space(9.);
-                    chosen = overview::show(ui, row, &map.follow_ups, action);
+                    chosen = overview::show(ui, row, &map.follow_ups, action, self.read_only);
                 });
             if let Some(i) = chosen
                 && let Some(event) = map.logs.get(i)
@@ -504,7 +504,7 @@ impl ReplayUi {
         if map.logs.is_empty() {
             ui.horizontal_wrapped(|ui| {
                 ui.label(rt(tr("这条线程没有可定位的技能事件"), 13., pal().muted));
-                if link(ui, tr("+ 补录预期技能")) {
+                if !self.read_only && link(ui, tr("+ 补录预期技能")) {
                     *action = Some(Action::Add);
                 }
             });

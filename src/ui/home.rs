@@ -3,6 +3,7 @@ use chrono::{Datelike, NaiveDate};
 use myskills::i18n::{msg, tr};
 mod activity;
 mod details;
+mod priorities;
 #[cfg(test)]
 mod tests;
 use activity::{Day, EventRef, Metric, PERIODS, UNKNOWN, WindowData};
@@ -16,6 +17,8 @@ pub(super) struct Home {
     pub groups: BTreeMap<String, usize>,
     pub failed: Vec<(usize, usize)>,
     pub active: Vec<usize>,
+    priorities: priorities::Priorities,
+    show_support: bool,
     event_count: usize,
     pub sources: usize,
     windows: Vec<WindowData>,
@@ -129,6 +132,7 @@ impl Home {
         self.read_lab(db, ds);
         self.refresh_labels(ds);
         self.activity(ds);
+        self.priorities = priorities::Priorities::new(ds, &self.failed);
     }
     pub(super) fn replace(&mut self, mut ready: Self) {
         ready.metric = self.metric;
@@ -442,29 +446,14 @@ impl App {
                 self.workspace_notice(ui, pad);
                 let width = (ui.available_width() - 2. * pad).max(580.);
                 if ds.sessions.is_empty() && ds.skills.is_empty() {
-                    ui.add_space(34.);
-                    ui.vertical_centered(|ui| {
-                        ui.add_space(65.);
-                        let r = ui.allocate_exact_size(vec2(56., 56.), Sense::hover()).0;
-                        ui.painter().rect_filled(r, 16, t.tint);
-                        glyph(ui.painter(), r.center(), Glyph::Layers, t.accent);
-                        ui.add_space(12.);
-                        heading(ui, tr("还没有索引数据"), 22.);
-                        muted(ui, tr("选择可以读取的技能目录或会话记录，再重新扫描。"));
-                        ui.add_space(13.);
-                        if primary(ui, tr("管理读取权限")) {
-                            self.go(Page::Settings)
-                        }
-                    });
+                    ui.add_space(pad);
+                    self.replay_priorities(ui, pad);
                     return;
                 }
                 let height = if compact { 327. } else { 378. };
                 let lead = if compact { 96. } else { 122. };
                 let row_h = if compact { 61. } else { 71. };
-                let (r, _) = ui.allocate_exact_size(
-                    vec2(width + 2. * pad, lead + height + row_h * 3. + 98.),
-                    Sense::hover(),
-                );
+                let (r, _) = ui.allocate_exact_size(vec2(width + 2. * pad, lead - 12.), Sense::hover());
                 let p = ui.painter().clone();
                 let x = r.left() + pad;
                 let y = r.top() + lead;
@@ -485,19 +474,25 @@ impl App {
                     if width < 760. { 12. } else { 13. },
                     t.muted,
                 );
-                ui.scope_builder(
+                // This toolbar overlays the heading. A scope here would move the
+                // parent cursor back above the scan summary and cover its text.
+                let mut actions=ui.new_child(
                     UiBuilder::new()
                         .max_rect(rect(x, y - 95., width, 38.))
                         .layout(Layout::right_to_left(Align::Center)),
-                    |ui| {
-                        if primary(ui, tr("用 AI 分析")) {
-                            self.run_advisor()
-                        }
-                        if outline(ui, tr("重新扫描")) {
-                            self.scan()
-                        }
-                    },
                 );
+                if primary(&mut actions, tr("用 AI 分析")) {
+                    self.run_advisor()
+                }
+                if outline(&mut actions, tr("重新扫描")) {
+                    self.scan()
+                }
+                self.replay_priorities(ui, pad);
+                let (r, _) = ui.allocate_exact_size(
+                    vec2(width + 2. * pad, height + row_h * 3. + 98.),
+                    Sense::hover(),
+                );
+                let y = r.top();
                 let card = rect(x, y, width, height);
                 p.rect(
                     card,
@@ -799,7 +794,7 @@ impl App {
                     (
                         self.home.failed.len(),
                         "{n} 条失败信号待复核",
-                        tr("核对后续是否恢复，再判断交付结果"),
+                        tr("核对后续读取和加载，再判断交付结果"),
                         Glyph::Wave,
                         t.coral,
                         None,

@@ -225,7 +225,7 @@ fn motif(ui: &Ui, brand: TextureId, center: Pos2, s: f32) {
 }
 
 impl App {
-    fn guide_top(&mut self, ui: &Ui) {
+    pub(super) fn guide_top(&mut self, ui: &Ui) {
         let r = ui.max_rect();
         let y = r.top() + if r.height() <= 800. { 28. } else { 35. };
         #[cfg(target_os = "macos")]
@@ -339,38 +339,63 @@ impl App {
         words(
             ui.painter(),
             at(51.),
-            tr("集中管理各个 Agent 的技能，从真实会话中找到优化方向。"),
+            tr("查看每轮提问、技能调用和回答，找到需要重试的地方。"),
             16.,
             pal().muted,
             false,
         );
         let dy = if h < 760. { 109. } else { 131. };
-        if button(
-            ui,
-            Rect::from_center_size(at(dy), vec2(258., 49.)),
-            if self.setup.first() {
-                tr("开始设置")
-            } else {
-                tr("检查当前设置")
-            },
-            true,
-            true,
-        ) {
-            self.prepare_edit(true);
-            self.setup.stage = Some(Stage::Read);
-        }
-        if button(
-            ui,
-            Rect::from_center_size(at(dy + 54.), vec2(258., 43.)),
-            if self.setup.first() {
-                tr("先看看工作台")
-            } else {
-                tr("返回设置")
-            },
-            false,
-            false,
-        ) {
-            self.skip_guide();
+        if self.setup.first() {
+            let width = ((r.width() - 84.) / 2.).clamp(160., 270.);
+            let x = (width + 16.) / 2.;
+            let area = |dx, dy, h| Rect::from_center_size(at(dy) + vec2(dx, 0.), vec2(width, h));
+            let sample = area(-x, dy, 49.);
+            ui.painter().rect(
+                sample,
+                12.,
+                pal().panel,
+                Stroke::new(1., pal().line),
+                StrokeKind::Inside,
+            );
+            if button(ui, sample, tr("先体验示例"), false, false) {
+                self.open_sample();
+            }
+            if button(ui, area(x, dy, 49.), tr("复盘我的会话"), true, true) {
+                self.connect_session_source();
+            }
+            if button(
+                ui,
+                area(-x, dy + 53., 38.),
+                tr("先看看工作台"),
+                false,
+                false,
+            ) {
+                self.skip_guide();
+            }
+            if button(ui, area(x, dy + 53., 38.), tr("自定义设置"), false, false) {
+                self.prepare_edit(true);
+                self.setup.stage = Some(Stage::Read);
+            }
+        } else {
+            if button(
+                ui,
+                Rect::from_center_size(at(dy), vec2(258., 49.)),
+                tr("检查当前设置"),
+                true,
+                true,
+            ) {
+                self.prepare_edit(true);
+                self.setup.stage = Some(Stage::Read);
+            }
+            if button(
+                ui,
+                Rect::from_center_size(at(dy + 54.), vec2(258., 43.)),
+                tr("返回设置"),
+                false,
+                false,
+            ) {
+                self.skip_guide();
+            }
         }
         let foot = pos2(center.x, r.bottom() - 38.);
         let label = tr("仅在本机建立索引，随时可调整读取范围");

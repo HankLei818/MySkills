@@ -48,6 +48,7 @@ pub enum Action {
 }
 
 enum Focus {
+    Resume(String, usize),
     Turn(String, String, i64),
     Event(String, usize),
     Linked(String, usize, crate::logreaders::dialog::Exchange),
@@ -55,6 +56,7 @@ enum Focus {
 
 #[derive(Default)]
 pub struct ReplayUi {
+    read_only: bool,
     sid: String,
     focus: String,
     cursor: usize,
@@ -433,6 +435,21 @@ fn first_hit(logs: &[Value], focus: &str) -> Option<usize> {
         .or_else(|| logs.iter().position(matches))
 }
 impl ReplayUi {
+    pub fn set_read_only(&mut self, value: bool) {
+        self.read_only = value;
+    }
+    pub fn answers_settled(&self) -> bool {
+        self.answers.failed()
+            || self
+                .selected_turn(&self.sid)
+                .is_some_and(|n| self.answers.get(n).is_some())
+    }
+    pub fn selected_turn(&self, sid: &str) -> Option<usize> {
+        self.last_turn.get(sid).copied()
+    }
+    pub fn focus_turn(&mut self, sid: &str, n: usize) {
+        self.pending = Some(Focus::Resume(sid.into(), n));
+    }
     pub fn focus_event(&mut self, sid: &str, slug: &str, turn: i64) {
         self.pending = Some(Focus::Turn(sid.into(), slug.into(), turn));
         self.scroll_up = true;
@@ -541,7 +558,7 @@ impl ReplayUi {
                 && crate::access::enabled(&ds.config, &format!("logs|{}", s(&row["agent"])))
         });
         // Failed scans may be repaired, but their old index must never authorize Q&A.
-        let can_reread = source.is_some();
+        let can_reread = source.is_some() && !self.read_only;
         let source = source.filter(|(_, ds)| !ds.retained.contains(sid));
         if self.sid != sid {
             self.answers = Answers::default();
@@ -602,6 +619,13 @@ impl ReplayUi {
                 self.answers.focus_link(n, reply);
                 None
             }
+            Some(Focus::Resume(target, n)) if sid == target => {
+                self.browse.view = View::Dialogue;
+                self.browse.range = map.initial();
+                self.lane.clear();
+                self.move_to(&map, n);
+                None
+            }
             Some(Focus::Event(target, i)) if sid == target && i < logs.len() => Some(i),
             Some(Focus::Turn(target, slug, n)) if sid == target => {
                 map.choose(n.max(1) as usize, Range::All, &slug, "")
@@ -660,7 +684,7 @@ impl ReplayUi {
             }
         }
         ui.horizontal(|ui| {
-            let w = (ui.available_width() - 232.).max(60.);
+            let w = (ui.available_width() - if self.read_only { 0. } else { 232. }).max(60.);
             ui.allocate_ui_with_layout(
                 vec2(w, 35.),
                 egui::Layout::left_to_right(Align::Center),
@@ -683,6 +707,9 @@ impl ReplayUi {
                 },
             );
             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                if self.read_only {
+                    return;
+                }
                 if controls(ui, tr("分析会话"), "analyze", false) {
                     action = Some(Action::Analyze)
                 }
@@ -1088,7 +1115,9 @@ impl ReplayUi {
             let (rect, _) = ui.allocate_exact_size(vec2(29., 29.), Sense::hover());
             crate::marks::tile(ui.painter(), rect, name);
             let label = short(name, if ui.available_width() < 450. { 24 } else { 45 });
-            if ui
+            if self.read_only {
+                ui.label(em(ui, label, 15., pal().text));
+            } else if ui
                 .add(egui::Label::new(em(ui, label, 15., pal().text)).sense(Sense::click()))
                 .on_hover_cursor(egui::CursorIcon::PointingHand)
                 .on_hover_text(msg!("查看技能 · {name}", name))
@@ -1209,7 +1238,7 @@ impl ReplayUi {
                             }
                         }
                         ui.label(rt(date(&review["at"]), 12., pal().muted));
-                        if link(ui, tr("撤销复核")) {
+                        if !self.read_only && link(ui, tr("撤销复核")) {
                             *action = Some(Action::Undo(name.into()));
                         }
                     });
@@ -1218,16 +1247,18 @@ impl ReplayUi {
         ui.add_space(4.);
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 8.;
-            if controls(
-                ui,
-                if saved {
-                    tr("修改复核")
-                } else {
-                    tr("人工复核")
-                },
-                "review",
-                true,
-            ) {
+            if !self.read_only
+                && controls(
+                    ui,
+                    if saved {
+                        tr("修改复核")
+                    } else {
+                        tr("人工复核")
+                    },
+                    "review",
+                    true,
+                )
+            {
                 *action = Some(Action::Review(name.into()));
             }
             if let Some(e) = event {
@@ -1243,16 +1274,17 @@ impl ReplayUi {
                 ) {
                     self.evidence = !self.evidence;
                 }
-                if (e["failed"] == true || review["result"] == "fail")
+                if !self.read_only
+                    && (e["failed"] == true || review["result"] == "fail")
                     && link(ui, tr("改进这个技能"))
                 {
                     *action = Some(Action::Improve(name.into(), turn(e).max(1)));
                 }
-                if controls(ui, tr("转为用例"), "add", false) {
+                if !self.read_only && controls(ui, tr("转为用例"), "add", false) {
                     *action = Some(Action::Case(name.into(), turn(e).max(1)));
                 }
             }
-            if controls(ui, tr("跨端对比"), "compare", false) {
+            if !self.read_only && controls(ui, tr("跨端对比"), "compare", false) {
                 *action = Some(Action::Compare(name.into()));
             }
         });
@@ -1295,7 +1327,9 @@ impl ReplayUi {
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         ui.horizontal_wrapped(|ui| {
-                            if link(ui, name) {
+                            if self.read_only {
+                                ui.label(em(ui, name, 14., pal().text));
+                            } else if link(ui, name) {
                                 *action = Some(Action::Skill(name.into()));
                             }
                             let (status, tone) = evidence_label(e);
@@ -1380,7 +1414,7 @@ impl ReplayUi {
                     });
                 rule(ui);
                 ui.horizontal_wrapped(|ui| {
-                    if controls(ui, tr("人工复核"), "review", true) {
+                    if !self.read_only && controls(ui, tr("人工复核"), "review", true) {
                         *action = Some(Action::Review(name.into()));
                     }
                     if link(ui, tr("复制定位")) {

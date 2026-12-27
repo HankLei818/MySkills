@@ -203,6 +203,7 @@ fn clear_sessions(db: &Connection) -> Result<()> {
         values.retain(|v| !v.as_str().is_some_and(|k| k.starts_with("logs|")));
     }
     db.execute("DELETE FROM logs", [])?;
+    db.execute("DELETE FROM meta WHERE key='replay_position'", [])?;
     crate::store::invalidate_scans(db)?;
     write_meta(db, "config", &config)?;
     write_meta(db, "last", &status)

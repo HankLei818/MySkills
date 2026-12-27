@@ -20,9 +20,9 @@ Se tiver dúvidas sobre a origem do arquivo, mantenha as proteções do sistema 
 <a name="5-configure-suas-fontes"></a>
 ## Abra uma conversa sua
 
-1. Abra o MySkills. Se a tela de boas-vindas estiver em inglês, selecione **Português (Brasil)** no canto superior direito. Clique em **Começar**.
-2. Ao lado de **Logs de sessão**, clique em **Escolher fontes**. Marque os agentes que quer consultar e clique em **Concluir**. Por padrão, entram os logs modificados nos últimos 30 dias. As pastas de skills são selecionadas à parte.
-3. Clique em **Avançar**. Para trabalhar offline, escolha **Deixar desativado** em **Assistente de IA** e clique em **Iniciar varredura**.
+1. Clique em **Revisar minhas sessões** e escolha um cliente.
+2. Escolha o período. O padrão é de 30 dias. Marque as pastas de skills se também quiser conferir a instalação.
+3. Clique em **Confirmar e analisar**. No painel, abra uma falha ou uma tarefa recente.
 4. Use `⌘2` ou `Ctrl+2` para abrir **Rever sessões**. Busque pelo nome do projeto e clique no título da sessão. Se o texto estiver oculto, clique em **Mostrar diálogo**.
 
 <a name="7-se-uma-sessão-não-aparecer"></a>
@@ -33,18 +33,14 @@ Escolha **Todas as sessões** e confira o período e as permissões em **Configu
 <a name="2-experimente-sem-usar-seu-histórico"></a>
 ## Experimente sem usar seu histórico
 
-Baixe [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/demo.py). No Windows e no Linux, salve o script na pasta do executável. Abra o terminal na pasta do script e rode o comando do seu sistema. Só a demonstração precisa do Python 3.8 ou superior.
+Clique em **Ver demonstração** na tela inicial ou na ajuda. O exemplo começa no turno 2 sem acessar suas pastas. As três sessões são apagadas ao sair. O [script Python](../demo.md) é opcional para conferir a instalação no terminal.
 
-- macOS — `python3 demo.py --binary /Applications/MySkills.app --language pt-BR`
-- Windows — `py -3 demo.py --language pt-BR`
-- Linux — `python3 demo.py --language pt-BR`
-
-O script cria logs fictícios e os apaga quando você fecha o app normalmente. Ele não executa os testes da loja. [Mais sobre a demonstração](../demo.md)
+A demonstração usa registros fictícios e não executa os testes da loja.
 
 <a name="3-investigue-uma-cobrança-de-frete"></a>
 ## Investigue uma cobrança de frete
 
-Em **Rever sessões**, abra **Corrigir o frete grátis a partir de US$ 50**. Se o título não aparecer, busque por `#552b04`. Por que a loja cobrou US$ 5 de frete numa compra de US$ 50? A primeira resposta mostra que a regra `> 50` excluía o valor exato do limite.
+Por que a loja cobrou US$ 5 de frete numa compra de US$ 50? A primeira resposta mostra que a regra `> 50` excluía o valor exato do limite.
 
 ![Conversa fictícia da loja Paper Kite na interface em inglês](../../assets/replay.png)
 
@@ -53,7 +49,7 @@ No turno 2, **Falha no pedido** ao lado de `cart-tests` indica que o agente tent
 <a name="4-entenda-os-registros-de-uso"></a>
 ## Entenda os registros de uso
 
-Em **Por skill**, procure **Carregada** ao lado de `checkout-audit`. Compare com a sessão **Check guest checkout** do FreeHand. Ali, o log registra o pedido de leitura do arquivo, mas não informa se deu certo. Por isso aparece **Leitura inferida**. A **Linha do tempo** leva você de volta a cada turno.
+Em **Por skill**, procure **Carregada** ao lado de `checkout-audit`. Compare com a sessão **Compra sem conta** do FreeHand. Ali, o log registra o pedido de leitura do arquivo, mas não informa se deu certo. Por isso aparece **Leitura inferida**. A **Linha do tempo** leva você de volta a cada turno.
 
 <a name="6-cuide-dos-dados-compartilhados"></a>
 ## Cuide dos dados compartilhados

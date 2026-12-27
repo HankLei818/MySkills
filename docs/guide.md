@@ -22,9 +22,9 @@ Change the interface language on the welcome screen or under **Settings → Appe
 
 ## Choose your own sources
 
-1. Open MySkills and click **Get started**. If you choose **Explore first**, the app remembers your choice and skips the automatic scan. You can return to setup under **Settings → Sources & access**.
-2. Next to **Session logs**, click **Select sources**, check the agents you use and click **Done**. The initial scan includes logs modified in the last 30 days. Choose personal skill folders and project folders separately.
-3. Click **Next**. On the assistant screen, choose **Keep off for now** for local replay. Click **Start scan**.
+1. Choose **Review my sessions**, then select a client. Pick a time range based on when the files were last modified. Start with the last 30 days if you’re unsure.
+2. Leave skill folders unchecked for session replay alone. Click **Confirm and scan**. Click a dashboard entry to open its turn. MySkills saves the session key and turn number so you can resume on your next visit.
+3. For multiple clients, shared folders or an assistant, open **Settings**. You can also choose **Advanced setup** on the welcome screen. **Explore first** skips automatic scans.
 
 You can pause, resume or cancel. Cancelling keeps the previous completed index. To change the time window or the list of folders, open **Settings → Sources & access**. If an enabled folder becomes unreadable, check its permissions before accepting a smaller scope.
 
@@ -67,9 +67,7 @@ MySkills rechecks the skill folders and reuses the index for unchanged logs. It 
 
 ## Try the sample
 
-Download [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.0.5/demo.py) and run it with Python 3.8 or newer. On macOS use `python3 demo.py --binary /Applications/MySkills.app`. On Windows or Linux, save the script next to the executable and run `py demo.py` or `python3 demo.py`. Python is optional for the app itself.
-
-Open **Fix free shipping at $50**. In turn 2, `cart-tests` fails to load. Click **Skill loaded in turn 3** and compare the next two replies. The [walkthrough](demo.md) explains what the log confirms and how the script keeps the sample separate.
+Choose **Try the demo** on the welcome screen or in Help. At the failed request in turn 2, click **Skill loaded in turn 3** and compare the next two replies. The [walkthrough](demo.md) also covers the optional command-line check.
 
 ## Compatibility
 

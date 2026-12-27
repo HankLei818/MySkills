@@ -1,6 +1,189 @@
 use super::*;
 use myskills::i18n::Locale;
 
+fn priority_frame(ctx: &Context, app: &mut App, width: f32, events: Vec<Event>) -> FullOutput {
+    ctx.run(
+        RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(width, 320.))),
+            events,
+            ..Default::default()
+        },
+        |ctx| {
+            CentralPanel::default().show(ctx, |ui| app.replay_priorities(ui, 12.));
+        },
+    )
+}
+
+fn click_priority(ctx: &Context, app: &mut App, label: &str) {
+    let _ = priority_frame(ctx, app, 610., vec![]);
+    let frame = priority_frame(ctx, app, 610., vec![]);
+    let pos = frame
+        .shapes
+        .iter()
+        .find_map(|s| match &s.shape {
+            Shape::Text(t) if t.galley.text() == label => Some(t.visual_bounding_rect().center()),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("missing {label}"));
+    for pressed in [true, false] {
+        let _ = priority_frame(
+            ctx,
+            app,
+            610.,
+            vec![
+                Event::PointerMoved(pos),
+                Event::PointerButton {
+                    pos,
+                    pressed,
+                    button: PointerButton::Primary,
+                    modifiers: Modifiers::NONE,
+                },
+            ],
+        );
+    }
+}
+
+fn assert_replay_target(ctx: &Context, app: &mut App, sid: &str, turn: usize) {
+    assert_eq!(app.nav.page, Page::Replay);
+    assert_eq!(app.nav.sid, sid);
+    let _ = ctx.run(RawInput::default(), |ctx| {
+        CentralPanel::default().show(ctx, |ui| {
+            app.replay.show(ui, &app.data.sessions, sid, "");
+        });
+    });
+    assert_eq!(app.replay.selected_turn(sid), Some(turn));
+}
+
+#[test]
+fn empty_shortcuts_open_the_right_scope_and_keep_the_saved_settings() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let db = Store::new(tmp.path().to_owned(), tmp.path().join("state"))?;
+    let saved = db.config()?;
+    let ctx = Context::default();
+    let ds = db.load()?;
+    let mut app = App::new(&ctx, db, ds, false);
+    for (action, roots) in [
+        ("检查路径", json!({})),
+        ("调整时间范围", json!({"logs|Codex":["root"]})),
+    ] {
+        let mut ds = app.db.load()?;
+        ds.status = json!({"finished":123,"readable":roots});
+        ds.config = json!({"days":7,"skills":true});
+        app.load(ds);
+        click_priority(&ctx, &mut app, tr(action));
+        assert_eq!(app.nav.page, Page::Settings);
+        assert_eq!(app.nav.tab, 0);
+        app.prev();
+        assert_eq!(app.nav.page, Page::Home);
+    }
+    let mut ds = app.db.load()?;
+    ds.status = json!({"finished":123,"readable":{"skills|Cursor":["root"]}});
+    ds.config = json!({"days":7,"skills":true});
+    app.load(ds);
+    click_priority(&ctx, &mut app, tr("查看支持范围"));
+    assert!(app.home.show_support);
+    assert_eq!(app.nav.page, Page::Home);
+    let mut ds = app.db.load()?;
+    ds.config = json!({"days":7});
+    ds.sessions
+        .push(json!({"id":"no-skills","agent":"Codex","turns":4,"time":123,"events":[]}));
+    app.load(ds);
+    click_priority(&ctx, &mut app, tr("全部会话"));
+    assert_eq!(app.nav.page, Page::Replay);
+    assert!(app.nav.filter.is_empty());
+    app.prev();
+    click_priority(&ctx, &mut app, tr("查看全部轮次"));
+    assert_replay_target(&ctx, &mut app, "no-skills", 1);
+    assert!(app.nav.filter.is_empty());
+    assert_eq!(app.db.config()?, saved);
+    Ok(())
+}
+
+#[test]
+fn replay_shortcuts_fit_long_titles_and_open_the_actual_failed_turn() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let db = Store::new(tmp.path().to_owned(), tmp.path().join("state"))?;
+    let mut ds = db.load()?;
+    let now = myskills::store::now();
+    ds.status["finished"] = json!(now);
+    ds.config = json!({"days":7, "skills":true});
+    ds.sessions = vec![
+        json!({"id":"recent","agent":"Codex","project":"basket","turns":2,"time":now,
+            "events":[{"skill":"load","kind":"loaded","turn":1,"time":now}]}),
+        json!({"id":"failed","agent":"Codex","project":"checkout","turns":3,"time":now-30,
+            "events":[{"skill":"cart","kind":"requested","turn":3,"failed":true,"time":now-30}]}),
+    ];
+    let ctx = Context::default();
+    let mut app = App::new(&ctx, db, ds, false);
+    app.set_titles([("failed".into(), "long-checkout-title-".repeat(45))].into());
+    for language in Locale::ALL {
+        app.shell.language = language;
+        app.shell.activate(&ctx);
+        for width in [760., 1100.] {
+            let frame = ctx.run(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(width, 760.))),
+                    ..Default::default()
+                },
+                |ctx| {
+                    CentralPanel::default().show(ctx, |ui| app.dashboard(ui));
+                },
+            );
+            let mut scan = None;
+            let mut reason = None;
+            for shape in &frame.shapes {
+                if let Shape::Text(label) = &shape.shape {
+                    let text = label.galley.text();
+                    if scan.is_none() && text.contains(&shown(&app.data.status["finished"])) {
+                        scan = Some(label.visual_bounding_rect());
+                    }
+                    if text == tr("有失败待核对") {
+                        reason = Some(label.visual_bounding_rect());
+                    }
+                }
+            }
+            assert!(
+                reason.unwrap().top() - scan.unwrap().bottom() >= 18.,
+                "{language:?} {width} {scan:?} {reason:?}"
+            );
+        }
+        for width in [380., 610., 1000.] {
+            let _ = priority_frame(&ctx, &mut app, width, vec![]);
+            let frame = priority_frame(&ctx, &mut app, width, vec![]);
+            let mut ink = vec![];
+            let mut reasons = 0;
+            for shape in &frame.shapes {
+                let Shape::Text(text) = &shape.shape else {
+                    continue;
+                };
+                let bounds = text.visual_bounding_rect();
+                assert!(
+                    shape.clip_rect.expand(2.).contains_rect(bounds),
+                    "{language:?} {width} {bounds:?}"
+                );
+                for &prior in &ink {
+                    assert!(
+                        !bounds.shrink(0.5).intersects(prior),
+                        "{language:?} {width} {bounds:?} {prior:?}"
+                    );
+                }
+                ink.push(bounds);
+                if [tr("有失败待核对"), tr("最近任务")].contains(&text.galley.text()) {
+                    reasons += 1;
+                }
+            }
+            assert_eq!(reasons, 2);
+        }
+    }
+    click_priority(&ctx, &mut app, tr("有失败待核对"));
+    assert_replay_target(&ctx, &mut app, "failed", 3);
+    app.prev();
+    app.resume = Some(("recent".to_owned(), 2));
+    click_priority(&ctx, &mut app, tr("继续上次复盘"));
+    assert_replay_target(&ctx, &mut app, "recent", 2);
+    Ok(())
+}
+
 #[test]
 fn activity_detail_keeps_the_header_summary_and_list_separate() -> Result<()> {
     let tmp = tempfile::tempdir()?;

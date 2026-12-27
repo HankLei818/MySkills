@@ -342,6 +342,32 @@ impl Store {
     pub fn check_sources(&self, data: &Dataset) -> Result<()> {
         check_scope(&self.db()?, &data.config, data.scope_revision)
     }
+    /// Only a local session key and turn number, never a title or an excerpt.
+    pub fn replay_position(&self) -> Result<Option<(String, usize)>> {
+        let position = meta(&self.db()?, "replay_position", Value::Null)?;
+        Ok(serde_json::from_value::<(String, usize)>(position)
+            .ok()
+            .filter(|(_, n)| *n > 0))
+    }
+
+    pub fn save_replay_position(&self, ds: &Dataset, sid: &str, n: usize) -> Result<()> {
+        let mut db = self.db()?;
+        // A resume hint is optional. Never block navigation on another writer.
+        db.busy_timeout(Duration::ZERO)?;
+        let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        check_scope(&tx, &ds.config, ds.scope_revision)?;
+        ensure!(
+            !ds.retained.contains(sid)
+                && n > 0
+                && sid.len() == 20
+                && sid.bytes().all(|b| b.is_ascii_hexdigit()),
+            "会话记录不完整"
+        );
+        write_meta(&tx, "replay_position", &json!([sid, n]))?;
+        tx.commit()?;
+        Ok(())
+    }
+
     /// Display preferences are independent of uncommitted changes to scan sources.
     pub fn appearance(&self) -> Result<Value> {
         meta(&self.db()?, "appearance", json!({}))
@@ -398,6 +424,7 @@ impl Store {
         invalidate_scans(&tx)?;
         write_meta(&tx, "config", &config)?;
         tx.execute("delete from logs", [])?;
+        tx.execute("DELETE FROM meta WHERE key='replay_position'", [])?;
         crate::recovery::remember_references(&tx, &[])?;
         tx.execute("delete from meta where key in ('catalog','last')", [])?;
         write_meta(&tx, "setup", &json!("cleared"))?;
@@ -450,6 +477,7 @@ impl Store {
         c["days"] = json!(0);
         invalidate_scans(&tx)?;
         tx.execute("delete from logs", [])?;
+        tx.execute("DELETE FROM meta WHERE key='replay_position'", [])?;
         write_meta(&tx, "config", &c)?;
         write_meta(&tx, "last", &json!({}))?;
         tx.commit()?;
@@ -958,6 +986,13 @@ impl Store {
         write_meta(&tx, "last", &status)?;
         write_meta(&tx, "config", conf)?;
         write_meta(&tx, "setup", &json!("ready"))?;
+        tx.execute(
+            "DELETE FROM meta WHERE key='replay_position' AND NOT EXISTS (
+            SELECT 1 FROM logs WHERE info <> '' AND json_valid(info)
+                AND json_extract(info,'$.id')=json_extract(meta.data,'$[0]')
+        )",
+            [],
+        )?;
         tx.commit()?;
         Ok(())
     }

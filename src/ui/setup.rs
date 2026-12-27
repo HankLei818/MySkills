@@ -2,12 +2,14 @@
 //! draft and index together; dismissing a wizard never changes the saved scope.
 use super::*;
 use myskills::i18n::tr;
+mod quick;
 mod welcome;
 mod workspace;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Stage {
     Welcome,
+    Connect,
     Read,
     Agents,
     Scan,
@@ -32,6 +34,7 @@ enum Prompt {
 }
 
 pub(super) struct Setup {
+    quick: quick::Quick,
     state: String,
     stage: Option<Stage>,
     return_to: Option<Stage>,
@@ -53,6 +56,7 @@ impl Setup {
     pub(super) fn new(db: &Store) -> Self {
         let state = db.setup_state().unwrap_or_else(|_| "new".into());
         Self {
+            quick: Default::default(),
             upgrade: state == "upgrade",
             state,
             stage: None,
@@ -130,6 +134,10 @@ impl App {
             self.snapshots.open = view == "snapshots";
         }
         let stage = match view {
+            "quick" if self.setup.first() => {
+                self.connect_session_source();
+                return true;
+            }
             "welcome" => Stage::Welcome,
             "access" => Stage::Read,
             "connect" => Stage::Agents,
@@ -431,6 +439,7 @@ impl App {
                 ui.spacing_mut().item_spacing = Vec2::ZERO;
                 match stage {
                     Stage::Welcome => self.welcome(ui),
+                    Stage::Connect => self.quick_page(ui),
                     Stage::Read | Stage::Agents => self.guide_page(ui, stage),
                     Stage::Scan => self.scan_page(ui),
                 }
