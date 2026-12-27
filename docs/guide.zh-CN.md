@@ -4,13 +4,13 @@
 
 ## 安装与校验
 
-在 [v1.3.0 发布页](https://github.com/HankLei818/MySkills/releases/tag/v1.3.0)下载适合自己电脑的文件和同一版本的 [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.3.0/SHA256SUMS)。桌面应用无需安装 Python。
+在 [v1.4.0 发布页](https://github.com/HankLei818/MySkills/releases/tag/v1.4.0)下载适合自己电脑的文件和同一版本的 [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.4.0/SHA256SUMS)。桌面应用无需安装 Python。
 
 | 系统和下载文件 | 运行条件 | 在下载目录执行校验 |
 |---|---|---|
-| macOS · [MySkills-macOS.dmg](https://github.com/HankLei818/MySkills/releases/download/v1.3.0/MySkills-macOS.dmg) | Apple Silicon。应用使用本机临时签名，未经 Apple 公证 | `shasum -a 256 MySkills-macOS.dmg` |
-| Windows · [MySkills-Windows-x64.exe](https://github.com/HankLei818/MySkills/releases/download/v1.3.0/MySkills-Windows-x64.exe) | x64，图形桌面和可用的显卡驱动。程序未签名 | PowerShell 执行 `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` |
-| Linux · [MySkills-Linux-x64.tar.gz](https://github.com/HankLei818/MySkills/releases/download/v1.3.0/MySkills-Linux-x64.tar.gz) | x64，glibc 2.39 或更高版本，X11 或 Wayland，OpenGL。文件选择器使用桌面门户，中文字体推荐 Noto Sans CJK | `sha256sum MySkills-Linux-x64.tar.gz` |
+| macOS · [MySkills-macOS.dmg](https://github.com/HankLei818/MySkills/releases/download/v1.4.0/MySkills-macOS.dmg) | Apple Silicon。应用使用本机临时签名，未经 Apple 公证 | `shasum -a 256 MySkills-macOS.dmg` |
+| Windows · [MySkills-Windows-x64.exe](https://github.com/HankLei818/MySkills/releases/download/v1.4.0/MySkills-Windows-x64.exe) | x64，图形桌面和可用的显卡驱动。程序未签名 | PowerShell 执行 `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` |
+| Linux · [MySkills-Linux-x64.tar.gz](https://github.com/HankLei818/MySkills/releases/download/v1.4.0/MySkills-Linux-x64.tar.gz) | x64，glibc 2.39 或更高版本，X11 或 Wayland，OpenGL。文件选择器使用桌面门户，中文字体推荐 Noto Sans CJK | `sha256sum MySkills-Linux-x64.tar.gz` |
 
 打开 `SHA256SUMS`，找到文件名相同的那一行。核对完整哈希值，一致后再安装。哈希只能核对文件内容。若系统拦截，请先核实下载来源，也可以[从源码构建](#从源码构建)。
 
@@ -251,6 +251,16 @@
 比如旧电脑改了运费规则并上传，新电脑改了结算脚本。打开同步预览，点「逐文件核对并合并」。能找到共同版本时，只有一边改过的文件会预先选好。同一文件两边改得不一样，需逐个选择。确认前，先看哪些文件会被删掉。
 
 「确认另存合并草稿」会在本机生成第三份草稿，两边原件保持不变。找不到共同版本时只能查看差异。任意一边有新修改，或预览已超过十分钟，都要重新预览。
+
+### 重启后从哪里继续
+
+打开「备份同步 → 换机进度」，点「核对本机回执」。有已完成和未完成的项目时，可以勾选「仅看未完成」。
+
+- **草稿就绪**表示文件已取回。点「继续核对目标」，确认客户端和路径后再部署。
+- **已部署**会显示装到了哪个客户端。点「预览回退」核对位置，确认后只将与回执相符的那份副本移入恢复区。
+- **需重新核对**表示暂时无法确认文件、权限或目录身份。请先检查对应位置。退出再打开不会重装或重复推送。
+
+恢复工作区后，先核对复核记录和实验报告的数量。旧回执只能查看。点「前往读取范围」选择本机目录，再读取日志。需要同步时另行连接 Git。1.4.0 之前取回的草稿没有换机回执，仍可从技能库查看。
 
 ## 数据与迁移
 

@@ -37,34 +37,19 @@ fn entries(files: &Files) -> Entries {
 // A connection may also be used without an application database. If there is
 // an index, never use a stale caller-supplied skill to bypass a revoked scope.
 fn permission(data: &Path, loc: &Value) -> Result<String> {
-    let path = store::check_database(data, "index.sqlite3")?;
-    if !path.try_exists()? {
+    let Some(db) = migration::index(data, false)? else {
         return Ok(String::new());
-    }
-    use rusqlite::{Connection, OpenFlags};
-    let db = Connection::open_with_flags(
-        path,
-        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,
-    )?;
+    };
     let config = store::read_config(&db)?;
     let state = store::meta(&db, "setup", Value::Null)?;
-    let revision = store::meta(&db, "scan_revision", json!(0))?;
-    let source = match field(loc, "scope") {
-        "登记" => list(&config["roots"])
-            .iter()
-            .filter_map(Value::as_str)
-            .any(|root| {
-                Path::new(field(loc, "path")).starts_with(root)
-                    && access::enabled(&config, &format!("folder|{root}"))
-            }),
-        "项目" | "源码" => access::enabled(&config, "project"),
-        _ => access::enabled(&config, &format!("skills|{}", field(loc, "agent"))),
-    };
+    migration::check_source(&config, loc)?;
     ensure!(
-        state != "restored" && source && access::enabled(&config, "skills|草稿"),
+        state != "restored" && access::enabled(&config, "skills|草稿"),
         "来源已停用，保留原位置"
     );
-    Ok(sha(&serde_json::to_vec(&(config, state, revision))?))
+    // The seal already includes the selected location. An unrelated client
+    // being disabled must not invalidate a permitted local draft.
+    Ok(state.to_string())
 }
 
 fn source<'a>(
@@ -339,11 +324,12 @@ pub(super) fn draft(
     );
     let drafts = data.join("drafts");
     owned_directory(&drafts)?;
-    let live = drafts.join(&batch);
-    crate::recovery::move_new(&root, &live)?;
-    let path = live.join(slug).canonicalize()?;
-    let id = catalog::key(&path.to_string_lossy());
-    Ok(
-        json!({"id":id,"slug":slug,"batch":batch,"path":path,"count":selected.len(),"state":"draft","digest":sha(&serde_json::to_vec(&entries(&selected))?)}),
-    )
+    let files = entries(&selected);
+    let digest = sha(&serde_json::to_vec(&files)?);
+    let mut item = json!({"key":plan.info["key"],"slug":slug,"batch":batch,
+        "count":selected.len(),"state":"draft","digest":digest,"files":files,
+        "missingScripts":0,"coverage":{"status":"complete","digest":digest,
+            "excluded":0,"effects":{},"reasons":{}}});
+    migration::publish(data, r, &mut item, &root, true)?;
+    Ok(item)
 }

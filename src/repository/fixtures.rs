@@ -3,6 +3,8 @@
 use super::*;
 use std::cell::RefCell;
 
+mod handoff;
+
 struct Host {
     github: bool,
     local: String,

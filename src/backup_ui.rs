@@ -4,6 +4,7 @@ use crate::{palette::pal, repository};
 mod merge;
 mod move_plan;
 mod portable;
+mod progress;
 mod targets;
 use eframe::egui::{self, Align2, FontFamily, FontId, RichText, Shape, Stroke, vec2};
 pub use move_plan::MigrationAction;
@@ -339,6 +340,8 @@ fn name(s: &Value) -> &str {
 #[derive(Default)]
 pub struct BackupUi {
     schedule_requested: bool,
+    restricted: bool,
+    progress: Option<progress::Board>,
     planner: Option<move_plan::Planner>,
     planned: Option<BTreeSet<String>>,
     merge: Option<merge::Review>,
@@ -379,10 +382,23 @@ pub struct BackupUi {
 }
 impl BackupUi {
     pub fn bind_store(&mut self, store: &crate::store::Store) {
-        if self.target_inspection.bind(store) {
-            self.retrieved = None;
-            self.migration_action = None;
+        let switching = self.target_inspection.store.is_some();
+        if self.target_inspection.bind(store) && switching {
+            self.reset_migration(self.restricted);
         }
+    }
+    pub fn set_restricted(&mut self, restricted: bool) {
+        if restricted != self.restricted {
+            self.reset_migration(restricted);
+        }
+    }
+    fn reset_migration(&mut self, restricted: bool) {
+        let store = self.target_inspection.store.take();
+        *self = Self {
+            restricted,
+            ..Default::default()
+        };
+        self.target_inspection.store = store;
     }
     pub fn take_migration_action(&mut self) -> Option<MigrationAction> {
         self.migration_action.take()
@@ -577,6 +593,10 @@ impl BackupUi {
         skills: &[Value],
         selected: Option<&str>,
     ) -> bool {
+        if self.restricted || self.progress.is_some() {
+            self.show_progress(ui);
+            return false;
+        }
         let restored = self.poll(selected);
         ui.horizontal_wrapped(|ui| {
             ui.label(title(ui, tr("备份同步"), 26.));
@@ -605,6 +625,15 @@ impl BackupUi {
                         selected.filter(|_| !self.all),
                         self.planned.as_ref(),
                     ));
+                }
+                if let Some(store) = self.target_inspection.store.as_ref()
+                    && ui
+                        .add_enabled(self.inbox.is_none(), egui::Button::new(tr("换机进度")))
+                        .clicked()
+                {
+                    self.progress = Some(progress::Board::read(store));
+                    self.target_inspection.clear();
+                    self.confirm = false;
                 }
             }
         });

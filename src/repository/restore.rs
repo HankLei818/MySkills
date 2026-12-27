@@ -198,14 +198,11 @@ pub(super) fn apply(cwd: &Path, r: &mut Value, data: &Path, body: &Value) -> Res
     );
     for (i, item) in items.iter_mut().enumerate() {
         ensure!(!linked(&drafts)?, "草稿目录已变化，请重试");
-        let batch = field(item, "batch");
-        crate::recovery::move_new(&tmp.path().join(batch), &drafts.join(batch)).with_context(
-            || format!("草稿目录受限或已占用。已取回 {i} 项，请检查本机草稿后重试"),
-        )?;
-        let path = Path::new(field(item, "path")).canonicalize()?;
-        let id = crate::catalog::key(&path.to_string_lossy());
-        item["id"] = json!(id);
-        item["targetIdentity"] = json!(crate::manage::package_identity(&path).ok());
+        let staged = tmp.path().join(field(item, "batch"));
+        migration::publish(data, r, item, &staged, false).with_context(|| {
+            format!("草稿目录受限或已占用。已取回 {i} 项，请检查本机草稿后重试")
+        })?;
+        let id = field(item, "id").to_owned();
         let row = &info["rows"][i];
         r["restoredPackages"][&id] =
             json!({"key":item["key"],"portableId":item["portableId"],"coverage":row["coverage"]});

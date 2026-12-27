@@ -63,7 +63,16 @@ pub(super) fn archive(db: &Connection, data: &Path) -> Result<()> {
         WHERE json_type(data)='object'",
         [],
     )?;
-    db.execute("DELETE FROM meta WHERE key='cleanup_rechecks'", [])?;
+    db.execute(
+        "DELETE FROM meta WHERE key IN ('cleanup_rechecks','migration:workspace')",
+        [],
+    )?;
+    // Never use saved paths or device identities to control a restored copy.
+    db.execute(
+        "UPDATE meta SET data=json_set(json_remove(data,'$.item','$.workspaceIdentity'),
+            '$.historical',json('true')) WHERE key GLOB 'migration:draft:*'",
+        [],
+    )?;
     let receipts: bool = db.query_row(
         "SELECT EXISTS(SELECT 1 FROM sqlite_schema
         WHERE type='table' AND name='recovery_receipts')",

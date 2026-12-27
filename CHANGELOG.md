@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.4.0](https://github.com/HankLei818/MySkills/releases/tag/v1.4.0) · Move skills to a new computer and pick up where you left off
+
+Your old computer has the right shipping rule. Your new one has a better checkout script. In the sync preview, compare both against their common version and save the files you want as a new draft. The two originals stay in place.
+
+- Open **Backup & sync → Move to another device** to pick skills for Git. Keep reviews, experiments and settings in a separate, private workspace snapshot.
+- Check a destination for an existing installation, missing scripts and execute permissions. Retrieving a skill leaves it in drafts until you confirm a destination.
+- Open **Migration progress** after a restart. Check unfinished steps, see which copy is installed and preview rollback for that copy. Restored workspaces require a fresh choice of local sources.
+
+[Moving to another computer](https://github.com/HankLei818/MySkills/blob/v1.4.0/docs/guide.md#move-to-another-device)
+
+### 换电脑时，保留两边的改动
+
+旧电脑改了运费规则，新电脑改了结算脚本。在同步预览里对照共同版本，选出需要的文件，另存为新草稿。两份原件都保留。
+
+- 「备份同步 → 换机清单」列出要通过 Git 带走的技能。复核记录、实验和设置另存为私有工作区快照。
+- 取回后先核对目标目录、缺失脚本和执行权限。确认部署前，技能保存在草稿区。
+- 重启后打开「换机进度」，查看还有哪些步骤没做完，或预览回退某一处安装。恢复快照后，要重新确认这台电脑允许读取的目录。
+
+[换机步骤](https://github.com/HankLei818/MySkills/blob/v1.4.0/docs/guide.zh-CN.md#换电脑时带走哪些内容)
+
 ## [1.3.0](https://github.com/HankLei818/MySkills/releases/tag/v1.3.0) · Review a skill change without sharing a session
 
 A $50 order ships free. Should a $49.99 order ship free too? Open the [two checkout reports](https://github.com/HankLei818/MySkills/tree/v1.3.0/examples/review) to see which case regressed and what changed in the fix.

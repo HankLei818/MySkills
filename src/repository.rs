@@ -784,7 +784,7 @@ fn configure(r: &mut Value, b: &Value, skills: &[Value]) -> Result<()> {
             valid_segment(&key) && !excluded(&key) && keys.insert(key.to_ascii_lowercase()),
             "请为同一备份标识选取一个来源"
         );
-        scope.push(json!({"id":pick["id"],"key":key,"portableId":portable,"path":path,"target":dir,"agent":loc["agent"]}));
+        scope.push(json!({"id":pick["id"],"key":key,"portableId":portable,"path":path,"target":dir,"agent":loc["agent"],"scope":loc["scope"]}));
     }
     r["metadata"] = json!(b["metadata"] == true);
     r["mode"] = json!(mode);
@@ -848,6 +848,7 @@ struct Plan {
 #[inline(never)]
 fn preview(
     cwd: &Path,
+    data: &Path,
     r: &Value,
     skills: &[Value],
     ids: &[String],
@@ -855,9 +856,11 @@ fn preview(
     keep_both: &PreferLocal,
 ) -> Result<Plan> {
     ensure!(!ids.is_empty(), "请先选择技能");
+    migration::check_selection(data, r, skills, ids)?;
     let mut info = metadata(cwd, r)?;
     let oid = fetch(cwd, r)?;
     let (mut packs, tree, mut coverage, mut packages) = remote(cwd, r, &oid)?;
+    migration::check_selection(data, r, skills, ids)?;
     let mut rows = Vec::new();
     let mut writes = Files::new();
     let mut base = json!({});
@@ -1061,7 +1064,15 @@ fn preview(
     info["rows"] = json!(rows);
     Ok(Plan { info, writes, base })
 }
-fn push(cwd: &Path, r: &Value, old: &str, writes: &Files) -> Result<String> {
+fn push(
+    cwd: &Path,
+    data: &Path,
+    r: &Value,
+    old: &str,
+    writes: &Files,
+    skills: &[Value],
+    ids: &[String],
+) -> Result<String> {
     git(
         cwd,
         &["read-tree", if old.is_empty() { "--empty" } else { old }],
@@ -1106,6 +1117,7 @@ fn push(cwd: &Path, r: &Value, old: &str, writes: &Files) -> Result<String> {
     ensure!(head(cwd, r)? == old, "远端变化，请重新预览");
     verify_destination(cwd, r, true)?;
     let dest = format!("{oid}:refs/heads/{}", field(r, "branch"));
+    migration::check_selection(data, r, skills, ids)?;
     let _ = transfer_git(cwd, r, &["push", "--no-verify", field(r, "url"), &dest]);
     ensure!(
         fetch(cwd, r)? == oid,
@@ -1153,6 +1165,12 @@ fn save(root: &Path, repos: &[Value]) -> Result<()> {
     Ok(())
 }
 pub fn handle(action: &str, body: &Value, data: &Path, skills: &[Value]) -> Result<Value> {
+    if migration::restricted(data)? {
+        if action == "status" {
+            return Ok(json!({"restricted":true,"repos":[],"gh":false,"glab":false}));
+        }
+        bail!("恢复后请先确认本机读取范围");
+    }
     let mut plans = PLANS
         .lock()
         .map_err(|_| anyhow!("仓库状态不可用，请重启"))?;
@@ -1232,7 +1250,7 @@ pub fn handle(action: &str, body: &Value, data: &Path, skills: &[Value]) -> Resu
             } else {
                 serde_json::from_value(body["keepBoth"].clone())?
             };
-            let mut info = preview(&cwd, r, skills, &ids, &prefer_local, &keep_both)?.info;
+            let mut info = preview(&cwd, data, r, skills, &ids, &prefer_local, &keep_both)?.info;
             ensure!(
                 body["expectedHead"].is_null() || body["expectedHead"] == info["head"],
                 "远端已更新，请重新检查差异"
@@ -1264,6 +1282,7 @@ pub fn handle(action: &str, body: &Value, data: &Path, skills: &[Value]) -> Resu
             );
             let current = preview(
                 &cwd,
+                data,
                 r,
                 skills,
                 &plan.ids,
@@ -1279,7 +1298,7 @@ pub fn handle(action: &str, body: &Value, data: &Path, skills: &[Value]) -> Resu
             let old = field(&current.info, "head");
             let pushed = !current.writes.is_empty();
             let oid = if pushed {
-                push(&cwd, r, old, &current.writes)?
+                push(&cwd, data, r, old, &current.writes, skills, &plan.ids)?
             } else {
                 old.to_owned()
             };
@@ -1332,6 +1351,61 @@ pub fn handle(action: &str, body: &Value, data: &Path, skills: &[Value]) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_second_window_can_revoke_a_selected_source_before_upload() -> Result<()> {
+        use crate::store::Store;
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path().canonicalize()?;
+        let home = root.join("home");
+        let selected = home.join(".codex/skills/cart");
+        let other = home.join(".freehand/skills/stock");
+        for path in [&selected, &other] {
+            fs::create_dir_all(path)?;
+            fs::write(path.join("SKILL.md"), "# Example")?;
+        }
+        let db = Store::new(home, root.join("workspace"))?;
+        let settings = Store::new(db.home.clone(), db.data.clone())?;
+        let stale = db.inventory()?;
+        assert_eq!(stale.len(), 2);
+        let id = field(stale.iter().find(|s| s["slug"] == "cart").unwrap(), "id").to_owned();
+        let picks = stale
+            .iter()
+            .map(|s| json!({"id":s["id"]}))
+            .collect::<Vec<_>>();
+        fixtures::setup(tmp.path(), true)?;
+        let call = |action, body: Value| handle(action, &body, &db.data, &stale);
+        let repo = call(
+            "create",
+            json!({"provider":"GitHub","name":"skills","login":"tester",
+            "confirm":true,"scope":picks}),
+        )?["repo"]
+            .clone();
+        let ids = [id];
+        let preview = || call("preview", json!({"repo":repo["id"],"ids":ids}));
+        let save = |p: &Value| call("apply", json!({"repo":repo["id"],"token":p["token"]}));
+        let p = preview()?;
+        let mut config = settings.config()?;
+        config["noDirs"] = json!(["FreeHand", "草稿"]);
+        settings.configure(&config)?;
+        migration::scope(&db.data, &repo, &ids, false, false)?;
+        let uploaded = save(&p)?;
+        assert_eq!(uploaded["count"], 1);
+        let current = call("status", json!({}))?["repos"][0].clone();
+        fs::write(selected.join("SKILL.md"), "# Do not publish")?;
+        let pending = preview()?;
+        config["noDirs"] = json!(["Codex"]);
+        settings.configure(&config)?;
+        assert!(migration::scope(&db.data, &current, &ids, false, false).is_err());
+        assert!(preview().is_err());
+        assert!(save(&pending).is_err());
+        assert_eq!(
+            git(&root.join("remote.git"), &["rev-parse", "main"])?,
+            uploaded["head"]
+        );
+        Ok(())
+    }
+
     #[test]
     fn repository_rejects_invalid_paths_and_secrets() {
         for bad in [

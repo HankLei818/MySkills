@@ -396,16 +396,8 @@ fn recommendation_and_evaluation_actions_fit_at_fractional_scales() -> Result<()
     Ok(())
 }
 
-#[test]
-fn case_review_keeps_problem_numbers_and_copy_visible_on_a_small_display() -> Result<()> {
+fn check_visible_actions(h: &mut Harness, labels: &[&str], hidden: &[&str]) {
     use myskills::i18n::Locale;
-    let mut h = Harness::unconfigured(None)?;
-    h.click_text("先看看工作台");
-    h.wait_idle();
-    let config = h.app.db.config()?;
-    h.click_text("对照实验");
-    h.click_text("体验三题示例");
-    h.click_text("预览 Markdown");
     for locale in Locale::ALL {
         h.app.shell.language = locale;
         for _theme in 0..2 {
@@ -413,17 +405,10 @@ fn case_review_keeps_problem_numbers_and_copy_visible_on_a_small_display() -> Re
             for size in [vec2(960., 660.), vec2(1360., 868.)] {
                 h.size = size;
                 for dpi in [1., 1.25, 1.5] {
-                    frame(&mut h, dpi);
-                    let output = frame(&mut h, dpi);
+                    frame(h, dpi);
+                    let output = frame(h, dpi);
                     let mut previous = Vec::<Rect>::new();
-                    for label in [
-                        tr("Markdown 摘要"),
-                        tr("取消"),
-                        "#2",
-                        "#3",
-                        tr("复制 Markdown"),
-                        tr("另存为文件"),
-                    ] {
+                    for label in labels.iter().map(|name| tr(name)) {
                         let (rect, clip) = output
                             .shapes
                             .iter()
@@ -448,16 +433,76 @@ fn case_review_keeps_problem_numbers_and_copy_visible_on_a_small_display() -> Re
                         previous.push(rect);
                     }
                     assert!(!output.shapes.iter().any(
-                        |s| matches!(&s.shape, Shape::Text(t) if t.galley.text().contains("$49.99"))
+                        |s| matches!(&s.shape, Shape::Text(t) if hidden.iter().any(|needle| t.galley.text().contains(needle)))
                     ));
                 }
             }
         }
     }
     h.app.shell.language = Locale::Zh;
+}
+
+#[test]
+fn case_review_keeps_problem_numbers_and_copy_visible_on_a_small_display() -> Result<()> {
+    let mut h = Harness::unconfigured(None)?;
+    h.click_text("先看看工作台");
+    h.wait_idle();
+    let config = h.app.db.config()?;
+    h.click_text("对照实验");
+    h.click_text("体验三题示例");
+    h.click_text("预览 Markdown");
+    check_visible_actions(
+        &mut h,
+        &[
+            "Markdown 摘要",
+            "取消",
+            "#2",
+            "#3",
+            "复制 Markdown",
+            "另存为文件",
+        ],
+        &["$49.99"],
+    );
     h.size = vec2(960., 660.);
     h.click_text("#2");
     h.wait_visible_label("查看题面和验收规则");
     assert_eq!(h.app.db.config()?, config);
+    Ok(())
+}
+
+#[test]
+fn restored_migration_progress_shows_the_next_step_and_blocks_schedule_links() -> Result<()> {
+    let mut h = Harness::new()?;
+    let archive = h._root.path().join("snapshot");
+    let dest = h._root.path().join("restored");
+    myskills::migration::snapshot(&h.app.db.data, &archive)?;
+    myskills::migration::restore(&archive, &dest)?;
+    let db = Store::new(h.app.db.home.clone(), dest)?;
+    h.app = App::new(&h.ctx, db.clone(), db.load()?, true);
+    let initial = db.config()?;
+    h.app.start_at("backup-plan", None);
+    h.wait_visible_label("恢复时与快照数量一致。后续新增的记录单独计入本机。");
+    check_visible_actions(
+        &mut h,
+        &[
+            "换机进度",
+            "核对本机回执",
+            "前往读取范围",
+            "恢复副本已暂停读取和同步。请先确认这台电脑可读取的目录。",
+            "恢复时与快照数量一致。后续新增的记录单独计入本机。",
+            "本机暂无换机回执。",
+        ],
+        &[],
+    );
+    assert!(!h.app.schedule.visible() && h.app.nav.focus.is_empty());
+    assert!(h.app.task.is_none());
+    h.size = vec2(960., 660.);
+    h.click_text("核对本机回执");
+    h.wait_visible_label("恢复时与快照数量一致。后续新增的记录单独计入本机。");
+    h.click_text("前往读取范围");
+    assert!(matches!(h.app.nav.page, Page::Settings));
+    assert_eq!(h.app.nav.tab, 0);
+    assert_eq!(db.setup_state()?, "restored");
+    assert_eq!(db.config()?, initial);
     Ok(())
 }

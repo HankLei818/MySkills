@@ -154,6 +154,9 @@ Codex 和 Pi 以临时会话运行并禁用工具。Codex 通过 `--ignore-user-
 
 [备份计划](../src/backup_schedule.rs)每次只保存一个连接的计划。启用自动备份前，核对已取回的提交、私库身份、来源和文件清单。执行时先把计划标为暂停，再重新预览，核对通过后才推送已确认文件的内容变化。成功回读后安排下次执行。中断或结果不明时保持暂停，避免重复推送。操作入口和限制见[备份计划](skill-lifecycle.md#备份计划)，后续设想见[备份同步设计](repository-sync.md)。
 
+- `mergePreview` 核对共同提交、两个版本的清单和来源权限。`mergeDraft` 消耗一次性确认，重新读取两侧，按逐文件选择生成独立草稿。找不到共同版本时只展示差异。
+- 取回或合并草稿时先登记工作区和目录身份。安装回执记录目标、内容指纹及来源，回退时再次从本机数据库核对。快照恢复会将旧回执标记为历史，暂停扫描和同步。
+
 ### 复核与实验
 
 技能复核按线程和技能名保存，任务验收按[线程和轮次范围](../src/tasks.rs)保存。任务范围变化后，不会自动沿用原来的验收结论。保存时检查修订号，撤销也会保留修订历史。读取入口、明确加载和交付通过分别统计。当前包指纹不能回填历史会话。
@@ -165,6 +168,8 @@ Codex 和 Pi 以临时会话运行并禁用工具。Codex 通过 `--ignore-user-
 已保存的报告不可覆盖，不会自动部署。比较使用共同有效配对，先汇总同一用例的重复结果，再对用例等权汇总。详见[评估口径](evaluation.md)。
 
 ## 5. 构建与验收
+
+[跨系统换机测试](../.github/workflows/handoff.yml)由维护者手动启动。Linux 源主机用虚构技能生成两个提交，只传递 Git bundle 和清单。Windows 和 Linux 接收端分别核对清单摘要，在各自的临时目录里合并、部署、重启、回退，再重启检查。最后用独立工作区复核最初的两个提交。测试入口见 [check-handoff.py](../scripts/check-handoff.py)。
 
 在项目根目录使用稳定版 Rust 构建。`cargo test --release --locked` 运行本机测试，`cargo build --release --locked` 构建桌面程序。`--scan` 和 `--status` 提供不打开窗口的索引检查。首次获取 Rust 依赖可能需要网络。本机依赖齐备后可加 `--offline`。
 
@@ -180,4 +185,4 @@ Codex 和 Pi 以临时会话运行并禁用工具。Codex 通过 `--ignore-user-
 
 [三平台 CI](../.github/workflows/native.yml)配置了 macOS、Windows 和 Ubuntu 的原生测试、构建和命令行示例检查。Linux 还用 Xvfb 检查 10 个窗口能否正常绘制。Windows 桌面交互、Linux 原生 Wayland 会话、系统文件选择器、字体与权限需要在对应系统上另行验证。
 
-[macOS 打包脚本](../scripts/package-macos.sh)生成临时签名的应用包。核验 v1.3.0 的分发版时，打开 `MySkills-macOS.dmg`，将 `MySkills.app` 拖入「应用程序」（Applications），再测试安装后的程序。复验步骤见[发布检查](release-checks.md)。各版本实际通过的检查、签名和未测项目以 [GitHub Releases](https://github.com/HankLei818/MySkills/releases) 为准。
+[macOS 打包脚本](../scripts/package-macos.sh)生成临时签名的应用包。核验 v1.4.0 的分发版时，打开 `MySkills-macOS.dmg`，将 `MySkills.app` 拖入「应用程序」（Applications），再测试安装后的程序。复验步骤见[发布检查](release-checks.md)。各版本实际通过的检查、签名和未测项目以 [GitHub Releases](https://github.com/HankLei818/MySkills/releases) 为准。

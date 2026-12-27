@@ -1,10 +1,73 @@
 //! The Git selection is separate from the all-or-nothing private snapshot.
-//! This preview reads neither database contents nor skill instructions.
+//! A bound connection checks current permissions without opening skill files.
 use super::*;
+mod progress;
 mod targets;
 use crate::migration::{SNAPSHOT_DIRS, is_snapshot, snapshot_root};
+pub(crate) use progress::{check_binding, install_link, verify_live};
+pub(super) use progress::{index, publish, restricted};
+pub use progress::{progress, rollback};
 pub(super) use targets::missing_scripts;
 pub use targets::targets;
+
+const DISABLED: &str = "来源已停用，保留原位置";
+
+pub(super) fn check_source(config: &Value, location: &Value) -> Result<()> {
+    let agent = field(location, "agent");
+    let allowed = if agent == "草稿" {
+        crate::access::enabled(config, "skills|草稿")
+    } else {
+        crate::capabilities::directory_allowed(config, agent, location)
+    };
+    ensure!(allowed, DISABLED);
+    Ok(())
+}
+
+/// Another app window can change the binding or revoke a source while Git
+/// is fetching objects. Check only the selected sources against live settings.
+pub(super) fn check_selection(
+    data: &Path,
+    repo: &Value,
+    skills: &[Value],
+    ids: &[String],
+) -> Result<()> {
+    let Some(db) = index(data, false)? else {
+        // A standalone checklist may describe the destination before its
+        // workspace and Git connection have been created.
+        return Ok(());
+    };
+    let root = data.join("git");
+    let file = root.join("connections.json");
+    ensure!(
+        !linked(&root)?
+            && !linked(&file)?
+            && serde_json::from_slice::<Vec<Value>>(&fs::read(file)?)?.contains(repo),
+        "连接、提交或清单已变化，请重新预览"
+    );
+    ensure!(!restricted(data)?, DISABLED);
+    let config = crate::store::read_config(&db)?;
+    let ids: HashSet<_> = ids.iter().map(String::as_str).collect();
+    let selected: HashMap<_, _> = skills
+        .iter()
+        .filter(|s| ids.contains(field(s, "id")))
+        .map(|s| (field(s, "id"), s))
+        .collect();
+    for source in list(&repo["scope"])
+        .iter()
+        .filter(|s| ids.contains(field(s, "id")))
+    {
+        let loc = selected
+            .get(field(source, "id"))
+            .and_then(|s| {
+                list(&s["locations"])
+                    .iter()
+                    .find(|l| l["path"] == source["path"] && l["agent"] == source["agent"])
+            })
+            .unwrap_or(source);
+        check_source(&config, loc)?;
+    }
+    Ok(())
+}
 
 fn available(path: &Path, directory: bool) -> Result<bool> {
     match path.symlink_metadata() {
@@ -67,6 +130,10 @@ pub fn scope(
     let mut rows = vec![];
     let mut excluded_count = 0;
     if !ids.is_empty() {
+        // Standalone metadata-only lists have no bound installation.
+        if list(&repo["scope"]).iter().any(|s| s["target"].is_string()) {
+            check_selection(data, repo, &[], ids)?;
+        }
         let mut sources = HashMap::new();
         for source in list(&repo["scope"]) {
             let id = field(source, "id");

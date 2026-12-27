@@ -742,6 +742,7 @@ pub fn undo_install(db: &Store, op: &V) -> Result<()> {
             r.get(0)
         })?;
     ensure!(serde_json::from_str::<V>(&old)? == *op, "安装回执已改变");
+    crate::repository::migration::verify_live(db, &conn, op)?;
     let inventory = references(db)?;
     let path = Path::new(text(&op["path"]));
     let skill = independent(db, &inventory, path, &[])?;

@@ -211,7 +211,53 @@ fn restrict(index: &Path, payload: &Path) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn activate(dest: &Path) -> Result<()> {
+/// Count private records without fetching a single prompt, answer or note.
+/// Task review revisions and individual notes are both retained by snapshots.
+pub(crate) fn record_counts(db: &Connection, lab: Option<&Connection>) -> Result<Value> {
+    let records = |table: &str, sql: &str| -> Result<u64> {
+        let present: bool = db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?)",
+            [table],
+            |row| row.get(0),
+        )?;
+        if present {
+            Ok(db.query_row(sql, [], |r| r.get(0))?)
+        } else {
+            Ok(0)
+        }
+    };
+    let notes = records("notes", "SELECT count(*) FROM notes")?;
+    let tasks = records("task_reviews", "SELECT count(*) FROM task_reviews")?;
+    let (plans, experiments): (u64, u64) = if let Some(lab) = lab {
+        lab.query_row(
+            "SELECT count(*),count(trials) FROM lab WHERE kind='plan'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?
+    } else {
+        (0, 0)
+    };
+    Ok(
+        json!({"notes":notes, "taskReviews":tasks, "reviews":notes+tasks,
+        "plans":plans, "experiments":experiments}),
+    )
+}
+
+fn optional_lab(path: &Path) -> Result<Option<Connection>> {
+    if path.try_exists()? {
+        Ok(Some(open(path, false)?))
+    } else {
+        Ok(None)
+    }
+}
+
+pub(super) fn image_counts(payload: &Path) -> Result<Value> {
+    let db = open(&payload.join("index.sqlite3.image"), false)?;
+    let lab = optional_lab(&payload.join("lab.sqlite3.image"))?;
+    record_counts(&db, lab.as_ref())
+}
+
+pub(super) fn activate(dest: &Path, report: &Value) -> Result<()> {
     for &name in DATABASES {
         let image = dest.join(format!("{name}.image"));
         if name == "lab.sqlite3" && !image.try_exists()? {
@@ -224,5 +270,14 @@ pub(super) fn activate(dest: &Path) -> Result<()> {
         }
         flush_staged_database(&db)?;
     }
-    Ok(())
+    let index = dest.join("index.sqlite3");
+    let db = open(&index, true)?;
+    let lab = optional_lab(&dest.join("lab.sqlite3"))?;
+    let mut counts = record_counts(&db, lab.as_ref())?;
+    ensure!(counts == report["counts"], "暂存数据与快照不一致，未恢复");
+    counts["verified"] = json!(true);
+    counts["digest"] = report["digest"].clone();
+    write_meta(&db, "migration:workspace", &counts)?;
+    drop(db);
+    flush_staged_database(&index)
 }

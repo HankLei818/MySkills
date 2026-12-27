@@ -49,6 +49,10 @@ pub(super) struct Setup {
     clicked_pause: bool,
 }
 impl Setup {
+    pub(super) fn restored(&self) -> bool {
+        self.state == "restored"
+    }
+
     pub(super) fn blocks_navigation(&self) -> bool {
         self.stage.is_some() || self.prompt.is_some()
     }

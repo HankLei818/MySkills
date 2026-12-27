@@ -1209,7 +1209,15 @@ impl App {
                 if primary(ui, tr("确认回退")) && self.task.is_none() {
                     let reason = self.form.text.clone();
                     self.task(tr("回退副本"), move |db, _| {
-                        manage::undo(&db, &op)?;
+                        if let Some(receipt) = op["migration"].as_str() {
+                            myskills::repository::migration::rollback(
+                                &db,
+                                receipt,
+                                text(&op["op"]),
+                            )?;
+                        } else {
+                            manage::undo(&db, &op)?;
+                        }
                         db.inventory()?;
                         if let Some(item) = tracked
                             && let Err(e) =

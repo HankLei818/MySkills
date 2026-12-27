@@ -5,6 +5,11 @@ use super::*;
 #[derive(Debug, PartialEq, Eq)]
 pub enum MigrationAction {
     Snapshot,
+    Sources,
+    Undo {
+        receipt: String,
+        op: String,
+    },
     Deploy {
         draft_ids: Vec<String>,
         agent: String,

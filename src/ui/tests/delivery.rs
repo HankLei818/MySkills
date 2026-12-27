@@ -122,6 +122,51 @@ fn restored_snapshot_has_no_active_scope_until_user_decides() -> Result<()> {
     assert!(db.scan(Default::default()).is_err());
     Ok(())
 }
+
+#[test]
+fn migration_rollback_requires_the_corresponding_local_receipt_and_confirmation() -> Result<()> {
+    use myskills::backup_ui::MigrationAction;
+    let mut h = Harness::new()?;
+    let db = h.app.db.clone();
+    fs::create_dir_all(db.home.join(".codex"))?;
+    let source = h
+        .app
+        .data
+        .skills
+        .iter()
+        .find(|s| s["slug"] == "alpha")
+        .unwrap();
+    let mut original = manage::install(&db, source, "Codex")?;
+    let dest = PathBuf::from(text(&original["path"]));
+    let id = text(&original["op"]).to_owned();
+    let request = |receipt: &str| MigrationAction::Undo {
+        receipt: receipt.into(),
+        op: id.clone(),
+    };
+    h.app.reload();
+    h.app.go(Page::Backup);
+    h.app.handle_migration_action(request("foreign"));
+    assert!(matches!(h.app.dialog, Dialog::None));
+    // Even if a stale UI links a real installation to a different receipt,
+    // confirmation must consult the durable installation journal.
+    let other = "a".repeat(32);
+    original["migration"] = json!(other);
+    let mut view = db.load()?;
+    view.changes = vec![original.clone()];
+    h.app.load(view);
+    h.app.handle_migration_action(request("wrong"));
+    assert!(matches!(h.app.dialog, Dialog::None));
+    h.app.handle_migration_action(request(&other));
+    assert!(matches!(h.app.dialog, Dialog::Undo(_)));
+    h.wait_visible_label("确认回退");
+    assert!(dest.is_dir());
+    h.click_text("确认回退");
+    h.wait_idle();
+    assert_eq!(catalog::fingerprint(&dest), original["version"]);
+    assert_eq!(db.load()?.changes[0]["undone"], false);
+    Ok(())
+}
+
 #[test]
 fn snapshot_preview_checks_current_files_and_cancels_without_writes() -> Result<()> {
     let mut h = Harness::new()?;

@@ -32,7 +32,7 @@ const RECEIPT_FIELDS: [&str; 7] = [
 #[derive(Default)]
 pub(super) struct Inspector {
     receipt: Option<[Value; RECEIPT_FIELDS.len()]>,
-    store: Option<Store>,
+    pub(super) store: Option<Store>,
     row: usize,
     agent: String,
     slug: String,

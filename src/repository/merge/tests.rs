@@ -33,7 +33,7 @@ fn row<'a>(plan: &'a Value, path: &str) -> &'a Value {
 fn two_devices_select_whole_files_from_a_verified_ancestor_without_publishing() -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let root = tmp.path().canonicalize()?;
-    let url = fixtures::setup(&root, true)?;
+    let url = fixtures::setup(tmp.path(), true)?;
     let a = root.join("alpha");
     let local = root.join("cart");
     fs::create_dir_all(local.join("scripts"))?;
@@ -175,7 +175,7 @@ fn two_devices_select_whole_files_from_a_verified_ancestor_without_publishing() 
 fn without_a_confirmed_base_only_a_two_way_comparison_is_available() -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let root = tmp.path().canonicalize()?;
-    let url = fixtures::setup(&root, true)?;
+    let url = fixtures::setup(tmp.path(), true)?;
     let mut sources = vec![];
     for name in ["one", "two"] {
         let dir = root.join(name);

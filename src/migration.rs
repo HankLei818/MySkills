@@ -8,6 +8,7 @@ use std::{fs, io::Write, path::Path};
 mod database;
 mod files;
 mod history;
+pub(crate) use database::record_counts;
 pub(crate) use files::{DIRS as SNAPSHOT_DIRS, root as snapshot_root};
 const DATABASES: &[&str] = &["index.sqlite3", "lab.sqlite3"];
 const MAX_MANIFEST: u64 = 32 * 1024 * 1024;
@@ -92,7 +93,9 @@ pub fn snapshot(source: &Path, destination: &Path) -> Result<Value> {
         marker.sync_all()?;
         drop(marker);
         ensure!(files::manifest(&path)? == doc, "快照清单写入不完整");
-        Ok(receipt("snapshot", tmp, &packed, &doc))
+        let mut report = receipt("snapshot", tmp, &packed, &doc);
+        report["counts"] = database::image_counts(&payload)?;
+        Ok(report)
     })
 }
 
@@ -124,12 +127,14 @@ fn inspect(root: &Path, dest: Option<&Path>, expected: Option<&str>) -> Result<V
     if dest.is_none() {
         database::rehearse(&payload)?;
     }
-    Ok(receipt(
+    let mut report = receipt(
         if dest.is_some() { "restore" } else { "verify" },
         root,
         &inv,
         &doc,
-    ))
+    );
+    report["counts"] = database::image_counts(dest.unwrap_or(&payload))?;
+    Ok(report)
 }
 
 /// Check the complete manifest and rehearse permission and history migration.
@@ -159,7 +164,7 @@ fn restore_inner(snapshot: &Path, destination: &Path, expected: Option<&str>) ->
     let root = files::root(snapshot)?;
     files::publish(&root, destination, |tmp| {
         let report = inspect(&root, Some(tmp), expected)?;
-        database::activate(tmp)?;
+        database::activate(tmp, &report)?;
         Ok(report)
     })
 }

@@ -6,17 +6,17 @@ Use MySkills to see which skills your coding agent loaded during a conversation.
 
 ## Install and verify
 
-Download the file matching your CPU and operating system from [v1.3.0](https://github.com/HankLei818/MySkills/releases/tag/v1.3.0). Download `SHA256SUMS` from the same release. Compare the hash of the file you received with the line bearing its name.
+Download the file matching your CPU and operating system from [v1.4.0](https://github.com/HankLei818/MySkills/releases/tag/v1.4.0). Download `SHA256SUMS` from the same release. Compare the hash of the file you received with the line bearing its name.
 
 | System | Calculate SHA-256 | Start |
 | --- | --- | --- |
 | Apple Silicon Mac | `shasum -a 256 MySkills-macOS.dmg` | Open the DMG. Drag `MySkills.app` to Applications, eject the disk image and open the app from Applications. |
-| Windows x64, PowerShell | `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | Run the EXE. If `VCRUNTIME140.dll` is missing, see the [runtime instructions](https://github.com/HankLei818/MySkills/releases/tag/v1.3.0). |
+| Windows x64, PowerShell | `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | Run the EXE. If `VCRUNTIME140.dll` is missing, see the [runtime instructions](https://github.com/HankLei818/MySkills/releases/tag/v1.4.0). |
 | Linux x64 | `sha256sum MySkills-Linux-x64.tar.gz` | Run `tar -xzf MySkills-Linux-x64.tar.gz` and then `./myskills`. |
 
 Stop if the file differs. A matching digest checks the downloaded bytes. The macOS bundle uses an ad hoc signature and has no Apple notarization. The Windows executable lacks a publisher signature. If your OS blocks the download, check the provenance or [build the source](#build-from-source). Keep your device protections enabled.
 
-The Linux download needs glibc 2.39 or newer, X11 or Wayland, working OpenGL, a desktop portal for file dialogs and a font such as Noto Sans CJK. See the [release](https://github.com/HankLei818/MySkills/releases/tag/v1.3.0) for exact build and test coverage.
+The Linux download needs glibc 2.39 or newer, X11 or Wayland, working OpenGL, a desktop portal for file dialogs and a font such as Noto Sans CJK. See the [release](https://github.com/HankLei818/MySkills/releases/tag/v1.4.0) for exact build and test coverage.
 
 Change the interface language on the welcome screen or under **Settings → Appearance → Language**.
 
@@ -216,6 +216,16 @@ Suppose the repository has a newer shipping rule and your laptop has a fix to th
 
 The result is a third, local draft. Both sources stay unchanged. If no common base can be verified, you can still inspect the differences. If either source changes or ten minutes pass, open a new preview.
 
+### Resume after a restart
+
+Open **Backup & sync → Migration progress**. Choose **Check local receipts** to read the latest state from this computer. If there are both completed and unfinished items, **Show incomplete only** narrows the list.
+
+- **Draft ready** means the files are on this computer. Use **Resume destination check** to review a client and path before installing.
+- **Deployed** identifies the client that received the draft. Use **Preview rollback** to inspect the exact copy. Confirming moves that copy to the recovery area if the installation still matches its receipt.
+- **Recheck needed** means the files, permissions or directory identity could not be verified. Inspect the installation before continuing. Restarting never repeats an installation or a push.
+
+After restoring a workspace snapshot, compare the review and experiment counts. Previous receipts are read-only. Select **Go to Read scope** to choose local folders before reading logs again. Reconnect Git separately if needed. Drafts retrieved before 1.4.0 lack a migration receipt and stay available in the library.
+
 ## Data and recovery
 
 An explicit `--data` value takes precedence over `MYSKILLS_DATA`. An executable inside a detected MySkills source tree defaults to `.myskills/` in that tree, even inside `dist/`. A standalone executable uses the system location.
@@ -261,7 +271,7 @@ On Ubuntu, follow the packages in the [native build workflow](../.github/workflo
 ```sh
 git clone https://github.com/HankLei818/MySkills.git
 cd MySkills
-git checkout v1.3.0
+git checkout v1.4.0
 cargo test --release --locked
 cargo build --release --locked
 python3 scripts/demo.py --check

@@ -10,7 +10,7 @@ Click **Try the demo** on the welcome screen or in Help. It opens the second tur
 
 ### Optional command-line demo
 
-If you [installed MySkills](guide.md#install-and-verify), download [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.3.0/demo.py) and check it against [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.3.0/SHA256SUMS). The script needs Python 3.8 or newer. You can run the example without an agent, account or API key.
+If you [installed MySkills](guide.md#install-and-verify), download [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.4.0/demo.py) and check it against [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.4.0/SHA256SUMS). The script needs Python 3.8 or newer. You can run the example without an agent, account or API key.
 
 | System | From the folder containing `demo.py` |
 | --- | --- |

@@ -427,16 +427,38 @@ impl App {
     fn handle_migration_action(&mut self, action: myskills::backup_ui::MigrationAction) {
         use myskills::backup_ui::MigrationAction;
         match action {
+            MigrationAction::Sources => {
+                self.go(Page::Settings);
+                self.nav.tab = 0;
+            }
+            _ if self.setup.restored() => {
+                self.note(tr("恢复后请先确认本机读取范围"));
+            }
+            _ if self.task.is_some() || self.privacy_busy() => {
+                self.note(tr("请等待当前操作完成"));
+            }
+            MigrationAction::Undo { receipt, op } => {
+                let install = self.data.changes.iter().find(|change| {
+                    !receipt.is_empty()
+                        && !op.is_empty()
+                        && change["migration"] == receipt.as_str()
+                        && change["op"] == op.as_str()
+                        && change["action"] == "安装快照"
+                        && change["historical"] != true
+                        && change["undone"] == false
+                });
+                if let Some(change) = install {
+                    self.open(Dialog::Undo(change.clone()));
+                } else {
+                    self.note(tr("当前记录无法继续，请核对文件和本机权限。"));
+                }
+            }
             MigrationAction::Snapshot => {
                 self.go(Page::Settings);
                 self.nav.tab = 1;
                 self.snapshots.open = true;
             }
             MigrationAction::Deploy { draft_ids, agent } => {
-                if self.task.is_some() || self.privacy_busy() {
-                    self.note(tr("请等待当前操作完成"));
-                    return;
-                }
                 let valid_draft = matches!(draft_ids.as_slice(), [id] if !id.is_empty() &&
                 self.data.skills.iter().any(|skill| {
                     skill["id"] == id.as_str()
@@ -1063,6 +1085,7 @@ impl App {
             self.task.is_none()
                 && !self.privacy_busy()
                 && !self.snapshots.busy()
+                && !self.setup.restored()
                 && self.nav.page != Page::Backup,
         );
         if self.navigation_available(ctx) {
@@ -1194,6 +1217,10 @@ impl App {
                     }
                     Page::Backup => {
                         self.backup.bind_store(&self.db);
+                        self.backup.set_restricted(self.setup.restored());
+                        if self.task.is_none() && matches!(self.dialog, Dialog::None) {
+                            self.backup.resume_progress();
+                        }
                         if self.backup.show(
                             ui,
                             &self.db.data,
@@ -1214,7 +1241,9 @@ impl App {
                         }
                         if self.backup.take_schedule() || self.nav.focus == "schedule" {
                             self.nav.focus.clear();
-                            self.schedule.open(&self.db, ctx);
+                            if !self.setup.restored() {
+                                self.schedule.open(&self.db, ctx);
+                            }
                         }
                     }
                 }

@@ -176,6 +176,10 @@ pub fn undo(store: &Store, op: &Value) -> Result<()> {
     if op["action"] == "升级快照" {
         upgrade::restore(store, op)
     } else {
+        let _guard = op
+            .get("migration")
+            .map(|_| upgrade::writer(store))
+            .transpose()?;
         crate::recovery::undo_install(store, op)
     }
 }

@@ -30,9 +30,19 @@ fn stage(dest: &Path, op: &Value) -> PathBuf {
     dest.with_file_name(format!(".myskills-install-{}", text(&op["op"])))
 }
 
-fn begin(db: &Connection, dest: &Path, s: &Value, agent: &str, id: &str) -> Result<Value> {
-    let op = json!({"op":id, "id":s["id"], "slug":s["slug"], "agent":agent,
+fn begin(
+    store: &Store,
+    db: &Connection,
+    dest: &Path,
+    s: &Value,
+    agent: &str,
+    id: &str,
+) -> Result<Value> {
+    let mut op = json!({"op":id, "id":s["id"], "slug":s["slug"], "agent":agent,
         "version":s["version"], "path":dest, "time":now(), "undone":false, "action":"安装快照"});
+    if let Some(batch) = crate::repository::migration::install_link(store, db, s, agent)? {
+        op["migration"] = batch;
+    }
     ensure!(
         db.execute(
             "INSERT INTO meta(key,data) VALUES (?,?)",
@@ -58,6 +68,11 @@ fn prepare(store: &Store, db: &Connection, dest: &Path, s: &Value, op: &Value) -
     let mut ready = op.clone();
     ready["identity"] = json!(identity(&temp)?);
     ready["parentIdentity"] = json!(parent);
+    if op.get("migration").is_some() {
+        ready["targetIdentity"] = json!(package_identity(&temp)?);
+        ready["parentTargetIdentity"] = json!(package_identity(root)?);
+        ready["tree"] = json!(package_stamp(&temp)?);
+    }
     ensure!(
         db.execute(
             "UPDATE meta SET data=? WHERE key=? AND data=?",
@@ -87,11 +102,17 @@ fn installed(store: &Store, op: &Value) -> Result<bool> {
     let temp = stage(&dest, op);
     let published = found(&dest)?;
     ensure!(published != found(&temp)?, "目标被占用或暂存副本缺失");
-    verify_dir(
-        if published { &dest } else { &temp },
-        text(&op["identity"]),
-        text(&op["version"]),
-    )?;
+    let actual = if published { &dest } else { &temp };
+    if op.get("migration").is_some() {
+        ensure!(
+            op["targetIdentity"] == package_identity(actual)?
+                && op["parentTargetIdentity"] == package_identity(root)?
+                && op["tree"] == package_stamp(actual)?,
+            "安装位置或操作记录已变化"
+        );
+        crate::repository::migration::check_binding(store, op)?;
+    }
+    verify_dir(actual, text(&op["identity"]), text(&op["version"]))?;
     Ok(published)
 }
 
@@ -147,7 +168,7 @@ pub(super) fn install_locked(
     let op = if entry.is_null() {
         plan(store, s, agent)?;
         let id = reserved.map(str::to_owned).unwrap_or_else(unique);
-        let op = begin(&db, &dest, s, agent, &id)?;
+        let op = begin(store, &db, &dest, s, agent, &id)?;
         prepare(store, &db, &dest, s, &op).context(next)?
     } else {
         // Repeating the same request may complete one pending receipt, never
@@ -256,7 +277,7 @@ mod tests {
             let s = store.inventory()?.remove(0);
             let dest = plan(&store, &s, "Codex")?;
             let db = store.db()?;
-            let op = begin(&db, &dest, &s, "Codex", &unique())?;
+            let op = begin(&store, &db, &dest, &s, "Codex", &unique())?;
             let temp = stage(&dest, &op);
             match step {
                 0 => (), // Only the durable intent exists.
