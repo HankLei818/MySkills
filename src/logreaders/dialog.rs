@@ -13,6 +13,7 @@ use std::{
 
 mod automation;
 mod other;
+mod prompt;
 
 /// A notification decision does not establish that the task succeeded.
 #[derive(Default, Clone, Copy)]
@@ -34,6 +35,14 @@ pub struct Exchange {
 
 const QUESTION_LIMIT: usize = 8_192;
 const ANSWER_LIMIT: usize = 32_768;
+const PART: char = '\u{1f}';
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Input {
+    Other,
+    CodexMessage,
+    CodexEvent,
+}
 
 // Only recognized text fields reach this function. Do not render HTML,
 // follow links, or include hidden thought blocks embedded in ordinary text.
@@ -158,18 +167,37 @@ impl Reader {
     fn get(&self, n: usize) -> Option<&Exchange> {
         self.items.get(&n.max(1))
     }
-    fn user_parts<'a>(&mut self, parts: impl Iterator<Item = &'a str>) {
+    fn user_parts<'a>(&mut self, parts: impl Iterator<Item = &'a str>, source: Input) {
         if !self.wanted() {
             return;
         }
         // An injected block may start and end in different text parts.
         // Strip it before filtering the remaining parts independently.
         let grouped = parts.collect::<Vec<_>>().join("\u{1f}");
-        for part in strip_hidden(&grouped)
-            .split('\u{1f}')
-            .filter(|s| user_text(s))
-        {
-            self.question(part);
+        let grouped = match source {
+            Input::Other => grouped,
+            _ => prompt::without_context(grouped),
+        };
+        for part in strip_hidden(&grouped).split(PART) {
+            let text = match source {
+                Input::Other => std::borrow::Cow::Borrowed(part),
+                _ => prompt::request(part),
+            };
+            if !user_text(&text) {
+                continue;
+            }
+            // A context-only event must never replace a real fallback question.
+            if source == Input::CodexEvent && !self.authoritative {
+                self.authoritative = true;
+                self.question_clipped = false;
+                self.human_input = false;
+                if let Some(item) = self.current() {
+                    item.question.clear();
+                    item.automation = None;
+                    item.truncated = false;
+                }
+            }
+            self.question(&text);
         }
     }
     fn question(&mut self, raw: &str) {
@@ -315,19 +343,7 @@ fn codex_row(r: &mut Reader, row: &Value) {
         _ if !r.turn_id.is_empty() && p["turn_id"].as_str().is_some_and(|id| id != r.turn_id) => {}
         "event_msg" if matches!(kind, "turn_aborted" | "task_aborted") => r.clear_answer(),
         "event_msg" if p["isMeta"] != true => match kind {
-            "user_message" if user_text(text(&p["message"])) => {
-                if !r.authoritative {
-                    r.authoritative = true;
-                    r.question_clipped = false;
-                    r.human_input = false;
-                    if let Some(item) = r.current() {
-                        item.question.clear();
-                        item.automation = None;
-                        item.truncated = false;
-                    }
-                }
-                r.question(text(&p["message"]));
-            }
+            "user_message" => r.user_parts(std::iter::once(text(&p["message"])), Input::CodexEvent),
             "task_complete" if !text(&p["last_agent_message"]).trim().is_empty() => {
                 r.answer(text(&p["last_agent_message"]))
             }
@@ -341,6 +357,7 @@ fn codex_row(r: &mut Reader, row: &Value) {
                         .iter()
                         .filter(|b| b["type"] == "input_text" && b["isMeta"] != true)
                         .filter_map(|b| b["text"].as_str()),
+                    Input::CodexMessage,
                 );
             } else if p["role"] == "assistant" && p["phase"] == "final_answer" {
                 let reply = array(&p["content"])

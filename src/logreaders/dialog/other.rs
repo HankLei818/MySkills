@@ -14,7 +14,7 @@ fn parts(content: &Value) -> impl Iterator<Item = &str> {
 }
 
 fn question(r: &mut Reader, content: &Value) {
-    r.user_parts(parts(content));
+    r.user_parts(parts(content), Input::Other);
 }
 
 fn assistant(r: &mut Reader, m: &Value) {

@@ -312,9 +312,6 @@ fn colliding_short_ids_still_select_exactly_one_thread() -> Result<()> {
 }
 
 fn exchange_fixture(events: bool) -> Result<Harness> {
-    let mut h = Harness::new()?;
-    let dir = h.app.db.home.join(".codex/sessions");
-    fs::create_dir_all(&dir)?;
     let mut rows =
         vec![json!({"type":"session_meta","payload":{"id":"pair","cwd":"/projects/test-case"}})];
     for n in 1..=3 {
@@ -328,6 +325,13 @@ fn exchange_fixture(events: bool) -> Result<Harness> {
         }
         rows.push(json!({"type":"event_msg","payload":{"type":"task_complete","turn_id":n.to_string(),"last_agent_message":format!("第{n}份核对完成")}}));
     }
+    open_exchange(&rows)
+}
+
+fn open_exchange(rows: &[V]) -> Result<Harness> {
+    let mut h = Harness::new()?;
+    let dir = h.app.db.home.join(".codex/sessions");
+    fs::create_dir_all(&dir)?;
     fs::write(
         dir.join("sample.jsonl"),
         rows.iter().map(V::to_string).collect::<Vec<_>>().join("\n") + "\n",
@@ -355,6 +359,74 @@ fn wait_for_text(h: &mut Harness, needle: &str) -> FullOutput {
         );
         std::thread::sleep(Duration::from_millis(6));
     }
+}
+
+#[test]
+fn replay_keeps_codex_browser_comments_and_requests_without_page_metadata() -> Result<()> {
+    let user = |s: &str| json!({"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":s}]}});
+    let context =
+        r#"<in-app-browser-context source="ambient-ui-state">hidden</in-app-browser-context>"#;
+    let open = |request: &str| {
+        open_exchange(&[
+            json!({"type":"session_meta","payload":{"id":"pair","cwd":"/projects/test-case"}}),
+            json!({"type":"event_msg","payload":{"type":"task_started","turn_id":"1"}}),
+            user(
+                r#"<external_codex_apps_open_page>{"page_id":null}</external_codex_apps_open_page>"#,
+            ),
+            user(&format!(
+                "# Browser comments:\n\n## User Comment 1\nBrowser\nPage URL: https://example.invalid/hidden\nTarget: \"hidden\"\nComment:\n修正标题\n\n{context}\n\n## My request:\n"
+            )),
+            user("<skill><name>alpha</name><path>/demo/skills/alpha/SKILL.md</path>body</skill>"),
+            json!({"type":"event_msg","payload":{"type":"task_complete","turn_id":"1","last_agent_message":"标题已更新"}}),
+            json!({"type":"event_msg","payload":{"type":"task_started","turn_id":"2"}}),
+            json!({"type":"event_msg","payload":{"type":"user_message","message":format!("{context}\n\n## My request:\n{request}")}}),
+            user("<skill><name>beta</name><path>/demo/skills/beta/SKILL.md</path>body</skill>"),
+            json!({"type":"event_msg","payload":{"type":"task_complete","turn_id":"2","last_agent_message":"第二轮答复"}}),
+        ])
+    };
+    let check_metadata = |frame: &FullOutput| {
+        for label in [
+            "external_codex_apps_open_page",
+            "Browser",
+            "Page URL:",
+            "Target:",
+            "Comment:",
+            "in-app-browser-context",
+            "hidden",
+            "My request:",
+        ] {
+            assert!(!seen(frame, label), "leaked {label}");
+        }
+    };
+    let long = "真实问题\n检查首页\n检查列表\n检查详情\n核对页尾";
+    for request in ["真实问题", long] {
+        let mut h = open(request)?;
+        h.size = vec2(1360., 1050.);
+        h.click_text("显示问答");
+        let mut frame = wait_for_text(&mut h, "标题已更新");
+        check_metadata(&frame);
+        if request == long {
+            assert!(!seen(&frame, "核对页尾"));
+            h.click_text("展开全文");
+            frame = h.settle();
+            check_metadata(&frame);
+        }
+        let mut lines = frame.shapes.iter().filter_map(|s| match &s.shape {
+            Shape::Text(t) => Some(t.galley.text()),
+            _ => None,
+        });
+        let turns = [
+            ["修正标题", "alpha", "标题已更新"],
+            [request, "beta", "第二轮答复"],
+        ];
+        for label in turns.into_iter().flatten() {
+            assert!(
+                lines.any(|s| s == label),
+                "missing or out of order: {label}"
+            );
+        }
+    }
+    Ok(())
 }
 
 #[test]

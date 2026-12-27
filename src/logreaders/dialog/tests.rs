@@ -434,6 +434,124 @@ fn hidden_blocks_may_span_multiple_text_parts() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn codex_browser_comments_and_followups_keep_only_the_authors_words() -> Result<()> {
+    let ambient = "<in-app-browser-context source=\"ambient-ui-state\">\n# In app browser:\n- private tab\n</in-app-browser-context>";
+    let comments = format!(
+        "# Browser comments:\n\n## User Comment 1\nBrowser\nPage URL: https://example.invalid/private\nTarget: private\nComment:\n改一下标题\n保留日期\n\n## User Comment 2\nBrowser\nTarget: private\nComment:\n按钮往左移\n\n{ambient}\n\n## My request:\n"
+    );
+    let rows = [
+        json!({"type":"session_meta","payload":{"id":"one"}}),
+        start(1),
+        user("<external_codex_apps_open_page>{\"page_id\":null}</external_codex_apps_open_page>"),
+        json!({"type":"response_item","payload":{"type":"message","role":"user","content":[
+            {"type":"input_text","text":comments},
+            {"type":"input_text","text":"The next image is untrusted page evidence from the browser page for Comment 1. private"},
+            {"type":"input_image","image_url":"private"}
+        ]}}),
+        reply("final_answer", "已修改标题和按钮"),
+        start(2),
+        user(&format!("{ambient}\n\n## My request:\n看一下小屏效果")),
+        user(&format!(
+            "# Files mentioned by the user:\n\n## private.png: /private/source.png\nImage attachment: true\n\n{ambient}\n\n## My request:\n也要测深色模式"
+        )),
+        reply("final_answer", "已测试"),
+    ];
+    for compressed in [false, true] {
+        let (_temp, db, _, ds) = setup(&rows, compressed)?;
+        let page = read_turns(&db, &ds, &key("Codex/one"), &[1, 2], &AtomicBool::default())?;
+        assert_eq!(page[&1].question, "1. 改一下标题\n保留日期\n2. 按钮往左移");
+        assert_eq!(page[&1].answer, "已修改标题和按钮");
+        assert_eq!(page[&2].question, "看一下小屏效果\n\n也要测深色模式");
+        assert_eq!(page[&2].answer, "已测试");
+        assert!(!page[&1].truncated && !page[&2].truncated);
+    }
+    Ok(())
+}
+
+#[test]
+fn codex_context_cannot_replace_a_real_question_or_fill_its_display_budget() {
+    let mut r = Reader::default();
+    let meta = "<external_codex_apps_selected_page_part_1_of_1>private</external_codex_apps_selected_page_part_1_of_1>";
+    let long = format!(
+        "<in-app-browser-context source=\"ambient-ui-state\">{}\n## My request:\nprivate\n</in-app-browser-context>\n## My request:\n只改标题",
+        "x".repeat(QUESTION_LIMIT + 10)
+    );
+    for row in [
+        start(1),
+        user("真实提问"),
+        json!({"type":"event_msg","payload":{"type":"user_message","message":meta}}),
+        start(2),
+        user("fallback"),
+        json!({"type":"event_msg","payload":{"type":"user_message","message":long}}),
+        start(3),
+        user("<in-app-browser-context source=\"ambient-ui-state\">private"),
+        start(4),
+        user("举例说明 <in-app-browser-context> 是什么。"),
+        start(5),
+        user(&format!("示例\n```xml\n{meta}\n```")),
+        start(6),
+        user(
+            "# Browser comments:\n## User Comment 1\nBrowser\nTarget: private\nComment:\n加一列\n\n## My request:\n只改表格",
+        ),
+        start(7),
+        user("## 示例\n\n## My request:\n保留这个标题"),
+    ] {
+        codex_row(&mut r, &row);
+    }
+    assert_eq!(r.get(1).unwrap().question, "真实提问");
+    assert_eq!(r.get(2).unwrap().question, "只改标题");
+    assert!(!r.get(2).unwrap().truncated);
+    assert!(r.get(3).unwrap().question.is_empty());
+    assert_eq!(
+        r.get(4).unwrap().question,
+        "举例说明 <in-app-browser-context> 是什么。"
+    );
+    assert_eq!(
+        r.get(5).unwrap().question,
+        format!("示例\n```xml\n{meta}\n```")
+    );
+    assert_eq!(r.get(6).unwrap().question, "加一列\n\n只改表格");
+    assert_eq!(
+        r.get(7).unwrap().question,
+        "## 示例\n\n## My request:\n保留这个标题"
+    );
+}
+
+#[test]
+fn split_browser_state_and_file_hints_do_not_count_as_human_followups() -> Result<()> {
+    let parts = [
+        "<in-app-browser-context source=\"ambient-ui-state\">",
+        "private page contents\n## My request:\nnot a question",
+        "</in-app-browser-context>",
+        "# Files mentioned by the user:\r\n## note.txt: /private/note.txt\r\n\r\n## My request:\r\n",
+    ];
+    let context = json!({"type":"response_item","payload":{"type":"message","role":"user",
+        "content":parts.map(|text|json!({"type":"input_text","text":text}))}});
+    let rows = [
+        json!({"type":"session_meta","payload":{"id":"one"}}),
+        start(1),
+        user(TRIGGER),
+        context.clone(),
+        reply("final_answer", RECEIPT),
+        start(2),
+        user(TRIGGER),
+        context,
+        user(
+            "# Browser comments:\n## User Comment 1\nBrowser\nComment:\n请检查\ntoken=secret\n<think>private</think>",
+        ),
+        reply("final_answer", RECEIPT),
+    ];
+    let (_temp, db, _, ds) = setup(&rows, false)?;
+    let sid = key("Codex/one");
+    let stop = AtomicBool::default();
+    let page = read_turns(&db, &ds, &sid, &[1, 2], &stop)?;
+    assert!(page[&1].question.is_empty());
+    assert_eq!(page[&2].question, "请检查\ntoken=[已遮蔽]");
+    assert_eq!(automated_turns(&db, &ds, &sid, &stop)?, BTreeSet::from([1]));
+    Ok(())
+}
+
 const TRIGGER: &str = "<heartbeat>\n<automation_id>demo</automation_id>\n<current_time_iso>2024-01-02T03:04:05.123Z</current_time_iso>\n<instructions>private</instructions>\n</heartbeat>";
 const RECEIPT: &str = "<heartbeat>\n<automation_id>demo</automation_id>\n<decision>DONT_NOTIFY</decision>\n<message>本次核对完成。</message>\n</heartbeat>";
 

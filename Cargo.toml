@@ -1,6 +1,6 @@
 [package]
 name = "myskills"
-version = "1.0.3"
+version = "1.0.4"
 edition = "2024"
 license = "MIT"
 description = "Local desktop app for tracing skill use in coding agent sessions"
