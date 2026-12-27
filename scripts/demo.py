@@ -149,8 +149,14 @@ def executable(binary):
         "darwin": ["MySkills.app", "myskills"],
         "win32": ["MySkills-Windows-x64.exe", "myskills.exe"],
     }.get(sys.platform, ["myskills"])
-    dirs = [root / "target/release", root / "dist"] if here.name == "scripts" else [here]
-    choices = [binary] if binary else [folder / name for folder in dirs for name in names]
+    if binary:
+        choices = [binary]
+    elif here.name == "scripts" and (root / "Cargo.toml").is_file():
+        choices = [root / folder / name for folder in ("target/release", "dist") for name in names]
+    else:
+        choices = [here / name for name in names]
+        if sys.platform == "darwin":
+            choices.insert(0, Path("/Applications/MySkills.app"))
     for path in choices:
         if path.suffix == ".app":
             path = path / "Contents/MacOS/MySkills"

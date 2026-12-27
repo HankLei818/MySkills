@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Assemble and locally sign the native executable. No installation, download or publishing.
+# Build the app bundle. Pass --dmg to also create a drag-to-install disk image.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -14,6 +14,7 @@ fail() {
     printf 'MySkills: %s\n' "$1" >&2
     exit 1
 }
+[[ $# == 0 || ( $# == 1 && "$1" == "--dmg" ) ]] || fail "Usage: bash scripts/package-macos.sh [--dmg]"
 [[ "$(uname -s)" == "Darwin" ]] || fail "请在 macOS 上打包"
 [[ -f "$binary" && -x "$binary" ]] || fail "未找到原生程序，请先运行 cargo build --release --locked"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "无法读取应用版本"
@@ -84,11 +85,30 @@ PLIST
 /usr/bin/plutil -lint "$app/Contents/Info.plist"
 /usr/bin/codesign --force --sign - --timestamp=none "$app"
 verify_own_bundle "$app"
+if [[ "${1:-}" == "--dmg" ]]; then
+    image="$dist/MySkills-macOS.dmg"
+    [[ ! -L "$image" && ( ! -e "$image" || -f "$image" ) ]] || fail "Invalid disk image destination"
+    # Build from an isolated folder. dist may also contain unrelated files.
+    mkdir "$stage/volume"
+    /usr/bin/ditto --norsrc --noextattr --noacl "$app" "$stage/volume/MySkills.app"
+    ln -s /Applications "$stage/volume/Applications"
+    if [[ -f "$icon" ]]; then
+        install -m 644 "$icon" "$stage/volume/.VolumeIcon.icns"
+        xcrun SetFile -a C "$stage/volume"
+    fi
+    hdiutil create -quiet -fs HFS+ -volname MySkills -format UDZO -nospotlight \
+        -srcfolder "$stage/volume" "$stage/MySkills-macOS.dmg"
+    hdiutil verify -quiet "$stage/MySkills-macOS.dmg"
+fi
 if [[ -e "$bundle" || -L "$bundle" ]]; then
     verify_own_bundle "$bundle"
     mv "$bundle" "$stage/previous.app"
 fi
 mv "$app" "$bundle"
+if [[ "${1:-}" == "--dmg" ]]; then
+    mv "$stage/MySkills-macOS.dmg" "$image"
+    printf 'Created %s\n' "$image"
+fi
 if [[ -d "$stage/previous.app" ]]; then
     rm -rf "$stage/previous.app"
 fi

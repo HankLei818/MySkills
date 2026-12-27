@@ -24,7 +24,7 @@ jobs:
         include:
           - os: macos-26
             artifact: MySkills-macOS
-            path: dist/MySkills-macOS.zip
+            path: dist/MySkills-macOS.dmg
           - os: windows-2025
             artifact: MySkills-Windows-x64
             path: dist/MySkills-Windows-x64.exe
@@ -63,14 +63,16 @@ jobs:
           cargo +stable test --release --locked --no-fail-fast
       - name: Build desktop executable
         run: cargo +stable build --release --locked
-      - name: Package ad hoc signed macOS application
+      - name: Build and verify the macOS disk image
         if: runner.os == 'macOS'
         run: |
           test "$(uname -m)" = arm64
-          bash scripts/package-macos.sh
-          ditto -c -k --norsrc --noextattr --keepParent dist/MySkills.app dist/MySkills-macOS.zip
+          bash scripts/package-macos.sh --dmg
           app_dir="$(mktemp -d)"
-          ditto -x -k dist/MySkills-macOS.zip "$app_dir"
+          hdiutil attach -readonly -nobrowse -mountpoint "$app_dir" dist/MySkills-macOS.dmg
+          trap 'hdiutil detach "$app_dir"' EXIT
+          test "$(readlink "$app_dir/Applications")" = /Applications
+          diff -qr dist/MySkills.app "$app_dir/MySkills.app"
           codesign --verify --strict --deep "$app_dir/MySkills.app"
           python3 scripts/demo.py --check --binary "$app_dir/MySkills.app"
       - name: Verify Windows executable
