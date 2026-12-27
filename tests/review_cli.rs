@@ -60,6 +60,15 @@ fn an_empty_workspace_can_check_relative_paths_and_streams_with_the_same_result(
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
         fs::write(dir.path().join(input), &raw).unwrap();
         let from_file = summary(run(dir.path(), &["--check-report", input], &[]), code);
+        let expected = share::inspect(&raw).markdown();
+        for rendered in [
+            run(dir.path(), &["--check-report", input, "--markdown"], &[]),
+            run(dir.path(), &["--check-report", "-", "--markdown"], &raw),
+        ] {
+            assert_eq!(rendered.status.code(), Some(code));
+            assert_eq!(rendered.stdout, expected.as_bytes());
+            assert!(!expected.contains("CONFIDENTIAL"));
+        }
         assert_eq!(from_file, streamed);
         assert_eq!(streamed, share::inspect(&raw).summary());
         assert_eq!(fs::read(dir.path().join(input)).unwrap(), raw);
@@ -87,6 +96,29 @@ fn malformed_invocations_never_start_scans_or_fall_back_to_other_commands() {
             v["issues"][0]["code"],
             if i == 1 { "unreadable" } else { "usage" }
         );
+    }
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn markdown_is_an_output_choice_for_a_single_offline_check_only() {
+    let dir = tempfile::tempdir().unwrap();
+    for args in [
+        &["--markdown"][..],
+        &["--check-report", "-", "--markdown", "--markdown"],
+        &[
+            "--home",
+            "CONFIDENTIAL",
+            "--check-report",
+            "-",
+            "--markdown",
+        ],
+    ] {
+        let out = run(dir.path(), args, &[]);
+        assert_eq!(out.status.code(), Some(3));
+        let note = String::from_utf8(out.stdout).unwrap();
+        assert!(note.starts_with("## MySkills review") && note.contains("usage"));
+        assert!(!note.contains("CONFIDENTIAL"));
     }
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
 }

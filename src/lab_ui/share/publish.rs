@@ -11,6 +11,7 @@ mod tests;
 enum Kind {
     Summary,
     Package,
+    Markdown,
 }
 
 struct Preview {
@@ -64,6 +65,11 @@ impl Preview {
         let (title, copy, filename) = match self.kind {
             Kind::Summary => (tr("公开摘要"), tr("复制公开摘要"), "myskills-summary.json"),
             Kind::Package => (tr("用例包"), tr("复制用例包"), "myskills-cases.json"),
+            Kind::Markdown => (
+                tr("Markdown 摘要"),
+                tr("复制 Markdown"),
+                "myskills-review.md",
+            ),
         };
         let mut close = false;
         ui.horizontal_wrapped(|ui| {
@@ -81,7 +87,9 @@ impl Preview {
         caption(
             ui,
             match self.kind {
-                Kind::Summary => tr("仅含编号和统计，不含题面、批注、路径和回答。"),
+                Kind::Summary | Kind::Markdown => {
+                    tr("仅含编号和统计，不含题面、批注、路径和回答。")
+                }
                 Kind::Package => tr("未勾选的题只保留编号和结果。请核对下方完整内容。"),
             },
         );
@@ -128,7 +136,18 @@ impl Preview {
             if secondary(ui, tr("另存为文件"))
                 && let Some(path) = rfd::FileDialog::new()
                     .set_file_name(filename)
-                    .add_filter("JSON", &["json"])
+                    .add_filter(
+                        if self.kind == Kind::Markdown {
+                            "Markdown"
+                        } else {
+                            "JSON"
+                        },
+                        &[if self.kind == Kind::Markdown {
+                            "md"
+                        } else {
+                            "json"
+                        }],
+                    )
                     .save_file()
             {
                 self.save_at(&path);
@@ -148,6 +167,8 @@ impl Preview {
 pub(super) struct Draft {
     counts: Option<format::Counts>,
     package: Option<format::Review>,
+    index: Option<format::Review>,
+    focus: Option<u16>,
     // Bound to both the displayed number and the exact strings reviewed.
     // Never persist this selection or apply it to another export.
     approved: BTreeMap<u16, format::Body>,
@@ -166,8 +187,26 @@ impl Draft {
         match kind {
             Kind::Summary => draft.preview = Some(Preview::json(kind, &review.summary())?),
             Kind::Package => draft.package = Some(review),
+            Kind::Markdown => return Ok(Self::markdown(review)),
         }
         Ok(draft)
+    }
+    pub(super) fn markdown(mut review: format::Review) -> Self {
+        // Keep only safe numeric coordinates. Never attach user-supplied
+        // strings, file links or tooltips to the Markdown preview.
+        for case in &mut review.cases {
+            case.body = None;
+        }
+        let raw = review.markdown();
+        Self {
+            counts: Some(review.counts),
+            preview: Some(Preview::new(Kind::Markdown, raw)),
+            index: Some(review),
+            ..Default::default()
+        }
+    }
+    pub(super) fn take_focus(&mut self) -> Option<(u16, format::Review)> {
+        Some((self.focus.take()?, self.index.take()?))
     }
     fn validate_approvals(&mut self) {
         if self.approved.is_empty() {
@@ -215,6 +254,35 @@ impl Draft {
                 ui.set_width(ui.available_width());
                 if let Some(preview) = &mut self.preview {
                     close = preview.show(ui, self.counts);
+                    if let Some(review) = &self.index
+                        && !review.rows.is_empty()
+                    {
+                        use format::Status;
+                        rule(ui);
+                        caption(ui, tr("选择题号查看对应的两侧结果。"));
+                        for status in [
+                            Status::Regression,
+                            Status::Incomplete,
+                            Status::Invalid,
+                            Status::Improved,
+                            Status::Same,
+                        ] {
+                            let numbers = review.numbers(status);
+                            if numbers.is_empty() {
+                                continue;
+                            }
+                            ui.push_id(status.label(), |ui| {
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.label(heading(ui, tr(status.label()), 14.));
+                                    for n in numbers {
+                                        if link(ui, &format!("#{n}")) {
+                                            self.focus = Some(n);
+                                        }
+                                    }
+                                })
+                            });
+                        }
+                    }
                     if self.package.is_some() && link(ui, tr("返回选择")) {
                         if preview.exported {
                             self.approved.clear();
@@ -315,6 +383,9 @@ impl Offline {
             }
             if link(ui, tr("选择用例正文")) {
                 action = Some(Kind::Package);
+            }
+            if link(ui, tr("预览 Markdown")) {
+                action = Some(Kind::Markdown);
             }
         });
         let Some(kind) = action else { return Ok(false) };

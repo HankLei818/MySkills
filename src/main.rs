@@ -8,7 +8,10 @@ mod commands;
 mod ui;
 
 fn main() -> Result<()> {
-    if env::args_os().skip(1).any(|v| v == "--check-report") {
+    if env::args_os()
+        .skip(1)
+        .any(|v| v == "--check-report" || v == "--markdown")
+    {
         std::process::exit(commands::check_report(
             &env::args_os().skip(1).collect::<Vec<_>>(),
         ));

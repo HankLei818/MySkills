@@ -165,6 +165,8 @@ Open a report in **Experiments**.
 
 Review the preview, then copy it or save it as a new file. Cancelling before either action writes nothing. Closing the preview leaves earlier copies intact. Each new export starts with no text selected.
 
+For a code review, choose **Preview Markdown**. The first lines list cases that regressed, lack a comparable result or contain invalid records. Click a number in the preview to inspect both sides. Only the summary, result codes and case numbers go into the Markdown. Copy it or save a new `.md` file. Nothing is posted.
+
 ### Check a package in a terminal
 
 ```sh
@@ -172,7 +174,7 @@ Review the preview, then copy it or save it as a new file. Cancelling before eit
 ./target/release/myskills --check-report - < review.json
 ```
 
-Both commands print one JSON summary. Use a **case package** as input. A public summary lacks the original pairs needed to repeat the check. The checker runs without an account or a workspace. Run it separately from scan and maintenance commands.
+Both commands print one JSON summary. Append `--markdown` for an English Markdown report with the same exit code. Use a **case package** as input. A public summary lacks the original pairs needed to repeat the check. The checker runs without an account or a workspace. Run it separately from scan and maintenance commands.
 
 | Exit | Meaning |
 |---|---|
@@ -268,6 +270,7 @@ Run the executable inside the macOS bundle at `MySkills.app/Contents/MacOS/MySki
 | `--capabilities --skill <name>` | Inspect the installed copies and past calls. Find each local `skillId` under `entryLocations`. |
 | `--compare-packages <left-id> <right-id>` | Compare those two indexed copies. The JSON lists relative file names, sizes and permission changes. It omits file contents. |
 | `--check-report <path or ->` | [Check an offline case package](#check-a-package-in-a-terminal) and print a JSON summary. Use `-` for standard input. |
+| `--check-report <path or -> --markdown` | Print the summary and case results as Markdown. |
 | `--evaluate FILE.json` | Compare local recommendation rankings on an independent case set. |
 | `--diagnostics` | Read a limited diagnostic report. Review the file before sharing. |
 | `--snapshot NEW_DIR --data DIR` | Create a workspace snapshot at an unused destination. |

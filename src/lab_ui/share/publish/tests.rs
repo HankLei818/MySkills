@@ -227,3 +227,134 @@ fn large_json_pages_split_on_text_boundaries_and_keep_every_byte() {
     }
     assert_eq!(joined, raw);
 }
+
+#[test]
+fn markdown_and_clipboard_only_have_safe_numbers_and_clicking_one_filters_the_matching_pair() {
+    use super::super::tests::bounds;
+    use crate::i18n::{Locale, in_locale};
+    let mut screen = view(Kind::Markdown);
+    let review = format::inspect(format::sample().as_bytes());
+    let expected = review.markdown();
+    let counts = review.counts;
+    let draft = screen.lab.offline.draft.as_ref().unwrap();
+    assert!(
+        draft
+            .index
+            .as_ref()
+            .unwrap()
+            .cases
+            .iter()
+            .all(|c| c.body.is_none())
+    );
+    assert!(draft.package.is_none());
+    assert_eq!(draft.counts, Some(counts));
+    for locale in Locale::ALL {
+        in_locale(locale, || {
+            let output = screen.show();
+            assert!(has(&output, &msg!("缺少 {} 条单侧结果。", counts.missing)));
+            let affected = bounds(&output, "#2");
+            let missing = bounds(&output, "#3");
+            assert!(affected.bottom() < missing.top());
+            let hover = screen.frame(vec![Event::PointerMoved(affected.center())]);
+            for marker in [
+                "example.test",
+                "/Users/",
+                "NEVER-SHARE",
+                "shipping",
+                "49.99",
+            ] {
+                assert!(
+                    !has(&output, marker) && !has(&hover, marker) && !expected.contains(marker)
+                );
+            }
+            assert!(hover.platform_output.commands.is_empty());
+            let copied = screen.click(tr("复制 Markdown"));
+            assert_eq!(payload(&copied), Some(expected.as_str()));
+        });
+    }
+    screen.click("#2");
+    let result = screen.show();
+    let doc = screen.lab.offline.document.as_ref().unwrap();
+    assert_eq!(doc.focus, Some(2));
+    assert!(has(&result, "退步"));
+    assert!(!has(&result, "/Users/") && !has(&result, "NEVER-SHARE"));
+    assert!(!has(&result, "查看题面和验收规则"));
+}
+
+#[test]
+fn leaving_a_preview_keeps_the_offline_source_and_selecting_a_case_does_not_expand_its_body() {
+    let mut screen = Screen::new();
+    screen.click("体验三题示例");
+    screen.click("预览 Markdown");
+    screen.click("取消");
+    assert!(screen.lab.offline.document.as_ref().unwrap().example);
+    screen.click("预览 Markdown");
+    screen.click("#3");
+    let doc = screen.lab.offline.document.as_ref().unwrap();
+    assert_eq!(doc.focus, Some(3));
+    assert!(!doc.show_body);
+    let filtered = screen.show();
+    assert!(has(&filtered, "缺少该侧结果"));
+    assert!(!has(&filtered, "shipping"));
+    assert_eq!(fs::read_dir(screen.dir.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn entering_markdown_closes_open_private_text_even_when_returning_to_the_same_case() {
+    let mut screen = Screen::new();
+    screen.click(tr("体验三题示例"));
+    screen.click("#2");
+    screen.click(tr("查看题面和验收规则"));
+    assert!(has(&screen.show(), "49.99"));
+    let entering = screen.click(tr("预览 Markdown"));
+    assert!(!has(&entering, "49.99"));
+    assert!(!has(&screen.show(), "49.99"));
+    let copied = screen.click(tr("复制 Markdown"));
+    assert!(!payload(&copied).unwrap().contains("49.99"));
+    screen.click(tr("完成"));
+    let back = screen.show();
+    assert!(!has(&back, "49.99"));
+    assert!(has(&back, tr("查看题面和验收规则")));
+}
+
+#[test]
+fn an_invalid_input_produces_no_case_links_or_copied_source_text() {
+    let mut screen = Screen::new();
+    let invalid = format::inspect(br#"{"wrong":"[task](file:///PRIVATE-INPUT)"}"#);
+    assert_eq!(invalid.exit_code(), 3);
+    screen.lab.offline.draft = Some(Draft::markdown(invalid));
+    let output = screen.show();
+    assert!(!has(&output, tr("选择题号查看对应的两侧结果。")));
+    assert!(!has(&output, "PRIVATE-INPUT"));
+    let copied = screen.click(tr("复制 Markdown"));
+    let text = payload(&copied).unwrap();
+    assert!(!text.contains("PRIVATE-INPUT") && !text.contains("file:"));
+    screen.click(tr("完成"));
+    assert_eq!(fs::read_dir(screen.dir.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn saving_markdown_preserves_the_reviewed_bytes_and_rejects_mixed_formats() {
+    let mut screen = view(Kind::Markdown);
+    let wrong = screen.dir.path().join("review.json");
+    let target = screen.dir.path().join("review.md");
+    let original = format::inspect(format::sample().as_bytes()).markdown();
+    preview(&mut screen).save_at(&wrong);
+    assert!(!wrong.exists());
+    assert!(preview(&mut screen).error.is_some());
+    assert!(!preview(&mut screen).exported);
+    let copied = screen.click(tr("复制 Markdown"));
+    assert_eq!(payload(&copied), Some(original.as_str()));
+    preview(&mut screen).save_at(&target);
+    assert!(preview(&mut screen).error.is_none());
+    assert_eq!(fs::read(&target).unwrap(), original.as_bytes());
+    fs::write(&target, b"existing report").unwrap();
+    preview(&mut screen).save_at(&target);
+    assert!(preview(&mut screen).error.is_some());
+    assert_eq!(fs::read(&target).unwrap(), b"existing report");
+    let mut summary = view(Kind::Summary);
+    let wrong = summary.dir.path().join("summary.md");
+    preview(&mut summary).save_at(&wrong);
+    assert!(preview(&mut summary).error.is_some());
+    assert!(!wrong.exists());
+}

@@ -46,11 +46,13 @@ pub fn read_file(path: &Path) -> Result<Vec<u8>, Problem> {
 /// The caller must preview and approve the exact contents before saving.
 pub fn write_new(path: &Path, data: &[u8]) -> Result<()> {
     ensure!(data.len() <= MAX_BYTES, "报告不能超过 1 MiB。");
-    ensure!(
-        path.extension()
-            .is_some_and(|v| v.eq_ignore_ascii_case("json")),
-        "请保存为新的 JSON 文件。"
-    );
+    let extension = path.extension().unwrap_or_default();
+    let json = extension.eq_ignore_ascii_case("json")
+        && serde_json::from_slice::<serde_json::Value>(data).is_ok_and(|v| v.is_object());
+    let markdown = extension.eq_ignore_ascii_case("md")
+        && data.starts_with(b"## MySkills review\n")
+        && std::str::from_utf8(data).is_ok();
+    ensure!(json || markdown, "请为用例包和摘要选择匹配的文件扩展名。");
     crate::privacy::save_new(path, data)
         .map_err(|_| anyhow::anyhow!("未写入文件，请选择新的文件名和可写位置。"))
 }
@@ -58,6 +60,24 @@ pub fn write_new(path: &Path, data: &[u8]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn exports_never_mislabel_a_summary_as_an_importable_package() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let package = super::super::sample().as_bytes();
+        let markdown = super::super::inspect(package).markdown();
+        let md = dir.path().join("report.MD");
+        let json = dir.path().join("report.JSON");
+        assert!(write_new(&md, package).is_err());
+        assert!(write_new(&json, markdown.as_bytes()).is_err());
+        assert!(write_new(&json, b"{").is_err());
+        assert_eq!(fs::read_dir(dir.path())?.count(), 0);
+        write_new(&md, markdown.as_bytes())?;
+        write_new(&json, package)?;
+        assert_eq!(fs::read_to_string(md)?, markdown);
+        assert_eq!(fs::read(json)?, package);
+        Ok(())
+    }
+
     #[test]
     fn saving_a_copy_never_replaces_existing_files_or_mutates_a_snapshot() -> Result<()> {
         let dir = tempfile::tempdir()?;

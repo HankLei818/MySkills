@@ -90,7 +90,17 @@ impl Offline {
     pub(super) fn show(&mut self, ui: &mut Ui, can_return: bool) {
         if let Some(draft) = &mut self.draft {
             if draft.show(ui) {
-                *self = Self::default();
+                if self.document.is_some() {
+                    self.draft = None;
+                } else {
+                    *self = Self::default();
+                }
+            } else if let Some((number, review)) = draft.take_focus() {
+                let doc = self
+                    .document
+                    .get_or_insert_with(|| Document::new(review, false));
+                doc.focus(Some(number));
+                self.draft = None;
             }
             return;
         }
@@ -165,6 +175,11 @@ impl Offline {
                                 }
                             }
                         });
+                    }
+                    if link(ui, tr("预览 Markdown")) {
+                        doc.show_body = false;
+                        self.draft = Some(publish::Draft::markdown(doc.review.clone()));
+                        return;
                     }
                     doc.show(ui);
                 }

@@ -3,6 +3,7 @@
 use std::fmt;
 mod export;
 mod inspect;
+mod markdown;
 mod summary;
 pub use export::from_report;
 pub use inspect::inspect;

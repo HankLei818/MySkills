@@ -9,6 +9,10 @@ use std::path::Path;
 pub(super) fn check_report(args: &[std::ffi::OsString]) -> i32 {
     use myskills::share;
     use std::io::{self, Write};
+    let (args, markdown) = match args {
+        [rest @ .., option] if option == "--markdown" => (rest, true),
+        _ => (args, false),
+    };
     let bytes = match args {
         [flag, path] if flag == "--check-report" && path == "-" => {
             share::read_bounded(io::stdin().lock())
@@ -26,7 +30,11 @@ pub(super) fn check_report(args: &[std::ffi::OsString]) -> i32 {
         .map(|b| share::inspect(&b))
         .unwrap_or_else(share::Review::rejected);
     let mut out = io::stdout().lock();
-    let written = writeln!(out, "{}", review.summary());
+    let written = if markdown {
+        out.write_all(review.markdown().as_bytes())
+    } else {
+        writeln!(out, "{}", review.summary())
+    };
     if written.and_then(|_| out.flush()).is_err() {
         return 3;
     }
@@ -48,6 +56,10 @@ pub(super) fn help(code: &str) -> String {
             ("--scan", "扫描已保存的来源"),
             ("--evaluate <task.json>", "在本机对照推荐"),
             ("--check-report <path|->", "离线核对用例包，输出 JSON 摘要"),
+            (
+                "--check-report <path|-> --markdown",
+                "离线核对并输出 Markdown 摘要",
+            ),
             (
                 "--compare-packages <left-id> <right-id>",
                 "只读对比索引中的同名技能包",
