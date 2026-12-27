@@ -17,7 +17,7 @@ enum Step {
 pub(super) struct Privacy {
     step: Step,
     scope: Scope,
-    preview: Check<Preview>,
+    pub(super) preview: Check<Preview>,
     report: Check<Report>,
     commit: Check<Option<Result<Dataset>>>,
     error: Option<&'static str>,
@@ -205,10 +205,21 @@ impl App {
                     }
                 });
                 ui.add_space(8.);
+                // A centered popup would move its actions under the pointer
+                // when the background check replaces its one-line spinner.
+                let available = (ctx.screen_rect().height() - 210.).max(130.);
+                let body = match step {
+                    Step::Review if self.privacy.scope.sessions && self.privacy.scope.feedback => {
+                        336.
+                    }
+                    Step::Review => 256.,
+                    Step::Diagnostics => 520.,
+                    _ => available,
+                };
                 ScrollArea::vertical()
                     .id_salt(("privacy", step as u8))
-                    .max_height((ctx.screen_rect().height() - 210.).max(130.))
-                    .auto_shrink([false, true])
+                    .max_height(available.min(body))
+                    .auto_shrink([false, !matches!(step, Step::Review | Step::Diagnostics)])
                     .show(ui, |ui| {
                         match step {
                             Step::Choose => self.privacy.choose(ui, &mut click),
@@ -415,17 +426,18 @@ impl Privacy {
                     }
                 }
                 Step::Review => {
-                    if matches!(&self.preview, Check::Checked(Ok(p)) if p.has_changes())
-                        && ui
-                            .add(
-                                Button::new(
-                                    RichText::new(tr("确认清除所选")).size(14.).color(pal().bad),
-                                )
-                                .fill(pal().panel)
-                                .stroke(Stroke::new(1_f32, pal().bad))
-                                .min_size(vec2(105., 36.)),
+                    let ready = matches!(&self.preview, Check::Checked(Ok(p)) if p.has_changes());
+                    if ui
+                        .add_visible(
+                            ready,
+                            Button::new(
+                                RichText::new(tr("确认清除所选")).size(14.).color(pal().bad),
                             )
-                            .clicked()
+                            .fill(pal().panel)
+                            .stroke(Stroke::new(1_f32, pal().bad))
+                            .min_size(vec2(105., 36.)),
+                        )
+                        .clicked()
                     {
                         *click = Some(Click::Clear);
                     }
@@ -434,7 +446,14 @@ impl Privacy {
                     }
                 }
                 Step::Diagnostics => {
-                    if matches!(&self.report, Check::Checked(Ok(_))) && primary(ui, tr("导出 JSON"))
+                    if ui
+                        .scope(|ui| {
+                            if !matches!(&self.report, Check::Checked(Ok(_))) {
+                                ui.set_invisible();
+                            }
+                            primary(ui, tr("导出 JSON"))
+                        })
+                        .inner
                     {
                         *click = Some(Click::Export);
                     }

@@ -61,4 +61,4 @@ MySkills 把每轮对话里的技能记录放在你的提问和 Agent 的回答�
 
 如果遇到技能记录错位，请用虚构示例[反馈问题](https://github.com/HankLei818/MySkills/issues/new/choose)，写清应该出现在哪一轮、实际显示在哪一轮。请勿上传真实日志或密钥。
 
-[使用手册](docs/guide.zh-CN.md) · [从源码构建](docs/guide.zh-CN.md#从源码构建) · [贡献指南](CONTRIBUTING.md) · [路线图](docs/roadmap.md#中文路线图) · [版本记录](CHANGELOG.md#mac-版更新) · [MIT 许可](LICENSE) · [第三方声明](THIRD-PARTY.md)
+[使用手册](docs/guide.zh-CN.md) · [从源码构建](docs/guide.zh-CN.md#从源码构建) · [贡献指南](CONTRIBUTING.md) · [路线图](docs/roadmap.md#中文路线图) · [版本记录](CHANGELOG.md#mac-顶栏和隐私设置) · [MIT 许可](LICENSE) · [第三方声明](THIRD-PARTY.md)

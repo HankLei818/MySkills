@@ -5,10 +5,13 @@
 - The red, yellow and green window buttons now share a row with Back and Forward. We removed the duplicate title and MySkills logo.
 - The sidebar button sits in the top-right corner of the sidebar. When the sidebar is hidden, the button moves just to the left of **Back**.
 - To check your version, choose **MySkills → About MySkills** in the menu bar.
+- In privacy settings, the buttons stay in place when a clear-data preview or diagnostic report finishes loading.
 
-### Mac 版更新
+### Mac 顶栏和隐私设置
 
 Mac 版去掉了重复的窗口标题和 MySkills 标志。左上角的红、黄、绿三个按钮和导航按钮排在同一行。侧栏开关在侧栏右上角，收起后移到「后退」按钮左边。从菜单栏选「MySkills → 关于 MySkills」即可查看版本号。
+
+在隐私设置里，清除预览或诊断摘要加载完成时，底部按钮不再移位。
 
 ## [1.0.4](https://github.com/HankLei818/MySkills/releases/tag/v1.0.4) · Replay and desktop fixes
 

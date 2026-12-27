@@ -165,6 +165,47 @@ fn wait_for_close(h: &mut Harness) {
     }
     h.settle();
 }
+
+#[test]
+fn late_privacy_preview_keeps_cancel_and_confirm_at_their_painted_positions() -> Result<()> {
+    use dialogs::Check;
+    let mut h = settings(true)?;
+    for language in myskills::i18n::Locale::ALL {
+        h.app.shell.language = language;
+        h.settle();
+        h.app.open_privacy_sessions();
+        // Hold the real result until the loading layout is on screen.
+        let (tx, rx) = std::sync::mpsc::channel();
+        let Check::Checking(result) =
+            std::mem::replace(&mut h.app.privacy.preview, Check::Checking(rx))
+        else {
+            panic!("preview did not start");
+        };
+        let cancel = target(&mut h, tr("取消"));
+        let adjust = target(&mut h, tr("调整范围"));
+        let plan = result.recv_timeout(Duration::from_secs(4))??;
+        assert!(tx.send(Ok(plan)).is_ok());
+        let confirm = h
+            .draw(vec![])
+            .shapes
+            .into_iter()
+            .find_map(|s| match s.shape {
+                Shape::Text(t) if t.galley.text() == tr("确认清除所选") => {
+                    Some(t.pos + t.galley.size() * 0.5)
+                }
+                _ => None,
+            })
+            .expect("preview should show the confirmation button");
+        assert_eq!(confirm, target(&mut h, tr("确认清除所选")));
+        assert_eq!(adjust, target(&mut h, tr("调整范围")));
+        assert_eq!(cancel, target(&mut h, tr("取消")));
+        h.click(cancel);
+        assert!(!h.app.privacy_busy());
+        assert_eq!(h.app.db.load()?.sessions.len(), 1);
+    }
+    Ok(())
+}
+
 #[test]
 fn session_shortcut_previews_and_clears_transient_state_without_rescanning() -> Result<()> {
     let mut h = settings(true)?;
