@@ -1050,8 +1050,8 @@ impl App {
                     },
                 ) {
                     let tracked = self.tracking.deployment.take();
-                    self.task(tr("升级与回读"), move |db, _| {
-                        let op = manage::upgrade(&db, &plan)?;
+                    self.task(tr("升级与回读"), move |db, p| {
+                        let op = manage::upgrade_with_progress(&db, &plan, &p)?;
                         db.inventory()?;
                         if let Some(item) = tracked {
                             if let Err(e) =

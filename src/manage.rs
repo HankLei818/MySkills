@@ -28,7 +28,7 @@ pub use distribution::{
 pub use installation::{dismiss_install, install, pending_installs};
 pub(crate) use sandbox::scoped;
 pub use sandbox::{discard_sandbox, sandbox, sandboxes};
-pub use upgrade::{Upgrade, upgrade};
+pub use upgrade::{TrialImpact, Upgrade, trial_impact, upgrade, upgrade_with_progress};
 
 pub(crate) fn indexed_packages(store: &Store) -> Result<std::collections::HashMap<String, Value>> {
     let Value::Array(skills) = crate::store::meta(&store.db()?, "catalog", json!([]))? else {

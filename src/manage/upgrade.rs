@@ -1,15 +1,23 @@
 //! Replace only a previously installed, independent snapshot. Live directories are
 //! moved intact, so rollback restores their original identity and permissions.
 use super::*;
-use crate::recovery::ensure_independent;
+use crate::{
+    recovery::{begin_commit, ensure_independent},
+    store::Progress,
+};
 use anyhow::bail;
 use rusqlite::{Connection, OptionalExtension};
-use std::io::Write;
+use std::{io::Write, sync::atomic::Ordering};
+
+mod impact;
+pub use impact::{TrialImpact, trial_impact};
 
 #[derive(Clone)]
 pub struct Upgrade {
     pub(crate) prior: Value,
     pub(crate) candidate: Value,
+    target_identity: String,
+    operation: String,
 }
 
 impl Upgrade {
@@ -19,18 +27,19 @@ impl Upgrade {
         if loc["scope"] != "草稿" || loc["link"] == true || text(&draft["version"]).is_empty() {
             return None;
         }
-        let previous = skills.iter().find(|s| {
-            let l = &s["locations"][0];
-            s["slug"] == draft["slug"]
-                && s["version"] != draft["version"]
-                && !text(&s["version"]).is_empty()
-                && s["locations"].as_array().is_some_and(|ls| ls.len() == 1)
-                && l["scope"] == "个人"
-                && l["agent"] == agent
-                && l["link"] == false
-        })?;
+        let (previous, target) = impact::target(skills, draft, agent)?;
+        if previous["version"] == draft["version"]
+            || text(&previous["version"]).is_empty()
+            || previous["locations"].as_array()?.len() != 1
+            || target["link"] != false
+            || target["broken"] == true
+            || target["blocked"] == true
+        {
+            return None;
+        }
         let prior = ops.iter().find(|op| {
             op["undone"] == false
+                && op["historical"] != true
                 && matches!(
                     op["action"].as_str(),
                     Some("安装快照" | "升级快照" | "接管快照")
@@ -43,7 +52,18 @@ impl Upgrade {
         Some(Self {
             prior: prior.clone(),
             candidate: draft.clone(),
+            target_identity: text(&target["targetIdentity"]).into(),
+            operation: unique(),
         })
+    }
+
+    /// The path is reserved only after the last preflight and cancellation check.
+    pub fn rollback_path(&self, store: &Store) -> PathBuf {
+        store
+            .data
+            .join("upgrades")
+            .join(&self.operation)
+            .join("original")
     }
 }
 
@@ -77,6 +97,21 @@ pub(super) fn verify_dir(path: &Path, id: &str, version: &str) -> Result<()> {
     Ok(())
 }
 
+fn verify_instance(path: &Path, op: &Value) -> Result<()> {
+    // Earlier receipts have only identity. New receipts also carry the
+    // volume and file identifier on Windows, independent of creation time.
+    ensure!(
+        op["targetIdentity"].is_null() || op["targetIdentity"] == package_identity(path)?,
+        "文件或目录身份已变化，已停止。请重新扫描并核对差异"
+    );
+    Ok(())
+}
+
+fn verify_snapshot(path: &Path, op: &Value) -> Result<()> {
+    verify_instance(path, op)?;
+    verify_dir(path, text(&op["identity"]), text(&op["version"]))
+}
+
 fn validate_live(store: &Store, op: &Value) -> Result<PathBuf> {
     installation::allowed(store, text(&op["agent"]))?;
     let id = text(&op["op"]);
@@ -99,7 +134,7 @@ fn validate_live(store: &Store, op: &Value) -> Result<PathBuf> {
         "安装目录或上级位置已变化"
     );
     ensure_independent(store, &path)?;
-    verify_dir(&path, text(&op["identity"]), text(&op["version"]))?;
+    verify_snapshot(&path, op)?;
     if op["action"] == "接管快照" {
         adoption::validate_backup(store, op, &path)?;
     }
@@ -164,9 +199,10 @@ fn swap(
         );
         Ok(())
     };
-    let check_incoming = |p: &Path| verify_dir(p, text(&new["identity"]), text(&new["version"]));
+    let check_incoming = |p: &Path| verify_snapshot(p, new);
     check_incoming(incoming)?;
     check_parent()?;
+    verify_instance(live, old)?;
     ensure!(identity(live)? == text(&old["identity"]), "原目录已替换");
     reserve_move(live, backup)?;
     let mut moved = false;
@@ -180,7 +216,7 @@ fn swap(
         check_parent()?;
         reserve_move(incoming, live)?;
         moved = true;
-        verify_dir(backup, text(&old["identity"]), text(&old["version"]))?;
+        verify_snapshot(backup, old)?;
         check_incoming(live)?;
         complete()
     })();
@@ -205,9 +241,17 @@ fn swap(
 }
 
 pub fn upgrade(store: &Store, plan: &Upgrade) -> Result<Value> {
-    let _guard = writer(store)?;
+    upgrade_with_progress(store, plan, &Progress::default())
+}
+
+fn candidate_source(store: &Store, plan: &Upgrade) -> Result<PathBuf> {
     let s = &plan.candidate;
-    let old = &plan.prior;
+    let loc = &s["locations"][0];
+    ensure!(
+        store.setup_state()? != "restored"
+            && crate::access::enabled(&store.config()?, "skills|草稿"),
+        "来源已停用，保留原位置"
+    );
     let source = source(s)?;
     let drafts = store.data.join("drafts");
     let batch = source.parent().context("草稿位置无效")?;
@@ -216,32 +260,81 @@ pub fn upgrade(store: &Store, plan: &Upgrade) -> Result<Value> {
             && !linked(batch)?
             && batch.parent() == Some(&drafts)
             && source.file_name() == Some(std::ffi::OsStr::new(text(&s["slug"])))
-            && s["slug"] == old["slug"],
+            && s["slug"] == plan.prior["slug"]
+            && loc["scope"] == "草稿"
+            && loc["link"] == false
+            && loc["path"] == loc["target"],
         "请选择工作台中的同名独立草稿"
     );
-    let path = validate_live(store, old)?;
-    let id = unique();
-    let dir = snapshots(store, &id)?;
-    let stage = tempfile::tempdir_in(dir.parent().context("缺少快照目录")?)?;
+    ensure!(
+        !text(&loc["targetIdentity"]).is_empty() && !plan.target_identity.is_empty(),
+        "缺少目录身份，请重新扫描后再预览"
+    );
+    verify_instance(&source, loc)?;
+    Ok(source)
+}
+
+pub fn upgrade_with_progress(store: &Store, plan: &Upgrade, p: &Progress) -> Result<Value> {
+    p.total.store(3, Ordering::Release);
+    ensure!(p.running(), "操作已取消");
+    let _guard = writer(store)?;
+    let s = &plan.candidate;
+    let old = &plan.prior;
+    let source = candidate_source(store, plan)?;
+    installation::allowed(store, text(&old["agent"]))?;
+    // Nothing in upgrades/ is created until consent can no longer be cancelled.
+    let stage = tempfile::tempdir_in(&store.data)?;
     let candidate = stage.path().join("candidate");
     copy_verified(&source, &candidate, text(&s["version"]))?;
+    p.done.store(1, Ordering::Release);
+    let path = loop {
+        ensure!(p.running(), "操作已取消");
+        let path = validate_live(store, old)?;
+        ensure!(
+            package_identity(&path)? == plan.target_identity,
+            "文件或目录身份已变化，已停止。请重新扫描并核对差异"
+        );
+        if !p.paused.load(Ordering::Acquire) {
+            break path;
+        }
+    };
+    p.done.store(2, Ordering::Release);
+    let id = &plan.operation;
     let op = json!({"op":id,"action":"升级快照","id":s["id"],"slug":s["slug"],"agent":old["agent"],
         "previous":old["op"],"previousVersion":old["version"],"previousIdentity":old["identity"],
+        "previousTargetIdentity":plan.target_identity,"targetIdentity":package_identity(&candidate)?,
         "version":s["version"],"identity":identity(&candidate)?,"path":path,"parentIdentity":identity(path.parent().context("未找到目标父目录")?)?,"undone":false,"time":now()});
     // A durable receipt next to both directories identifies them after a process crash.
     let mut receipt = fs::File::create_new(stage.path().join("receipt.json"))?;
     receipt.write_all(&serde_json::to_vec(&op)?)?;
     receipt.sync_all()?;
     drop(receipt);
+    let paused = p.paused.load(Ordering::Acquire);
+    ensure!(begin_commit(p), "操作已取消");
+    // A pause during the last fsync must not revive an obsolete preview.
+    installation::allowed(store, text(&old["agent"]))?;
+    ensure!(
+        (!paused || validate_live(store, old)? == path)
+            && candidate_source(store, plan)? == source
+            && fingerprint(&source) == s["version"]
+            && package_identity(&path)? == plan.target_identity,
+        "文件或目录身份已变化，已停止。请重新扫描并核对差异"
+    );
+    let dir = snapshots(store, id)?;
     reserve_move(stage.path(), &dir)?;
+    // The old temporary name is now free for others to use.
+    let _ = stage.keep();
+    let mut prior = old.clone();
+    prior["targetIdentity"] = op["previousTargetIdentity"].clone();
     swap(
         &path,
         &dir.join("candidate"),
         &dir.join("original"),
-        old,
+        &prior,
         &op,
         || store.save_op(&op),
     )?;
+    p.done.store(3, Ordering::Release);
     Ok(op)
 }
 
@@ -249,7 +342,8 @@ pub(super) fn restore(store: &Store, op: &Value) -> Result<()> {
     let _guard = writer(store)?;
     let path = validate_live(store, op)?;
     let dir = snapshots(store, text(&op["op"]))?;
-    let old = json!({"identity":op["previousIdentity"],"version":op["previousVersion"]});
+    let old = json!({"identity":op["previousIdentity"],"version":op["previousVersion"],
+        "targetIdentity":op["previousTargetIdentity"]});
     let mut done = op.clone();
     done["undone"] = json!(true);
     done["time"] = json!(now());
@@ -327,7 +421,7 @@ fn inspect(store: &Store, db: &Connection, dir: &Path) -> Result<Option<Pending>
     if !found(&saved)? {
         return Ok(None);
     }
-    let prev = record(db, text(&op["previous"]))?.context("未找到原版本安装记录")?;
+    let mut prev = record(db, text(&op["previous"]))?.context("未找到原版本安装记录")?;
     ensure!(
         prev["undone"] == false
             && matches!(
@@ -353,13 +447,17 @@ fn inspect(store: &Store, db: &Connection, dir: &Path) -> Result<Option<Pending>
         installed != found(&spare)?,
         "原位置被占用或快照不完整，已隔离"
     );
+    if !op["previousTargetIdentity"].is_null() {
+        ensure!(
+            prev["targetIdentity"].is_null()
+                || prev["targetIdentity"] == op["previousTargetIdentity"],
+            "旧版安装回执不一致"
+        );
+        prev["targetIdentity"] = op["previousTargetIdentity"].clone();
+    }
     let (prior, opposite) = if rollback { (&op, &prev) } else { (&prev, &op) };
-    verify_dir(&saved, text(&prior["identity"]), text(&prior["version"]))?;
-    verify_dir(
-        if installed { &live } else { &spare },
-        text(&opposite["identity"]),
-        text(&opposite["version"]),
-    )?;
+    verify_snapshot(&saved, prior)?;
+    verify_snapshot(if installed { &live } else { &spare }, opposite)?;
     let item = json!({"op":id,"slug":op["slug"],"agent":op["agent"],"path":live,"recoverable":true,
         "action":if rollback{"回滚中断"}else{"升级中断"},
         "reason":if installed{"版本已切换但回执未提交。可恢复切换前的版本。"}else{"安装位置暂空。可将已核验的原版本放回。"},
@@ -435,11 +533,7 @@ pub fn recover_interrupted(store: &Store, item: &Value) -> Result<()> {
         )
     } else {
         reserve_move(&p.saved, &p.live)?;
-        verify_dir(
-            &p.live,
-            text(&p.prior["identity"]),
-            text(&p.prior["version"]),
-        )
+        verify_snapshot(&p.live, &p.prior)
     }
 }
 
@@ -466,6 +560,179 @@ mod tests {
         let plan =
             Upgrade::preview(&skills, std::slice::from_ref(&installed), draft, "Codex").unwrap();
         Ok((dir, store, installed, plan))
+    }
+
+    #[test]
+    fn cancellation_during_preflight_discards_the_prepared_copy_and_receipt() -> Result<()> {
+        use std::time::{Duration, Instant};
+        let (_tmp, store, installed, plan) = trial()?;
+        let dirs = || {
+            entries(&store.data)
+                .into_iter()
+                .filter(|p| p.is_dir())
+                .collect::<std::collections::BTreeSet<_>>()
+        };
+        let before = dirs();
+        let p = Progress::default();
+        p.stop.store(true, Ordering::Release);
+        assert!(upgrade_with_progress(&store, &plan, &p).is_err());
+        assert_eq!(p.done.load(Ordering::Acquire), 0);
+        assert_eq!(dirs(), before);
+        p.stop.store(false, Ordering::Release);
+        // Delay the reference check until the disposable copy is complete.
+        let gate = store.db()?;
+        gate.execute_batch("BEGIN IMMEDIATE")?;
+        std::thread::scope(|scope| -> Result<()> {
+            let job = scope.spawn(|| upgrade_with_progress(&store, &plan, &p));
+            let deadline = Instant::now() + Duration::from_secs(4);
+            while p.done.load(Ordering::Acquire) == 0
+                && !job.is_finished()
+                && Instant::now() < deadline
+            {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            let copied = p.done.load(Ordering::Acquire);
+            p.stop.store(true, Ordering::Release);
+            gate.execute_batch("ROLLBACK")?;
+            let error = job.join().unwrap().unwrap_err();
+            assert_eq!(copied, 1);
+            assert!(error.to_string().contains("操作已取消"), "{error}");
+            Ok(())
+        })?;
+        assert!(!p.committing.load(Ordering::Acquire));
+        assert_eq!(dirs(), before);
+        assert!(!plan.rollback_path(&store).exists());
+        assert_eq!(
+            fingerprint(Path::new(text(&installed["path"]))),
+            installed["version"]
+        );
+        assert_eq!(store.load()?.changes.len(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn revoked_draft_or_installation_cannot_use_an_open_preview() -> Result<()> {
+        let (_tmp, store, installed, plan) = trial()?;
+        let live = Path::new(text(&installed["path"]));
+        let mut config = store.config()?;
+        for scope in ["草稿", "Codex"] {
+            config["noDirs"] = json!([scope]);
+            store.finish_setup(&config, false)?;
+            let error = upgrade(&store, &plan).unwrap_err();
+            assert!(error.to_string().contains("停用"), "{error}");
+            assert!(!plan.rollback_path(&store).exists());
+            assert_eq!(fingerprint(live), installed["version"]);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_legacy_upgrade_still_rolls_back_using_its_original_identity() -> Result<()> {
+        let (_tmp, store, installed, plan) = trial()?;
+        let mut receipt = upgrade(&store, &plan)?;
+        for field in ["targetIdentity", "previousTargetIdentity"] {
+            receipt.as_object_mut().unwrap().remove(field).unwrap();
+        }
+        store.save_op(&receipt)?;
+        let dir = snapshots(&store, text(&receipt["op"]))?;
+        fs::write(dir.join("receipt.json"), receipt.to_string())?;
+        assert!(interrupted(&store)?.is_empty());
+        undo(&store, &receipt)?;
+        let live = Path::new(text(&installed["path"]));
+        assert_eq!(identity(live)?, installed["identity"]);
+        assert_eq!(fingerprint(live), installed["version"]);
+        Ok(())
+    }
+
+    #[test]
+    fn replacing_either_directory_with_equal_bytes_expires_the_plan() -> Result<()> {
+        for draft in [true, false] {
+            let (_tmp, store, installed, plan) = trial()?;
+            let live = Path::new(text(&installed["path"]));
+            let original = store.load()?;
+            let before = trial_impact(&original.skills, &plan.candidate, "Codex").unwrap();
+            let folder = if draft {
+                source(&plan.candidate)?
+            } else {
+                live.into()
+            };
+            let backup = store.home.join("previous");
+            fs::rename(&folder, &backup)?;
+            copy_verified(&backup, &folder, &fingerprint(&backup))?;
+            assert_ne!(package_identity(&backup)?, package_identity(&folder)?);
+            assert!(upgrade(&store, &plan).is_err());
+            assert_eq!(fingerprint(&folder), fingerprint(&backup));
+            assert_eq!(fingerprint(live), installed["version"]);
+            assert!(!plan.rollback_path(&store).exists());
+            let refreshed = store.inventory()?;
+            let candidate = refreshed
+                .iter()
+                .find(|s| s["id"] == plan.candidate["id"])
+                .unwrap();
+            let after = trial_impact(&refreshed, candidate, "Codex").unwrap();
+            assert_ne!(before.key, after.key);
+        }
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn sharing_is_by_physical_directory_and_rollback_uses_the_previewed_path() -> Result<()> {
+        let (_tmp, store, installed, initial) = trial()?;
+        let live = Path::new(text(&installed["path"]));
+        let other = store.home.join(".claude/skills/test");
+        fs::create_dir_all(other.parent().unwrap())?;
+        std::os::unix::fs::symlink(live, &other)?;
+        let shared = store.inventory()?;
+        let impact = trial_impact(&shared, &initial.candidate, "Codex").unwrap();
+        assert!(impact.shared);
+        assert_eq!(impact.agents, ["Claude Code", "Codex"]);
+        assert_eq!(impact.target, live);
+        assert!(
+            Upgrade::preview(
+                &shared,
+                std::slice::from_ref(&installed),
+                &initial.candidate,
+                "Codex"
+            )
+            .is_none()
+        );
+        assert!(upgrade(&store, &initial).is_err());
+        fs::remove_file(&other)?;
+        copy_verified(live, &other, text(&installed["version"]))?;
+        let untouched = package_identity(&other)?;
+        let independent = store.inventory()?;
+        let selected = trial_impact(&independent, &initial.candidate, "Codex").unwrap();
+        assert!(!selected.shared);
+        assert_eq!(selected.agents, ["Codex"]);
+        assert_ne!(selected.key, impact.key);
+        let plan = Upgrade::preview(
+            &independent,
+            std::slice::from_ref(&installed),
+            &initial.candidate,
+            "Codex",
+        )
+        .unwrap();
+        let backup = plan.rollback_path(&store);
+        assert_eq!(plan.clone().rollback_path(&store), backup);
+        assert!(!backup.exists());
+        let receipt = upgrade(&store, &plan)?;
+        assert_eq!(
+            backup,
+            store
+                .data
+                .join("upgrades")
+                .join(text(&receipt["op"]))
+                .join("original")
+        );
+        assert_eq!(fingerprint(&backup), installed["version"]);
+        assert_eq!(fingerprint(live), initial.candidate["version"]);
+        assert_eq!(package_identity(&other)?, untouched);
+        assert_eq!(fingerprint(&other), installed["version"]);
+        undo(&store, &receipt)?;
+        assert_eq!(fingerprint(live), installed["version"]);
+        assert_eq!(package_identity(&other)?, untouched);
+        Ok(())
     }
 
     // Reproduce process exit before the receipt commit, after either rename.

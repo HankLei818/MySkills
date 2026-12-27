@@ -6,6 +6,8 @@ use crate::{
 };
 use std::{collections::HashSet, sync::mpsc, time::Duration};
 
+mod impact;
+
 /// An experiment may only vouch for its own target and version pair.
 /// Review the whole agent's batch even if a chart filter hides regressions.
 pub struct TrialRequest {
@@ -92,6 +94,7 @@ impl TrialRequest {
 pub struct TrialUi {
     binding: Option<TrialRequest>,
     key: String,
+    upgrade: Option<Upgrade>,
     checked: bool,
     error: String,
     checking: Option<mpsc::Receiver<Result<V>>>,
@@ -174,16 +177,12 @@ impl TrialUi {
             return;
         };
         let loc = &actual["locations"][0];
-        let key = format!(
-            "adopt:{agent}:{}:{}:{}:{}",
-            actual["id"], actual["version"], draft["id"], draft["version"]
-        );
-        if key != self.key {
-            *self = Self {
-                binding: self.binding.take(),
-                key,
-                ..Default::default()
-            };
+        if text(&loc["targetIdentity"]).is_empty()
+            || text(&draft["locations"][0]["targetIdentity"]).is_empty()
+        {
+            ui.colored_label(pal().warn, tr("缺少目录身份，请重新扫描后再预览"));
+            self.checked = false;
+            return;
         }
         let prior = json!({"agent":agent,"slug":actual["slug"],"version":actual["version"]});
         if let Some(reason) = self
@@ -206,7 +205,6 @@ impl TrialUi {
             return;
         }
         ui.label(heading(ui, tr("先核对现有副本"), 16.));
-        caption(ui, text(&loc["path"]));
         caption(
             ui,
             tr("接管只备份并登记当前版本。原包留在原处，确认升级时才会切换。"),
@@ -301,51 +299,52 @@ impl TrialUi {
         } else {
             None
         };
-        let Some(plan) =
-            draft.and_then(|s| Upgrade::preview(&data.skills, &data.changes, s, agent))
-        else {
-            if let (Some(binding), Some(draft)) = (&self.binding, draft)
-                && binding.blocked.is_none()
-                && draft["locations"][0]["scope"] == "草稿"
+        let Some(draft) = draft.filter(|d| d["locations"][0]["scope"] == "草稿") else {
+            self.clear_preview();
+            if self.binding.as_ref().is_some_and(|b| b.blocked.is_none()) {
+                ui.colored_label(pal().warn, tr("找不到已验证的原草稿，请重新核对来源。"));
+            }
+            return None;
+        };
+        let Some(impact) = manage::trial_impact(&data.skills, draft, agent) else {
+            self.clear_preview();
+            if self.binding.as_ref().is_some_and(|b| b.blocked.is_none()) {
+                ui.colored_label(
+                    pal().warn,
+                    tr("未发现唯一的独立个人副本，不能接管共享、插件或链接位置。"),
+                );
+            }
+            return None;
+        };
+        self.prepare_preview(data, store, draft, agent, &impact);
+        if impact.shared {
+            impact::show(ui, store, &impact, None);
+            ui.colored_label(
+                pal().warn,
+                tr("目录被共用或通过链接访问。请先为此 Agent 建立独立副本，再试用。"),
+            );
+            return None;
+        }
+        let Some(plan) = &self.upgrade else {
+            if self.binding.as_ref().is_some_and(|b| b.blocked.is_none())
                 && draft["locations"][0]["link"] == false
             {
+                impact::show(ui, store, &impact, None);
                 let ready = render(ui, None);
                 self.adoption_ui(ui, store, data, draft, agent, ready);
             } else {
-                *self = Self {
-                    binding: self.binding.take(),
-                    ..Default::default()
-                };
-                if self.binding.as_ref().is_some_and(|b| b.blocked.is_none()) {
-                    ui.colored_label(pal().warn, tr("找不到已验证的原草稿，请重新核对来源。"));
-                }
+                self.clear_preview();
             }
             return None;
         };
         let (old, new) = (&plan.prior, &plan.candidate);
-        let key = format!(
-            "{}:{}:{}:{}:{}",
-            agent, old["op"], old["version"], new["id"], new["version"]
-        );
-        if self.key != key {
-            *self = Self {
-                binding: self.binding.take(),
-                key,
-                ..Default::default()
-            };
-        }
-        let path = Path::new(text(&old["path"]));
         ui.add_space(6.);
         ui.label(heading(
             ui,
             msg!("升级 {} 的受管副本", text(&old["slug"])),
             16.,
         ));
-        let label = path
-            .strip_prefix(&store.home)
-            .map(|p| format!("~/{}", p.display()))
-            .unwrap_or_else(|_| path.display().to_string());
-        caption(ui, label);
+        impact::show(ui, store, &impact, Some(plan));
         egui::Frame::new()
             .fill(pal().soft)
             .inner_margin(12)
@@ -366,7 +365,17 @@ impl TrialUi {
             .skills
             .iter()
             .find(|s| s["locations"][0]["path"] == old["path"])?;
+        if text(&original["locations"][0]["targetIdentity"]).is_empty()
+            || text(&new["locations"][0]["targetIdentity"]).is_empty()
+        {
+            ui.colored_label(pal().warn, tr("缺少目录身份，请重新扫描后再预览"));
+            self.checked = false;
+            return None;
+        }
         let ready = render(ui, Some((original, new)));
+        if !ready {
+            self.checked = false;
+        }
         if !self.error.is_empty() {
             ui.colored_label(pal().bad, tr(&self.error));
         }
@@ -390,16 +399,24 @@ impl TrialUi {
             self.checked = false;
             return None;
         }
-        ui.checkbox(
-            &mut self.checked,
-            tr("已核对草稿来源与改动，同意替换此端副本"),
+        ui.add_enabled(
+            ready && self.error.is_empty(),
+            egui::Checkbox::new(
+                &mut self.checked,
+                tr("已核对草稿来源与改动，同意替换此端副本"),
+            ),
         );
         let confirmed = ui
             .add_enabled_ui(self.checked && ready && self.error.is_empty(), |ui| {
                 primary(ui, tr("保存旧版并升级"))
             })
             .inner;
-        confirmed.then_some(plan)
+        if confirmed {
+            self.checked = false;
+            self.upgrade.take()
+        } else {
+            None
+        }
     }
 }
 

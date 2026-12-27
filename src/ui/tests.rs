@@ -1468,6 +1468,8 @@ fn deployment_whole_package_diff_is_shared_by_skill_detail_and_upgrade() -> Resu
     h.app.install_dialog();
     h.click_text("比较整包差异");
     h.wait_visible_label("修改  ·  文本    SKILL.md");
+    h.wait_visible_label("新增  ·  文本    变更.txt");
+    h.wait_visible_label("收起整包差异");
     assert_eq!(
         catalog::fingerprint(&PathBuf::from(text(&op["path"]))),
         original["version"]

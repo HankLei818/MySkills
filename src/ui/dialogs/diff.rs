@@ -6,11 +6,13 @@ use myskills::i18n::{msg, tr};
 pub(super) struct Comparison {
     key: String,
     expanded: bool,
+    reveal: bool,
     result: Check<PackageDiff>,
 }
 
 impl Comparison {
     pub(super) fn inline(&mut self, ui: &mut Ui, db: &Store, before: &V, after: &V) -> bool {
+        let start = ui.next_widget_position();
         if link(
             ui,
             if self.expanded {
@@ -20,9 +22,21 @@ impl Comparison {
             },
         ) {
             self.expanded = !self.expanded;
+            self.reveal = self.expanded;
         }
         if self.expanded {
+            if self.reveal && matches!(self.result, Check::Checked(_)) {
+                // Only the completed result creates enough scroll range in short dialogs.
+                ui.scroll_to_rect(
+                    Rect::from_min_size(start, Vec2::splat(1.)),
+                    Some(Align::Min),
+                );
+                self.reveal = false;
+            }
             self.show(ui, db, before, after);
+            if self.reveal && matches!(self.result, Check::Checked(_)) {
+                ui.ctx().request_repaint();
+            }
         } else if matches!(self.result, Check::Checking(_)) {
             self.result.poll(ui.ctx());
         }

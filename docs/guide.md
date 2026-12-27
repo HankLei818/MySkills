@@ -138,6 +138,8 @@ Open **Rechecks** and select **Recheck location**. MySkills verifies that one pa
 
 In **Improvement tracking**, select the reports and the agent you plan to try. A gain on one task can hide a loss on another. Open **View evidence** on a blocked pair to compare both results with the frozen task and criteria. A missing or canceled result needs another run. If the client doesn’t report the model name, you can verify the chosen configuration only.
 
+To try the draft on one agent, check the affected agents, the install path and the rollback location. If two agents share a folder, give the trial agent an independent copy first. If a file changes after preview, scan again and review the new differences. After an interruption, check **Changes & rollback** before you retry.
+
 Before sending, check the total and set the **Batch limit**. Two cases on one agent, two versions and two repeats take eight requests. A limit of three leaves five for later. Cancel before sending to use none. If you stop a running batch, check each receipt before continuing. A request that already left your machine may count against your quota.
 
 Check **Compare agents** before you run a plan. Codex and Pi support text trials with tools disabled. FreeHand runs its usual workflow with its own tools and instructions. For a test that requires scripts or tool calls, review the exported JSON plan, run it in an isolated environment, then import the results.

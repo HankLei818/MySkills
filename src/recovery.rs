@@ -102,7 +102,7 @@ pub struct Batch {
 
 // A batch can be cancelled until its first write. Thereafter finish the
 // batch and return every receipt, including when a late stop is requested.
-fn begin_commit(p: &Progress) -> bool {
+pub(crate) fn begin_commit(p: &Progress) -> bool {
     if p.committing.load(Ordering::Acquire) {
         return true;
     }
