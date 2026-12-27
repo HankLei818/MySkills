@@ -184,8 +184,19 @@ fn clear_sessions(db: &Connection) -> Result<()> {
     let mut status = metadata(db, "last")?;
     if let Some(values) = status.as_object_mut() {
         for key in [
-            "retained", "coverage", "failures", "gaps", "paused", "total", "done", "cached",
+            "retained",
+            "coverage",
+            "failures",
+            "gaps",
+            "gapReason",
+            "scanDays",
+            "paused",
+            "total",
+            "done",
+            "cached",
             "bytes",
+            "verificationBytes",
+            "logScanMs",
         ] {
             values.remove(key);
         }

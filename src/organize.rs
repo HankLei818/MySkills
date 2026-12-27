@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub mod diff;
 mod filters;
 mod governance;
+pub mod idle;
 mod related;
 pub use filters::STATUSES;
 pub(crate) use governance::restore_labels;

@@ -2,12 +2,17 @@
 use super::*;
 use myskills::i18n::{self, Locale, msg, tr};
 use myskills::{
-    organize::Change,
+    organize::{
+        Change,
+        idle::{self, Assessment, Decision},
+    },
     recovery::{self, Batch, Target},
-    store::now,
 };
 use std::sync::mpsc::TryRecvError;
 
+#[cfg(test)]
+use myskills::store::now;
+mod coverage;
 mod matrix;
 const NAMES: [&str; 4] = ["断链", "相同副本", "同名异版", "长期未见"];
 const HINTS: [&str; 5] = [
@@ -30,6 +35,8 @@ pub(super) struct CleanupUi {
     groups: [Vec<Group>; 4],
     days: i64,
     unknown: usize,
+    show_unknown: bool,
+    assessments: Vec<Assessment>,
     kept: HashSet<String>,
     selected: HashSet<String>,
     bin: Vec<V>,
@@ -46,6 +53,7 @@ struct Group {
     alternative: bool,
 }
 enum Overlay {
+    Coverage(usize),
     Preparing(Receiver<Vec<Target>>, Option<HashSet<PathBuf>>),
     Positions(Vec<Target>, HashSet<PathBuf>),
     Confirm {
@@ -68,6 +76,10 @@ impl CleanupUi {
 
     pub(super) fn invalidate(&mut self) {
         self.loaded = false;
+        self.assessments.clear();
+        if matches!(self.modal, Some(Overlay::Coverage(_))) {
+            self.modal = None;
+        }
         self.matrix.invalidate();
     }
 
@@ -191,91 +203,39 @@ impl CleanupUi {
             }
         }
 
-        // Old, distinctly identifiable personal installs only. Suppress results
-        // when logs cannot support the window, even if zero usage was observed.
+        self.assessments = idle::inspect(ds, self.days);
         self.unknown = 0;
-        let window = myskills::evidence::Window::new(ds, self.days);
-        let Some(start) = window.start else {
-            return;
-        };
-        let cutoff = chrono::TimeZone::from_local_datetime(
-            &chrono::Local,
-            &start.and_hms_opt(0, 0, 0).unwrap(),
-        )
-        .earliest()
-        .map_or(0, |t| t.timestamp());
-        let days = ds.config["days"].as_i64().unwrap_or(0);
-        let complete = (days == -1 || days >= self.days)
-            && ds.status["paused"] == false
-            && ds.status["finished"]
-                .as_i64()
-                .is_some_and(|n| n > now() - 86400);
-        let mut since = BTreeMap::<&str, i64>::new();
-        let mut last = BTreeMap::<&str, i64>::new();
-        let mut undated = HashSet::new();
-        for r in &ds.sessions {
-            let time = r["time"].as_f64().unwrap_or_default() as i64;
-            if time > 0 {
-                since
-                    .entry(text(&r["agent"]))
-                    .and_modify(|t| *t = (*t).min(time))
-                    .or_insert(time);
-            }
-            for event in list(&r["events"]) {
-                let slug = text(&event["skill"]);
-                if let Some(time) = event["time"].as_f64().filter(|n| *n > 0.) {
-                    last.entry(slug)
-                        .and_modify(|t| *t = (*t).max(time as i64))
-                        .or_insert(time as i64);
-                } else {
-                    undated.insert(slug);
+        for a in &self.assessments {
+            match a.decision {
+                Decision::Used => continue,
+                Decision::Unknown => {
+                    self.unknown += 1;
+                    continue;
                 }
+                Decision::Idle => {}
             }
-        }
-        for (i, s) in ds.skills.iter().enumerate() {
-            let loc = &s["locations"][0];
-            if s["archived"] == true || loc["scope"] != "个人" || loc["broken"] == true {
-                continue;
-            }
-            let slug = text(&s["slug"]);
+            let i = a.index;
+            let loc = &ds.skills[i]["locations"][0];
             let agent = text(&loc["agent"]);
-            let changed = ds
-                .versions
-                .get(text(&s["id"]))
-                .and_then(|vs| vs.iter().find(|(v, _)| v == text(&s["version"])))
-                .map(|(_, t)| *t);
-            let valid = complete
-                && list(&s["locations"]).len() == 1
-                && loc["link"] != true
-                && loc["blocked"] != true
-                && changed.is_some_and(|n| n <= cutoff)
-                && since.get(agent).is_some_and(|n| *n <= cutoff)
-                && !undated.contains(slug)
-                && myskills::access::covered(ds, agent, cutoff)
-                && versions
-                    .get(slug)
-                    .is_some_and(|v| v.len() == 1 && v.values().next().unwrap().len() == 1);
-            if !valid {
-                self.unknown += 1;
-                continue;
-            }
-            let seen = last.get(slug).copied().unwrap_or_default();
-            if seen < cutoff {
-                add(3, vec![i], &|| {
-                    let when = if seen > 0 {
-                        msg!("上次记录 {}", shown(&json!(seen)))
-                    } else {
-                        tr("没有已知调用记录").into()
-                    };
-                    msg!(
-                        "{agent} · {} 天内未见 · {when} · {}",
-                        agent,
-                        self.days,
-                        when,
-                        text(&loc["path"])
-                    )
-                });
-            }
+            // This description contributes to the existing keep key. Keep its
+            // wording stable when the coverage explanation or locale changes.
+            add(3, vec![i], &|| {
+                let when = if let Some(seen) = a.last {
+                    msg!("上次记录 {}", shown(&json!(seen)))
+                } else {
+                    tr("没有已知调用记录").into()
+                };
+                msg!(
+                    "{agent} · {} 天内未见 · {when} · {}",
+                    agent,
+                    self.days,
+                    when,
+                    text(&loc["path"])
+                )
+            });
+        }
+        if self.unknown == 0 {
+            self.show_unknown = false;
         }
         self.groups[1].sort_by_key(|g| {
             !g.items.iter().any(|i| {
@@ -338,6 +298,7 @@ impl App {
     pub(super) fn show_cleanup(&mut self, tab: usize) {
         self.go(Page::Clean);
         self.nav.tab = tab.min(4);
+        self.cleanup.show_unknown = false;
         self.cleanup.query.clear();
         self.cleanup.selected.clear();
         self.cleanup.page = 0;
@@ -501,6 +462,7 @@ impl App {
                 retained += groups.len() - n;
                 if tab(ui, &format!("{name}  {n}"), self.nav.tab == i) {
                     self.nav.tab = i;
+                    self.cleanup.show_unknown = false;
                     self.cleanup.selected.clear();
                     self.cleanup.page = 0;
                 }
@@ -514,6 +476,23 @@ impl App {
         ui.add_space(9.);
         let current = self.nav.tab.min(4);
         if current == 3 {
+            if let Some(task) = &self.task {
+                let paused = task.progress.paused.load(Ordering::Acquire);
+                if paused || task.title == "扫描本机" {
+                    if matches!(self.cleanup.modal, Some(Overlay::Coverage(_))) {
+                        self.cleanup.modal = None;
+                    }
+                    if paused {
+                        muted(ui, tr("扫描已暂停，恢复并完成扫描后再核对。"));
+                    } else {
+                        ui.horizontal(|ui| {
+                            ui.spinner();
+                            muted(ui, tr("扫描本机"));
+                        });
+                    }
+                    return;
+                }
+            }
             ui.horizontal_wrapped(|ui| {
                 ui.style_mut().wrap_mode = Some(TextWrapMode::Extend);
                 for days in [30, 90, 180, 365] {
@@ -534,13 +513,9 @@ impl App {
                     self.nav.tab = 0;
                 }
             });
-            muted(
-                ui,
-                msg!(
-                    "证据不足 {} 项 · 来源受限、覆盖中断、安装较新或版本不确定时，暂不建议归档。",
-                    self.cleanup.unknown
-                ),
-            );
+            if self.coverage_notice(ui) {
+                return;
+            }
         }
         let ds = self.data.clone();
         let needle = self.cleanup.query.trim().to_lowercase();
@@ -573,6 +548,7 @@ impl App {
         let mut unkeep = None;
         let mut preview = None;
         let mut compare = None;
+        let mut coverage = None;
         let mut open = None;
         let mut archive = None;
         let allow = self.task.is_none() && self.cleanup.history.is_none();
@@ -606,7 +582,9 @@ impl App {
                             }
                         }
                         if self.cleanup.selected.is_empty() {
-                            muted(ui, tr(HINTS[current]));
+                            if current != 3 || !rows.is_empty() {
+                                muted(ui, tr(HINTS[current]));
+                            }
                         } else {
                             ui.add_enabled_ui(allow, |ui| {
                                 if link(ui, tr("取消选择")) {
@@ -694,11 +672,11 @@ impl App {
                                     ui.allocate_exact_size(vec2(30., 30.), Sense::hover());
                                 tile(ui.painter(), rect, text(&s["slug"]));
                                 let alt = g.alternative;
-                                let actions = if matches!(current, 1 | 2) {
-                                    let labels = if current == 1 {
-                                        [tr("查看范围"), tr("比较整包"), tr("保留")]
-                                    } else {
-                                        [tr("比较版本"), tr("查看"), tr("保留")]
+                                let actions = if matches!(current, 1..=3) {
+                                    let labels: &[&str] = match current {
+                                        1 => &[tr("查看范围"), tr("比较整包"), tr("保留")],
+                                        2 => &[tr("比较版本"), tr("查看"), tr("保留")],
+                                        _ => &[tr("归档"), tr("查看"), tr("覆盖详情"), tr("保留")],
                                     };
                                     labels
                                         .iter()
@@ -713,7 +691,7 @@ impl App {
                                                 .x
                                         })
                                         .sum::<f32>()
-                                        + 91.
+                                        + if current == 3 { 120. } else { 91. }
                                 } else if alt {
                                     292.
                                 } else {
@@ -766,6 +744,9 @@ impl App {
                                             }
                                         }
                                         3 => {
+                                            if link(ui, tr("覆盖详情")) {
+                                                coverage = Some(g.items[0]);
+                                            }
                                             if ui
                                                 .add_enabled_ui(allow, |ui| outline(ui, tr("归档")))
                                                 .inner
@@ -847,6 +828,9 @@ impl App {
             }
             self.nav.id = id;
             self.nav.tab = tab;
+        }
+        if let Some(i) = coverage {
+            self.cleanup.modal = Some(Overlay::Coverage(i));
         }
         if let Some(ids) = compare {
             self.compare_installs(&ids, None)
@@ -1017,6 +1001,9 @@ impl App {
                     ui.set_max_height(ctx.screen_rect().height() - 46.);
                 }
                 match &mut overlay {
+                    Overlay::Coverage(index) => {
+                        cancel = self.coverage_details(ui, *index);
+                    }
                     Overlay::Preparing(..) => {
                         ui.horizontal(|ui| {
                             ui.spinner();
@@ -1057,7 +1044,7 @@ impl App {
             return;
         }
         match overlay {
-            Overlay::Preparing(..) => (),
+            Overlay::Preparing(..) | Overlay::Coverage(_) => (),
             Overlay::Positions(rows, selected) => {
                 let targets = rows
                     .into_iter()
@@ -1566,11 +1553,11 @@ mod tests {
     #[test]
     fn older_activity_requires_a_full_and_unambiguous_window() {
         let day = 86400;
-        let item = json!({"slug":"alpha","id":"single","version":"a","locations":[{"scope":"个人","agent":"Codex"}]});
+        let item = json!({"slug":"alpha","id":"single","version":"a","observedSince":now()-100*day,"locations":[{"scope":"个人","agent":"Codex"}]});
         let mut ds = Dataset {
             skills: vec![item.clone()],
-            sessions: vec![json!({"agent":"Codex","time":now()-120*day})],
-            status: json!({"finished":now(),"paused":false,"coverage":{"Codex":{"indexed":1}},"readable":{"logs|Codex":["logs"],"skills|Codex":["skills"]}}),
+            sessions: vec![json!({"agent":"Codex","time":now()-120*day,"activitySource":"event"})],
+            status: json!({"finished":now(),"paused":false,"scanDays":-1,"coverage":{"Codex":{"indexed":1}},"readable":{"logs|Codex":["logs"],"skills|Codex":["skills"]}}),
             config: json!({"days":-1}),
             ..Default::default()
         };
@@ -1748,10 +1735,12 @@ mod coverage_tests {
         let mut d = Dataset {
             config: json!({"days":365}),
             skills: vec![
-                json!({"id":"a","slug":"alpha","version":"v","locations":[{"scope":"个人","agent":"Codex","path":"~/alpha"}]}),
+                json!({"id":"a","slug":"alpha","version":"v","observedSince":old,"locations":[{"scope":"个人","agent":"Codex","path":"~/alpha"}]}),
             ],
-            sessions: vec![json!({"agent":"Codex","time":old,"events":[]})],
-            status: json!({"finished":now(),"paused":false,"readable":{"logs|Codex":["root"],"skills|Codex":["skills"]},"coverage":{"Codex":{"indexed":1}}}),
+            sessions: vec![
+                json!({"agent":"Codex","time":old,"activitySource":"event","events":[]}),
+            ],
+            status: json!({"finished":now(),"paused":false,"scanDays":365,"readable":{"logs|Codex":["root"],"skills|Codex":["skills"]},"coverage":{"Codex":{"indexed":1}}}),
             ..Default::default()
         };
         d.versions

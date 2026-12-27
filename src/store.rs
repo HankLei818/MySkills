@@ -1,5 +1,6 @@
 //! Native access to the existing local SQLite data, without an HTTP bridge.
 use crate::{
+    access,
     catalog::{self, text},
     logreaders,
 };
@@ -138,6 +139,66 @@ fn check_scope(db: &Connection, expected: &Value, version: u64) -> Result<()> {
     );
     Ok(())
 }
+// The time is a failed observation or a source switch. It cannot establish
+// when an inaccessible period began, or whether earlier logs still exist.
+fn record_gap(status: &mut Value, agent: &str, reason: &str, at: i64) {
+    if !status["gapReason"].is_object() {
+        status["gapReason"] = json!({});
+    }
+    status["gaps"][agent] = json!(at);
+    status["gapReason"][agent] = json!(reason);
+}
+
+fn enabled_pair(config: &Value, agent: &str) -> bool {
+    access::enabled(config, &format!("logs|{agent}"))
+        && access::enabled(config, &format!("skills|{agent}"))
+}
+
+fn scan_gaps(status: &mut Value, prior: &Value, config: &Value, report: &access::Report, at: i64) {
+    for agent in logreaders::READERS {
+        let source = report.find(&format!("logs|{agent}")).map(|s| s.state);
+        let reason = if !enabled_pair(config, agent) {
+            "off"
+        } else if matches!(source, None | Some(access::State::Missing)) {
+            "missing"
+        } else if source != Some(access::State::Ready) {
+            "restricted"
+        } else if status["failures"][agent].as_u64().is_some_and(|n| n > 0) {
+            ["damaged", "unreadable", "unknown", "empty"]
+                .into_iter()
+                .find(|k| {
+                    status["coverage"][agent][*k]
+                        .as_u64()
+                        .is_some_and(|n| n > 0)
+                })
+                .unwrap_or("unknown")
+        } else if !enabled_pair(prior, agent) && status["finished"].is_number() {
+            // Reopening a source today cannot prove it was available yesterday.
+            "off"
+        } else {
+            continue;
+        };
+        record_gap(status, agent, reason, at);
+    }
+}
+
+// A location's path and version can both recur after a reinstall. Inherit
+// observation time only when the last inventory saw the same physical target.
+fn observed_package(skill: &Value) -> Option<(&str, &str, &str)> {
+    let id = text(&skill["id"]);
+    let version = text(&skill["version"]);
+    let locations = skill["locations"].as_array()?;
+    let identity = text(&locations.first()?["targetIdentity"]);
+    (!id.is_empty()
+        && !version.is_empty()
+        && !identity.is_empty()
+        && skill["blocked"] != true
+        && locations.iter().all(|loc| {
+            loc["targetIdentity"] == identity && loc["broken"] == false && loc["blocked"] == false
+        }))
+    .then_some((id, version, identity))
+}
+
 pub(crate) fn regular(path: &Path) -> std::io::Result<fs::Metadata> {
     let meta = fs::symlink_metadata(path)?;
     #[cfg(unix)]
@@ -458,6 +519,22 @@ impl Store {
         if let Some(data) = expected {
             check_scope(&tx, &data.config, data.scope_revision)?;
         }
+        let prior = read_config(&tx)?;
+        let switched = logreaders::READERS
+            .iter()
+            .copied()
+            .filter(|agent| enabled_pair(&prior, agent) != enabled_pair(c, agent))
+            .collect::<Vec<_>>();
+        if !switched.is_empty() {
+            let mut status = meta(&tx, "last", json!({}))?;
+            if status["finished"].is_number() {
+                let at = now();
+                for agent in switched {
+                    record_gap(&mut status, agent, "off", at);
+                }
+                write_meta(&tx, "last", &status)?;
+            }
+        }
         invalidate_scans(&tx)?;
         write_meta(&tx, "config", c)?;
         if let Some(skipped) = skipped {
@@ -641,27 +718,53 @@ impl Store {
         let mut db = self.db()?;
         let version = revision(&db)?;
         let conf = read_config(&db)?;
-        let (skills, issues) = catalog::scan(&self.home, &self.data, &conf);
+        let (mut skills, issues) = catalog::scan(&self.home, &self.data, &conf);
         let tx = db.transaction()?;
         check_scope(&tx, &conf, version)?;
         write_meta(&tx, "config", &conf)?;
         let mut last = meta(&tx, "last", json!({}))?;
         last["problems"] = json!(issues);
-        last["inventory"] = json!(now());
-        Self::save_catalog(&tx, &skills)?;
+        Self::save_catalog(&tx, &mut skills, &mut last)?;
         write_meta(&tx, "last", &last)?;
         tx.commit()?;
         Ok(skills)
     }
-    fn save_catalog(tx: &Connection, skills: &[Value]) -> Result<()> {
+    fn save_catalog(tx: &Connection, skills: &mut [Value], status: &mut Value) -> Result<()> {
+        let at = now();
+        let last_inventory = status["inventory"]
+            .as_i64()
+            .filter(|t| (1..=at).contains(t));
+        let old = if last_inventory.is_some() {
+            meta(tx, "catalog", Value::Null)?
+        } else {
+            Value::Null
+        };
+        let previous = old
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|s| (text(&s["id"]), s))
+            .collect::<HashMap<_, _>>();
+        for skill in skills.iter_mut() {
+            if let Some(key) = observed_package(skill) {
+                let since = previous
+                    .get(key.0)
+                    .filter(|old| observed_package(old) == Some(key))
+                    .and_then(|old| old["observedSince"].as_i64())
+                    .filter(|since| (1..=last_inventory.unwrap_or_default()).contains(since))
+                    .unwrap_or(at);
+                skill["observedSince"] = json!(since);
+            }
+        }
+        status["inventory"] = json!(at);
         crate::recovery::remember_references(tx, skills)?;
         crate::identity::record(tx, skills)?;
-        for s in skills {
+        for s in skills.iter() {
             let v = text(&s["version"]);
             if !v.is_empty() {
                 tx.execute(
                     "insert or ignore into versions values(?,?,?)",
-                    params![text(&s["id"]), v, now()],
+                    params![text(&s["id"]), v, at],
                 )?;
             }
         }
@@ -791,6 +894,12 @@ impl Store {
                 check_scope(&tx, &baseline, version)?;
                 status["paused"] = json!(true);
                 status["done"] = json!(0);
+                let at = now();
+                for agent in logreaders::READERS {
+                    if enabled_pair(&baseline, agent) {
+                        record_gap(&mut status, agent, "paused", at);
+                    }
+                }
                 if meta(&tx, "config", Value::Null)?.is_null() {
                     write_meta(&tx, "config", &baseline)?;
                     write_meta(&tx, "setup", &json!("new"))?;
@@ -800,7 +909,7 @@ impl Store {
             }
             return Ok(());
         }
-        let (skills, issues, mut files, report) =
+        let (mut skills, issues, mut files, report) =
             crate::access::discover(&self.home, &self.data, conf, &status["readable"]);
         ensure!(
             accept_loss || !report.stale(),
@@ -957,24 +1066,14 @@ impl Store {
             .sum();
         status["retained"] = json!(retained);
         status["coverage"] = coverage;
-        Self::save_catalog(&tx, &skills)?;
-        status["inventory"] = json!(now());
+        Self::save_catalog(&tx, &mut skills, &mut status)?;
         status["problems"] = json!(issues);
         status["readable"] = report.readable();
         status["restricted"] = json!(report.issues().map(|s| s.id.clone()).collect::<Vec<_>>());
         status["failures"] = json!(errors);
-        // An accepted partial scan cannot later be used as proof of inactivity.
-        for agent in logreaders::READERS {
-            let id = format!("logs|{agent}");
-            if !crate::access::enabled(conf, &id)
-                || report
-                    .find(&id)
-                    .is_none_or(|s| s.state != crate::access::State::Ready)
-                || errors.contains_key(*agent)
-            {
-                status["gaps"][agent] = json!(now());
-            }
-        }
+        let finished = now();
+        scan_gaps(&mut status, &baseline, conf, &report, finished);
+        status["scanDays"] = conf["days"].clone();
         status["paused"] = json!(false);
         status["total"] = json!(total);
         status["done"] = json!(p.done.load(Ordering::Relaxed));
@@ -982,7 +1081,7 @@ impl Store {
         status["verificationBytes"] = json!(verification_bytes.load(Ordering::Relaxed));
         status["logScanMs"] = json!(started.elapsed().as_millis());
         status["bytes"] = json!(bytes);
-        status["finished"] = json!(now());
+        status["finished"] = json!(finished);
         write_meta(&tx, "last", &status)?;
         write_meta(&tx, "config", conf)?;
         write_meta(&tx, "setup", &json!("ready"))?;

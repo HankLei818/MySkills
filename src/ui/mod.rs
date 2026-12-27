@@ -315,6 +315,10 @@ impl App {
         if let Some(name) = skill {
             self.open_skill(name, Page::Library);
         }
+        if view == "idle" {
+            self.show_cleanup(3);
+            return;
+        }
         if view == "packages" {
             self.go(Page::Library);
             let group: Vec<_> = self

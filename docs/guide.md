@@ -110,6 +110,10 @@ In **Cleanup**, open an identical-copy or version group and choose **Compare ver
 
 The list includes scripts and executable permissions. A change to `scripts/cart.py` appears even if both `SKILL.md` files match. If a folder moved, a file exceeds the limit or the app can’t read the whole package, fix the source and scan again.
 
+### Has this installation gone unused for 90 days?
+
+Open **Cleanup** and check **Coverage details**. If the last scan covered 30 days, 60 days are missing. Widen the range in source settings and scan again. MySkills also checks when it first saw this installation and whether the logs were readable. Items with incomplete evidence have a separate list with no archive action.
+
 ## Improve a skill
 
 1. **Identify a copy.** In **Skill library**, compare locations, linked files and package fingerprints. Inspect the actual files before changes. Archiving hides an item in the workspace. Cleanup can move eligible files to the recovery area.
