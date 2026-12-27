@@ -152,19 +152,15 @@ impl App {
     }
 
     pub(super) fn privacy_panel(&mut self, ui: &mut Ui) {
-        ui.separator();
-        ui.add_space(4.);
-        ui.horizontal(|ui| {
-            ui.vertical(|ui| {
-                heading(ui, tr("隐私与诊断"), 16.);
-                muted(ui, tr("按范围清除本机记录，或导出脱敏诊断摘要。"));
-            });
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if outline(ui, tr("管理隐私")) && self.privacy.step == Step::Closed {
-                    self.privacy.step = Step::Choose;
-                }
-            });
-        });
+        if Self::local_data_row(
+            ui,
+            tr("隐私与诊断"),
+            tr("按范围清除本机记录，或导出脱敏诊断摘要。"),
+            tr("管理隐私"),
+        ) && self.privacy.step == Step::Closed
+        {
+            self.privacy.step = Step::Choose;
+        }
         ui.add_space(5.);
     }
 }

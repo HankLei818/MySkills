@@ -5,6 +5,11 @@ use std::sync::Weak;
 
 mod identity;
 
+fn right_label(p: &Painter, at: Pos2, label: Arc<Galley>) {
+    let rect = Align2::RIGHT_CENTER.anchor_size(at, label.size());
+    p.galley(rect.min, label, pal().text);
+}
+
 /// Read existing laboratory plans without opening the write path. A dataset
 /// change or external experiment completion invalidates the summary.
 #[derive(Default)]
@@ -881,27 +886,54 @@ impl App {
         }
         let mut totals = totals.into_iter().collect::<Vec<_>>();
         totals.sort_by_key(|(_, stat)| std::cmp::Reverse(stat.0));
-        for (agent, (n, f)) in totals {
-            let (r, res) = ui.allocate_exact_size(vec2(ui.available_width(), 28.), Sense::click());
+        // The bars share a scale. Reserve the widest label in each column,
+        // even when the longest failure message belongs to a different agent.
+        let mut widths = [0_f32; 3];
+        let rows = totals
+            .into_iter()
+            .map(|(agent, (n, f))| {
+                let status = if f > 0 {
+                    msg!("失败信号 {f} 场", f)
+                } else {
+                    tr("未见失败信号").into()
+                };
+                let p = ui.painter();
+                let labels = [
+                    p.layout_no_wrap(agent.into(), FontId::new(14., medium()), pal().text),
+                    p.layout_no_wrap(msg!("{n} 场", n), FontId::proportional(14.), pal().text),
+                    p.layout_no_wrap(
+                        status,
+                        FontId::proportional(12.),
+                        if f > 0 { pal().warn } else { pal().muted },
+                    ),
+                ];
+                for (width, label) in widths.iter_mut().zip(&labels) {
+                    *width = width.max(label.size().x);
+                }
+                (agent, n, labels)
+            })
+            .collect::<Vec<_>>();
+        let [name_w, count_w, status_w] = widths;
+        let bar_start = 29. + name_w + 12.;
+        let tail = count_w + status_w + 24.;
+        let stacked = ui.available_width() < bar_start + 40. + tail;
+        for (agent, n, [name, count, status]) in rows {
+            let height = if stacked { 50. } else { 28. };
+            let (r, res) =
+                ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
             let p = ui.painter();
             if res.hovered() {
                 p.rect_filled(r, 6, pal().soft);
             }
-            let w = r.width();
-            agent_badge(p, r.left_center() + vec2(11., 0.), agent);
-            let label = (w * 0.28).clamp(168., 198.);
-            draw_text(
-                p,
-                r.left_center() + vec2(29., 0.),
-                label - 34.,
-                agent,
-                FontId::new(14., medium()),
+            let y = r.top() + 14.;
+            agent_badge(p, pos2(r.left() + 11., y), agent);
+            p.galley(
+                pos2(r.left() + 29., y - name.size().y / 2.),
+                name,
                 pal().text,
             );
-            let rect = Rect::from_min_size(
-                r.left_center() + vec2(label, -4.),
-                vec2((w - label - 184.).max(16.), 8.),
-            );
+            let end = if stacked { r.right() } else { r.right() - tail };
+            let rect = Rect::from_min_max(pos2(r.left() + bar_start, y - 4.), pos2(end, y + 4.));
             p.rect_filled(rect, 4, pal().soft);
             p.rect_filled(
                 Rect::from_min_size(
@@ -911,25 +943,9 @@ impl App {
                 4,
                 pal().sea,
             );
-            p.text(
-                r.right_center() - vec2(111., 0.),
-                Align2::RIGHT_CENTER,
-                msg!("{n} 场", n),
-                FontId::proportional(14.),
-                pal().text,
-            );
-            let status = if f > 0 {
-                msg!("失败信号 {f} 场", f)
-            } else {
-                tr("未见失败信号").into()
-            };
-            p.text(
-                r.right_center(),
-                Align2::RIGHT_CENTER,
-                status,
-                FontId::proportional(12.),
-                if f > 0 { pal().warn } else { pal().muted },
-            );
+            let right = pos2(r.right(), r.bottom() - 14.);
+            right_label(p, right - vec2(status_w + 12., 0.), count);
+            right_label(p, right, status);
             if res
                 .on_hover_text(msg!("{agent} · 查看跨端对比", agent))
                 .clicked()
@@ -993,8 +1009,47 @@ impl App {
             };
             let latest = &row["events"][sample.latest];
             let meta = format!("{agent} · {}", model(row, latest));
-            let wide = r.width() > 495.;
-            let w = r.width() - if wide { 317. } else { 223. };
+            let stat = &row["stats"][slug];
+            let failed = !stat["failureTurn"].is_null();
+            let evidence = if sample.recovered.is_some() {
+                tr("失败后恢复")
+            } else if failed {
+                tr("有失败信号")
+            } else {
+                tr(history::LABELS[sample.level])
+            };
+            let font = FontId::proportional(12.);
+            let proof = p.layout_no_wrap(
+                evidence.into(),
+                font.clone(),
+                if failed { pal().warn } else { pal().muted },
+            );
+            let rating = grade(row, slug);
+            let review = p.layout_no_wrap(
+                [tr("待核验"), tr("通过"), tr("未通过")][rating].into(),
+                font.clone(),
+                [pal().muted, pal().accent, pal().bad][rating],
+            );
+            let stamp = p.text(
+                r.right_center() - vec2(29., 0.),
+                Align2::RIGHT_CENTER,
+                history::timestamp(&latest["time"]),
+                font,
+                pal().muted,
+            );
+            let end = stamp.left_center() - vec2(12., 0.);
+            let available = end.x - r.left() - 40. - 12.;
+            let inline = proof.size().x + 12. + review.size().x;
+            let w = if available - inline >= 160. {
+                right_label(p, end - vec2(review.size().x + 12., 0.), proof);
+                right_label(p, end, review);
+                available - inline
+            } else {
+                let column = proof.size().x.max(review.size().x);
+                right_label(p, end - vec2(0., 11.), proof);
+                right_label(p, end + vec2(0., 11.), review);
+                available - column
+            };
             agent_badge(p, r.left_center() + vec2(14., 0.), agent);
             draw_text(
                 p,
@@ -1009,39 +1064,6 @@ impl App {
                 r.left_center() + vec2(40., 11.),
                 w,
                 &meta,
-                FontId::proportional(12.),
-                pal().muted,
-            );
-            let stat = &row["stats"][slug];
-            if wide {
-                let failed = !stat["failureTurn"].is_null();
-                let evidence = if sample.recovered.is_some() {
-                    tr("失败后恢复")
-                } else if failed {
-                    tr("有失败信号")
-                } else {
-                    tr(history::LABELS[sample.level])
-                };
-                p.text(
-                    r.right_center() - vec2(273., 0.),
-                    Align2::LEFT_CENTER,
-                    evidence,
-                    FontId::proportional(12.),
-                    if failed { pal().warn } else { pal().muted },
-                );
-            }
-            let rating = grade(row, slug);
-            p.text(
-                r.right_center() - vec2(159., 0.),
-                Align2::CENTER_CENTER,
-                [tr("待核验"), tr("通过"), tr("未通过")][rating],
-                FontId::proportional(12.),
-                [pal().muted, pal().accent, pal().bad][rating],
-            );
-            p.text(
-                r.right_center() - vec2(29., 0.),
-                Align2::RIGHT_CENTER,
-                history::timestamp(&latest["time"]),
                 FontId::proportional(12.),
                 pal().muted,
             );
@@ -1425,4 +1447,76 @@ fn experimental_history_uses_name_and_matching_fingerprint() {
         &json!({"skill":"other"}),
         &json!({"slug":"other"})
     ));
+}
+
+#[cfg(test)]
+#[test]
+fn library_history_and_search_fit_localized_labels() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let db = Store::new(root.path().into(), root.path().join("state"))?;
+    let mut ds = db.load()?;
+    ds.skills = vec![json!({"id":"a","slug":"alpha","locations":[{"scope":"个人"}]})];
+    ds.sessions = vec![json!({
+        "id":"s", "project":"demo", "agent":"DeepSeek Harness",
+        "events":[{"skill":"alpha","kind":"inferred","time":1700000000}],
+        "stats":{"alpha":{"count":1,"inferred":true}}
+    })];
+    let ctx = Context::default();
+    let mut app = App::new(&ctx, db, ds, false);
+    let groups = app.groups();
+    let skill = app.data.skills[0].clone();
+    for locale in myskills::i18n::Locale::ALL {
+        myskills::i18n::in_locale(locale, || {
+            ctx.set_fonts(app_fonts());
+            for (width, search_width) in [(360., 140.), (520., 180.), (790., 310.)] {
+                style::apply(&ctx, width < 600., width < 400.);
+                let hints = (tr("搜索技能或版本"), tr("搜索技能"));
+                let frame = ctx.run(
+                    RawInput {
+                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(width + 16., 600.))),
+                        ..Default::default()
+                    },
+                    |ctx| {
+                        CentralPanel::default().show(ctx, |ui| {
+                            search(ui, &mut String::new(), search_width, hints, &mut false);
+                            app.history_rows(ui, &groups[0], &skill);
+                        });
+                    },
+                );
+                let rect = |label: &str| {
+                    frame.shapes.iter().rev().find_map(|s| match &s.shape {
+                        Shape::Text(t) if t.galley.text() == label => {
+                            let r = Rect::from_min_size(t.pos, t.galley.size());
+                            assert!(
+                                s.clip_rect.contains_rect(r),
+                                "{label} clipped at {width}: {r:?} / {:?}",
+                                s.clip_rect
+                            );
+                            Some(r)
+                        }
+                        _ => None,
+                    })
+                };
+                let hint = rect(hints.0)
+                    .or_else(|| rect(hints.1))
+                    .or_else(|| rect(tr("搜索")));
+                assert!(hint.is_some(), "missing search hint at {width}");
+                if search_width > 300. {
+                    assert!(rect(hints.0).is_some());
+                }
+                let count = rect(&msg!("{n} 场", 1)).unwrap();
+                let status = rect(tr("未见失败信号")).unwrap();
+                assert!(
+                    count.right() + 8. <= status.left(),
+                    "{count:?} / {status:?}"
+                );
+                let evidence = rect(tr("推断读取")).unwrap();
+                let review = rect(tr("待核验")).unwrap();
+                let date = rect(&history::timestamp(&json!(1700000000))).unwrap();
+                assert!(!evidence.intersects(review), "{evidence:?} / {review:?}");
+                assert!(evidence.right().max(review.right()) + 8. <= date.left());
+            }
+        });
+    }
+    Ok(())
 }

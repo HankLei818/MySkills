@@ -262,3 +262,68 @@ fn a_failed_reload_cannot_leave_cleared_sessions_on_screen() -> Result<()> {
     click(&mut h, "取消");
     Ok(())
 }
+
+#[test]
+fn local_data_descriptions_wrap_before_their_actions() -> Result<()> {
+    use myskills::i18n::{self, Locale};
+    let mut h = Harness::new()?;
+    h.app.nav.tab = 1;
+    for locale in Locale::ALL {
+        i18n::activate(locale);
+        // A narrow text column reproduces wide-font wrapping even with compact system fonts.
+        for (width, expanded) in [(540., false), (720., true), (832., true)] {
+            h.app.snapshots.open = expanded;
+            style::apply(&h.ctx, expanded, width < 800.);
+            let out = h.ctx.run(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(width, 1500.))),
+                    ..Default::default()
+                },
+                |ctx| {
+                    CentralPanel::default().show(ctx, |ui| h.app.settings_view(ui));
+                },
+            );
+            let bounds = |label: &str| {
+                let translated = i18n::tr(label);
+                out.shapes
+                    .iter()
+                    .find_map(|s| match &s.shape {
+                        Shape::Text(t) if t.galley.text() == translated => {
+                            let r = Rect::from_min_size(t.pos, t.galley.size());
+                            assert!(
+                                !t.galley.elided && s.clip_rect.expand(1.).contains_rect(r),
+                                "{translated}: {r:?} clipped by {:?}",
+                                s.clip_rect
+                            );
+                            Some(r)
+                        }
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| panic!("missing {translated}"))
+            };
+            for (description, action) in [
+                ("按范围清除本机记录，或导出脱敏诊断摘要。", "管理隐私"),
+                (
+                    "升级前保存本机记录，恢复时写入新目录。",
+                    if expanded {
+                        "收起快照"
+                    } else {
+                        "快照与恢复"
+                    },
+                ),
+                (
+                    "单独清除会话索引并停用日志读取，保留技能目录。",
+                    "清除会话索引",
+                ),
+            ] {
+                let text = bounds(description);
+                let button = bounds(action);
+                assert!(
+                    text.right() + 8. <= button.left(),
+                    "{locale:?} width {width}: {action} {button:?} overlaps description {text:?}"
+                );
+            }
+        }
+    }
+    Ok(())
+}

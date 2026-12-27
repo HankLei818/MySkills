@@ -219,20 +219,37 @@ fn hover(ui: &Ui, r: &Response, icon: Glyph) {
     }
     glyph(ui.painter(), r.rect.center(), icon, pal().muted)
 }
-fn search(ui: &mut Ui, q: &mut String, width: f32, hint: &str, focus: &mut bool) -> Response {
+fn search(
+    ui: &mut Ui,
+    q: &mut String,
+    width: f32,
+    hints: (&str, &str),
+    focus: &mut bool,
+) -> Response {
     let padding = Margin {
         left: 31,
         right: 8,
         top: 6,
         bottom: 6,
     };
+    let font = FontId::proportional(13.);
+    let hint = [hints.0, hints.1]
+        .into_iter()
+        .find(|s| {
+            ui.painter()
+                .layout_no_wrap((*s).into(), font.clone(), pal().muted)
+                .size()
+                .x
+                <= width - padding.sum().x - 2.
+        })
+        .unwrap_or(tr("搜索"));
     let resp = ui.add_sized(
         [width, 34.],
         TextEdit::singleline(q)
             .background_color(pal().soft)
             .text_color(pal().text)
             .vertical_align(Align::Center)
-            .font(FontId::proportional(13.))
+            .font(font)
             .margin(padding)
             .hint_text(hint),
     );
@@ -248,7 +265,11 @@ fn search(ui: &mut Ui, q: &mut String, width: f32, hint: &str, focus: &mut bool)
         resp.request_focus();
         *focus = false
     }
-    resp
+    if hint != hints.0 {
+        resp.on_hover_text(hints.0)
+    } else {
+        resp
+    }
 }
 fn marker(p: &Painter, c: Pos2, on: bool, size: f32) {
     let pts = (0..10)
@@ -488,7 +509,7 @@ impl App {
                     ui,
                     &mut self.nav.query,
                     ui.available_width() - 80.,
-                    tr("搜索技能或版本"),
+                    (tr("搜索技能或版本"), tr("搜索技能")),
                     &mut self.search_next,
                 );
                 let (_, res) = ui.allocate_exact_size(vec2(30., 33.), Sense::click());

@@ -244,26 +244,18 @@ impl App {
     pub(super) fn snapshot_panel(&mut self, ui: &mut Ui) {
         let disabled =
             self.task.is_some() || self.dirty() || self.advice.job_running() || self.privacy_busy();
-        ui.separator();
-        ui.add_space(4.);
-        ui.horizontal(|ui| {
-            ui.vertical(|ui| {
-                heading(ui, tr("本机快照"), 16.);
-                muted(ui, tr("升级前保存本机记录，恢复时写入新目录。"));
-            });
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if outline(
-                    ui,
-                    if self.snapshots.open {
-                        tr("收起快照")
-                    } else {
-                        tr("快照与恢复")
-                    },
-                ) {
-                    self.snapshots.open = !self.snapshots.open;
-                }
-            });
-        });
+        if Self::local_data_row(
+            ui,
+            tr("本机快照"),
+            tr("升级前保存本机记录，恢复时写入新目录。"),
+            if self.snapshots.open {
+                tr("收起快照")
+            } else {
+                tr("快照与恢复")
+            },
+        ) {
+            self.snapshots.open = !self.snapshots.open;
+        }
         if self.snapshots.open {
             panel().show(ui, |ui| {
                 ui.set_width(ui.available_width());

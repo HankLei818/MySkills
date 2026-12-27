@@ -458,6 +458,8 @@ impl App {
             let agent = self.nav.agent.clone();
             let mode = self.nav.mode;
             ui.horizontal_wrapped(|ui|{
+                // Move a whole sentence to the next line when it cannot fit beside the warning.
+                ui.style_mut().wrap_mode = Some(TextWrapMode::Extend);
                 let observed=report.counts.values().filter(|c|c.total()>0).count();
                 let warning=if observed<2 {tr("可核对的端不足两个。")} else {tr("各端历史任务条件不同。")};
                 ui.colored_label(pal().warn,warning);

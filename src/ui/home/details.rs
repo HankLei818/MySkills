@@ -140,9 +140,6 @@ impl App {
                 heading(ui, &title, 20.);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     close = outline(ui, tr("关闭"));
-                    if matches!(detail, Detail::Skill(..)) && link(ui, tr("全部排行")) {
-                        action = Some(Action::Ranks);
-                    }
                 });
             });
             match detail {
@@ -246,19 +243,23 @@ impl App {
                         .find(|(s, _)| s == slug)
                         .map_or(0, |(_, n)| *n);
                     ui.horizontal_wrapped(|ui| {
+                        if link(ui, tr("全部排行")) {
+                            action = Some(Action::Ranks);
+                        }
+                        ui.separator();
                         if link(ui, &truncate(slug, 22)) {
                             action = Some(Action::Open(slug.clone()));
                         }
-                        muted(
-                            ui,
-                            msg!(
-                                "近 {} 天 · {n} 场会话 · {} 条事件",
-                                w.dates.len(),
-                                n,
-                                rows.len()
-                            ),
-                        );
                     });
+                    muted(
+                        ui,
+                        msg!(
+                            "近 {} 天 · {n} 场会话 · {} 条事件",
+                            w.dates.len(),
+                            n,
+                            rows.len()
+                        ),
+                    );
                     events(ui, &ds, rows, &mut action);
                 }
                 Detail::Failures => {

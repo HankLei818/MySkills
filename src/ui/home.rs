@@ -469,7 +469,11 @@ impl App {
                 let x = r.left() + pad;
                 let y = r.top() + lead;
                 let right = x + width;
-                let split = x + width * 0.65;
+                let ranking = p.layout_no_wrap(tr("常用技能").into(), FontId::new(17., medium()), t.text);
+                let sessions = p.layout_no_wrap(tr("会话数").into(), FontId::proportional(12.), t.muted);
+                // Keep the column heading clear of the count in wider system fonts.
+                let rank_width = (width * 0.35).max(25. + ranking.size().x + 12. + sessions.size().x + 26.);
+                let split = right - rank_width;
                 label(&p, x, y - 76., tr("工作台"), 26., t.text);
                 glyph(&p, pos2(x + 7., y - 40.), Glyph::Clock, t.muted);
                 let meta = msg!("{} 更新   ·   {} 个技能   ·   {} 场会话   ·   {} 个会话来源", shown(&ds.status["finished"]), self.home.visible, group_count(ds.sessions.len()), self.home.sources);
@@ -526,12 +530,18 @@ impl App {
                     Sense::hover(),
                 )
                 .on_hover_text(msg!("扫描范围 · {scope}\n按本地自然日统计，截至上次扫描当天。技能事件包含加载、读取、推断与请求，不代表成功。涉及技能按名称去重，活跃会话统计含技能事件的线程。缺少事件日期的记录单列。", scope));
-                let start = split - 181.;
-                p.rect_filled(rect(start, y + 24., 155., 31.), 9, t.soft);
+                let periods = PERIODS.map(|d| msg!("{d} 天", d));
+                let period_font = FontId::proportional(12.);
+                let button_width = periods.iter().map(|label| {
+                    p.layout_no_wrap(label.clone(), period_font.clone(), t.text).size().x + 12.
+                }).fold(50., f32::max);
+                let bar_width = PERIODS.len() as f32 * button_width + 4.;
+                let start = split - 26. - bar_width;
+                p.rect_filled(rect(start, y + 24., bar_width, 31.), 9, t.soft);
                 let mut period = self.home.period.unwrap_or(1);
-                for (i, d) in PERIODS.into_iter().enumerate() {
-                    let part = rect(start + 2. + 50. * i as f32, y + 26., 50., 27.);
-                    let res = hit(ui, part, ("period", d));
+                for (i, caption) in periods.into_iter().enumerate() {
+                    let part = rect(start + 2. + button_width * i as f32, y + 26., button_width, 27.);
+                    let res = hit(ui, part, ("period", PERIODS[i]));
                     if res.clicked() {
                         period = i;
                         self.home.period = Some(i)
@@ -550,8 +560,8 @@ impl App {
                     p.text(
                         part.center(),
                         Align2::CENTER_CENTER,
-                        msg!("{d} 天", d),
-                        FontId::proportional(12.),
+                        caption,
+                        period_font.clone(),
                         if period == i { t.text } else { t.muted },
                     );
                 }
@@ -599,8 +609,8 @@ impl App {
                 ) {
                     self.home.detail = Some(Detail::Day(w.start()+i))
                 }
-                label(&p, b, y + 39., tr("常用技能"), 17., t.text);
-                p.text(pos2(right-26.,y+39.),Align2::RIGHT_CENTER,tr("会话数"),FontId::proportional(12.),t.muted);
+                p.galley(pos2(b, y + 39. - ranking.size().y / 2.), ranking, t.text);
+                p.galley(pos2(right - 26. - sessions.size().x, y + 39. - sessions.size().y / 2.), sessions, t.muted);
                 let scope = tr("按事件发生日 · 会话去重");
                 let scope_size = if p.layout_no_wrap(scope.into(), FontId::proportional(12.), t.muted).size().x > right - b - 12. {
                     11.
@@ -669,7 +679,8 @@ impl App {
                         color,
                     );
                     glyph(&p, pos2(xx + col - 8., h), Glyph::Next, color);
-                    label(&p, xx, h, name, 17., t.text);
+                    let title = p.layout(name.into(), FontId::new(17., medium()), t.text, (text.left() - xx - 14.).max(1.));
+                    p.galley(pos2(xx, h - title.size().y / 2.), title, t.text);
                     let button = rect(xx, h - 16., col, 32.).with_min_x(text.left() - 8.);
                     hit(ui, button, ("more", i)).clicked()
                 };
@@ -787,7 +798,7 @@ impl App {
                 for (n, title, desc, ic, c, mode) in [
                     (
                         self.home.failed.len(),
-                        tr("条失败信号待复核"),
+                        "{n} 条失败信号待复核",
                         tr("核对后续是否恢复，再判断交付结果"),
                         Glyph::Wave,
                         t.coral,
@@ -795,7 +806,7 @@ impl App {
                     ),
                     (
                         self.org.summary.broken,
-                        tr("个失效链接"),
+                        "{n} 个失效链接",
                         tr("原目录已找不到，逐项查看影响范围"),
                         Glyph::Link,
                         t.warn,
@@ -803,7 +814,7 @@ impl App {
                     ),
                     (
                         self.org.summary.identical,
-                        tr("组内容相同的副本"),
+                        "{n} 组内容相同的副本",
                         tr("对照安装位置，选择需要保留的版本"),
                         Glyph::Copy,
                         t.blue,
@@ -811,7 +822,7 @@ impl App {
                     ),
                     (
                         self.org.summary.divergent,
-                        tr("组同名不同版本"),
+                        "{n} 组同名不同版本",
                         tr("先对比内容差异，再选择保留版本"),
                         Glyph::Layers,
                         t.violet,
@@ -821,7 +832,8 @@ impl App {
                     if n == 0 || k == 3 {
                         continue;
                     }
-                    if entry(ui, item(0, k), ic, c, &format!("{n} {title}"), desc, "") {
+                    let title = myskills::i18n::render(title, &[format_args!("{n}")]);
+                    if entry(ui, item(0, k), ic, c, &title, desc, "") {
                         if let Some(index) = mode {
                             self.show_cleanup(index)
                         } else {

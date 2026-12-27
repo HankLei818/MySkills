@@ -128,31 +128,60 @@ fn compact_windows_keep_translated_navigation_and_actions_in_view() -> Result<()
 
 #[test]
 fn translated_labels_leave_room_for_adjacent_actions_and_values() -> Result<()> {
+    fn visible(frame: &FullOutput, label: &str) -> Rect {
+        frame
+            .shapes
+            .iter()
+            .rev()
+            .find_map(|s| {
+                let Shape::Text(t) = &s.shape else {
+                    return None;
+                };
+                let ink = t.visual_bounding_rect();
+                if t.galley.text() != label || !s.clip_rect.intersects(ink) {
+                    return None;
+                }
+                assert!(
+                    s.clip_rect.expand(3.).contains_rect(ink),
+                    "clipped {label}: {ink:?} in {:?}",
+                    s.clip_rect
+                );
+                Some(ink)
+            })
+            .unwrap_or_else(|| panic!("missing {label}"))
+    }
     fn separate(frame: FullOutput, a: &str, b: &str) {
-        let find = |label| {
-            frame
-                .shapes
-                .iter()
-                .rev()
-                .find_map(|s| {
-                    if let Shape::Text(t) = &s.shape
-                        && t.galley.text() == label
-                    {
-                        let ink = t.visual_bounding_rect();
-                        if s.clip_rect.intersects(ink) {
-                            return Some(ink);
-                        }
-                    }
-                    None
-                })
-                .unwrap_or_else(|| panic!("missing {label}"))
-        };
-        assert!(!find(a).intersects(find(b)), "{a} overlaps {b}");
+        assert!(
+            !visible(&frame, a).intersects(visible(&frame, b)),
+            "{a} overlaps {b}"
+        );
     }
     let mut h = Harness::new()?;
     for language in Locale::ALL {
         h.app.shell.language = language;
         h.size = vec2(960., 660.);
+        h.app.go(Page::Home);
+        separate(h.settle(), "MySkills", env!("CARGO_PKG_VERSION"));
+        separate(h.settle(), tr("常用技能"), tr("会话数"));
+        separate(h.settle(), tr("继续上次工作"), tr("会话复盘"));
+        let home = h.settle();
+        let periods = [7, 14, 30].map(|d| visible(&home, &msg!("{d} 天", d)));
+        for pair in periods.windows(2) {
+            assert!(
+                pair[0].right() + 8. <= pair[1].left(),
+                "{language:?} {pair:?}"
+            );
+        }
+        h.app.go(Page::Compare);
+        separate(
+            h.settle(),
+            tr("可核对的端不足两个。"),
+            tr("评测差异需运行相同的冻结任务。"),
+        );
+        h.app.go(Page::Clean);
+        h.app.nav.tab = 3;
+        h.wait_visible_label(tr("搜索技能"));
+        visible(&h.settle(), tr("搜索技能"));
         h.app.go(Page::Replay);
         separate(h.settle(), tr("按会话归组"), tr("读取标题"));
         h.app.open(Dialog::Review("alpha".into()));

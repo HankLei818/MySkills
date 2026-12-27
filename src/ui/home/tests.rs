@@ -76,12 +76,17 @@ fn activity_detail_keeps_the_header_summary_and_list_separate() -> Result<()> {
                     })
                     .collect();
                 let (title, header, _) = labels[0];
-                let first = if is_skill { 3 } else { 2 };
+                let first = if is_skill { 4 } else { 2 };
                 assert!(
                     labels.len() >= first + 2,
                     "{language:?} {title} missing list"
                 );
                 assert_eq!(labels[1].0, tr("关闭"));
+                if is_skill {
+                    assert_eq!(labels[2].0, tr("全部排行"));
+                    assert!(labels[2].1.top() >= header.bottom() + 3.);
+                    assert!(labels[3].1.top() >= header.bottom() + 3.);
+                }
                 let (_, summary, _) = labels[first];
                 assert!(
                     summary.top() >= header.bottom() + 3.,

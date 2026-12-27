@@ -515,6 +515,7 @@ impl App {
         let current = self.nav.tab.min(4);
         if current == 3 {
             ui.horizontal_wrapped(|ui| {
+                ui.style_mut().wrap_mode = Some(TextWrapMode::Extend);
                 for days in [30, 90, 180, 365] {
                     if small_btn(ui, &msg!("近 {days} 天", days), self.cleanup.days == days) {
                         self.cleanup.days = days;
@@ -577,50 +578,61 @@ impl App {
         self.cleanup.page = self.cleanup.page.min(rows.len().saturating_sub(1) / 12);
         let start = self.cleanup.page * 12;
         let page = &rows[start..(start + 12).min(rows.len())];
-        ui.horizontal(|ui| {
-            if current <= 1 && !page.is_empty() {
-                let mut all = page
-                    .iter()
-                    .all(|(_, g)| self.cleanup.selected.contains(&g.id));
-                if ui.checkbox(&mut all, tr("选择本页")).changed() {
-                    for (_, g) in page {
-                        if all {
-                            self.cleanup.selected.insert(g.id.clone());
-                        } else {
-                            self.cleanup.selected.remove(&g.id);
-                        }
-                    }
-                }
-            }
-            if self.cleanup.selected.is_empty() {
-                muted(ui, tr(HINTS[current]));
-            } else {
-                ui.add_enabled_ui(allow, |ui| {
-                    if link(ui, tr("取消选择")) {
-                        self.cleanup.selected.clear();
-                    } else if link(ui, tr("保留所选")) {
-                        keep = Some(self.cleanup.selected.iter().cloned().collect());
-                    } else if primary(ui, &msg!("查看范围  {}", self.cleanup.selected.len())) {
-                        preview = Some(
-                            rows.iter()
-                                .filter(|(_, g)| self.cleanup.selected.contains(&g.id))
-                                .flat_map(|(_, g)| {
-                                    g.items
-                                        .iter()
-                                        .map(|i| text(&ds.skills[*i]["id"]).to_owned())
-                                })
-                                .collect(),
-                        );
-                    }
-                });
-            }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        // Reserve the search box first so a long hint wraps in the space to its left.
+        ui.allocate_ui_with_layout(
+            vec2(ui.available_width(), 36.),
+            Layout::right_to_left(Align::Center),
+            |ui| {
                 if manage_search(ui, &mut self.cleanup.query) {
                     self.cleanup.page = 0;
                     self.cleanup.selected.clear();
                 }
-            });
-        });
+                ui.with_layout(
+                    Layout::left_to_right(Align::Center).with_main_wrap(true),
+                    |ui| {
+                        if current <= 1 && !page.is_empty() {
+                            let mut all = page
+                                .iter()
+                                .all(|(_, g)| self.cleanup.selected.contains(&g.id));
+                            if ui.checkbox(&mut all, tr("选择本页")).changed() {
+                                for (_, g) in page {
+                                    if all {
+                                        self.cleanup.selected.insert(g.id.clone());
+                                    } else {
+                                        self.cleanup.selected.remove(&g.id);
+                                    }
+                                }
+                            }
+                        }
+                        if self.cleanup.selected.is_empty() {
+                            muted(ui, tr(HINTS[current]));
+                        } else {
+                            ui.add_enabled_ui(allow, |ui| {
+                                if link(ui, tr("取消选择")) {
+                                    self.cleanup.selected.clear();
+                                } else if link(ui, tr("保留所选")) {
+                                    keep = Some(self.cleanup.selected.iter().cloned().collect());
+                                } else if primary(
+                                    ui,
+                                    &msg!("查看范围  {}", self.cleanup.selected.len()),
+                                ) {
+                                    preview = Some(
+                                        rows.iter()
+                                            .filter(|(_, g)| self.cleanup.selected.contains(&g.id))
+                                            .flat_map(|(_, g)| {
+                                                g.items
+                                                    .iter()
+                                                    .map(|i| text(&ds.skills[*i]["id"]).to_owned())
+                                            })
+                                            .collect(),
+                                    );
+                                }
+                            });
+                        }
+                    },
+                );
+            },
+        );
         ui.add_space(3.);
         if rows.is_empty() {
             ui.add_space(50.);

@@ -108,7 +108,7 @@ impl App {
                     ui,
                     &mut self.nav.query,
                     ui.available_width() - 7.,
-                    tr("搜索标题、项目、技能、模型"),
+                    (tr("搜索标题、项目、技能、模型"), tr("搜索")),
                     &mut self.search_next,
                 )
             })

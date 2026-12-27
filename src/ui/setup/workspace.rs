@@ -269,6 +269,30 @@ impl App {
             });
         });
     }
+    pub(in crate::ui) fn local_data_row(
+        ui: &mut Ui,
+        title: &str,
+        description: &str,
+        action: &str,
+    ) -> bool {
+        ui.separator();
+        ui.add_space(4.);
+        // Lay out the translated button first so the description wraps in the remaining width.
+        ui.allocate_ui_with_layout(
+            vec2(ui.available_width(), 36.),
+            Layout::right_to_left(Align::Center),
+            |ui| {
+                let clicked = outline(ui, action);
+                ui.vertical(|ui| {
+                    heading(ui, title, 16.);
+                    muted(ui, description);
+                });
+                clicked
+            },
+        )
+        .inner
+    }
+
     fn local_preferences(&mut self, ui: &mut Ui) {
         self.privacy_panel(ui);
         self.snapshot_panel(ui);
@@ -322,30 +346,20 @@ impl App {
         .into_iter()
         .enumerate()
         {
-            ui.separator();
-            ui.add_space(4.);
-            ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    heading(ui, title, 16.);
-                    muted(ui, sub);
-                });
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if outline(ui, tr(action)) {
-                        match i {
-                            0 if !indexed => self.nav.tab = 0,
-                            0 | 5 if self.privacy_blocked() => {
-                                self.note(tr("请先保存或撤销更改，等待当前操作完成"))
-                            }
-                            0 => self.setup.prompt = Some(Prompt::Purge),
-                            1 => self.begin_guide(),
-                            2 => self.setup.prompt = Some(Prompt::Privacy),
-                            3 => self.setup.prompt = Some(Prompt::Git),
-                            4 => self.open(Dialog::History),
-                            _ => self.open_privacy_sessions(),
-                        }
+            if Self::local_data_row(ui, title, sub, action) {
+                match i {
+                    0 if !indexed => self.nav.tab = 0,
+                    0 | 5 if self.privacy_blocked() => {
+                        self.note(tr("请先保存或撤销更改，等待当前操作完成"))
                     }
-                });
-            });
+                    0 => self.setup.prompt = Some(Prompt::Purge),
+                    1 => self.begin_guide(),
+                    2 => self.setup.prompt = Some(Prompt::Privacy),
+                    3 => self.setup.prompt = Some(Prompt::Git),
+                    4 => self.open(Dialog::History),
+                    _ => self.open_privacy_sessions(),
+                }
+            }
             ui.add_space(5.);
         }
         ui.separator();

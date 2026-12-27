@@ -1100,7 +1100,7 @@ fn moved_skill_prompts_then_restores_history_only_after_confirmation() -> Result
 }
 
 impl Harness {
-    fn wait_deployment_label(&mut self, needle: &str) -> Pos2 {
+    fn wait_visible_label(&mut self, needle: &str) -> Pos2 {
         let start = Instant::now();
         loop {
             let out = self.settle();
@@ -1157,7 +1157,7 @@ fn late_deployment_results_keep_actions_stationary() -> Result<()> {
         .expect("failed preview should be retryable");
     assert_eq!(close, h.label("关闭  ×"));
     h.click(retry);
-    h.wait_deployment_label("尚无本机部署变更。");
+    h.wait_visible_label("尚无本机部署变更。");
     Ok(())
 }
 
@@ -1181,9 +1181,9 @@ fn deployment_at_minimum_width_previews_targets_retries_failure_and_undoes_one()
     h.app.selected = HashSet::from([text(&skill["id"]).to_owned()]);
     h.app.install_dialog();
     assert_eq!(h.app.form.name, "Codex");
-    let pi_choice = h.wait_deployment_label("Pi");
+    let pi_choice = h.wait_visible_label("Pi");
     h.click(pi_choice);
-    let confirm = h.wait_deployment_label("确认部署 2 项");
+    let confirm = h.wait_visible_label("确认部署 2 项");
     assert!(!codex.exists() && !pi.exists());
     fs::create_dir_all(&pi)?;
     fs::write(pi.join("outside"), "外部修改")?;
@@ -1196,15 +1196,15 @@ fn deployment_at_minimum_width_previews_targets_retries_failure_and_undoes_one()
     h.restart()?;
     h.app.open(Dialog::History);
     fs::rename(&pi, pi.with_file_name("已有目录"))?;
-    let retry = h.wait_deployment_label("预览重试失败项");
+    let retry = h.wait_visible_label("预览重试失败项");
     h.click(retry);
-    let confirm = h.wait_deployment_label("确认重试 1 项");
+    let confirm = h.wait_visible_label("确认重试 1 项");
     assert!(!pi.exists());
     h.click(confirm);
     h.wait_idle();
     assert_eq!(catalog::fingerprint(&pi), skill["version"]);
     assert_eq!(h.app.data.changes.len(), 2);
-    let rollback = h.wait_deployment_label("预览回退 · Codex");
+    let rollback = h.wait_visible_label("预览回退 · Codex");
     h.click(rollback);
     assert!(matches!(h.app.dialog, Dialog::Undo(_)));
     h.click_text("确认回退");
@@ -1248,12 +1248,12 @@ fn deployment_whole_package_diff_is_shared_by_skill_detail_and_upgrade() -> Resu
         .position(|s| s["id"] == id)
         .unwrap();
     h.app.open(Dialog::Diff(index));
-    h.wait_deployment_label("新增  ·  文本    变更.txt");
+    h.wait_visible_label("新增  ·  文本    变更.txt");
     h.click_text("关闭  ×");
     h.app.selected = HashSet::from([id]);
     h.app.install_dialog();
     h.click_text("比较整包差异");
-    h.wait_deployment_label("修改  ·  文本    SKILL.md");
+    h.wait_visible_label("修改  ·  文本    SKILL.md");
     assert_eq!(
         catalog::fingerprint(&PathBuf::from(text(&op["path"]))),
         original["version"]

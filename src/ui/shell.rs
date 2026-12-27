@@ -331,20 +331,25 @@ impl App {
                     C::WHITE,
                 );
                 if !mini {
-                    let title = p.text(
-                        center + vec2(25., 0.),
-                        Align2::LEFT_CENTER,
-                        "MySkills",
-                        FontId::new(19., medium()),
-                        pal().text,
-                    );
-                    p.text(
-                        title.right_center() + vec2(7., 2.),
-                        Align2::LEFT_CENTER,
-                        env!("CARGO_PKG_VERSION"),
+                    let title =
+                        p.layout_no_wrap("MySkills".into(), FontId::new(19., medium()), pal().text);
+                    let version = p.layout_no_wrap(
+                        env!("CARGO_PKG_VERSION").into(),
                         FontId::proportional(12.),
                         pal().muted,
                     );
+                    let x = center.x + 25.;
+                    let next = x + title.size().x + 7.;
+                    let stacked = next + version.size().x > r.right();
+                    let top = center.y
+                        - (title.size().y + if stacked { version.size().y } else { 0. }) / 2.;
+                    let at = if stacked {
+                        pos2(x, top + title.size().y)
+                    } else {
+                        pos2(next, center.y + 2. - version.size().y / 2.)
+                    };
+                    p.galley(pos2(x, top), title, pal().text);
+                    p.galley(at, version, pal().muted);
                 }
                 if res.on_hover_cursor(CursorIcon::PointingHand).clicked() {
                     self.go(Page::Home)
