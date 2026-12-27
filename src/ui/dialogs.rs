@@ -5,11 +5,13 @@ use std::sync::mpsc::TryRecvError;
 
 mod diff;
 mod distribution;
+mod packages;
 
 #[derive(Default)]
 pub(super) struct Deployment {
     choices: Option<Vec<&'static str>>,
     diff: diff::Comparison,
+    packages: Option<packages::Compare>,
     distribution: distribution::Panel,
 }
 
@@ -361,6 +363,8 @@ impl App {
                 ui.horizontal(|ui| {
                     if matches!(active, Dialog::Capabilities(_)) {
                         heading(ui, tr("各端能力"), 21.);
+                    } else if matches!(active, Dialog::Diff(_)) {
+                        heading(ui, tr("整包差异"), 21.);
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if link(ui, tr("关闭  ×")) {
@@ -375,10 +379,15 @@ impl App {
                     Dialog::Organize(organizer::Action::Related)
                         | Dialog::Install
                         | Dialog::History
+                        | Dialog::Diff(_)
                 );
+                let mut max_height = ctx.screen_rect().height() * 0.69;
+                if matches!(active, Dialog::Diff(_)) && self.form.deployment.packages.is_some() {
+                    max_height = max_height.min(440.);
+                }
                 ScrollArea::vertical()
                     .id_salt((std::mem::discriminant(&active), pending_results))
-                    .max_height(ctx.screen_rect().height() * 0.69)
+                    .max_height(max_height)
                     .auto_shrink([false, !pending_results])
                     .show(ui, |ui| {
                         close |= self.dialog_body(ui, active);
@@ -1203,8 +1212,9 @@ impl App {
                 }
             }
             Dialog::Diff(i) => {
-                sub(ui, tr("整包差异"));
-                if let Some(other) = data.skills.get(i) {
+                if let Some(check) = &mut self.form.deployment.packages {
+                    check.show(ui, &self.db, &data);
+                } else if let Some(other) = data.skills.get(i) {
                     self.form.deployment.diff.show(ui, &self.db, &s, other);
                 } else {
                     muted(ui, tr("另一个版本已不在索引中，请重新选择。"));

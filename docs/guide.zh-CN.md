@@ -108,6 +108,14 @@
 
 移走目录后，仍可按技能名查历史。日志停用或有缺口时，先核对数据源。
 
+### 同名的两份技能有何不同？
+
+在「清理建议」打开「相同副本」或「同名异版」，点「比较版本」，在上方选两个位置。多个链接可以指向同一份安装。两个独立目录即使内容相同，也会列为两份副本。
+
+对比包括脚本和执行权限。即使两份 `SKILL.md` 完全相同，单独改过的 `scripts/cart.py` 也会列出来。如果目录已换位置、有文件超限或无法读取，先检查来源，再重新扫描。
+
+### 快捷键与窗口
+
 按 `⌘K` 或 `Ctrl+K` 打开全局搜索。在技能库和会话复盘中，按 `/` 搜索当前列表。`Alt + ←` 和 `Alt + →` 可以后退、前进。
 
 在 Mac 上，左上角的红、黄、绿三个按钮和导航按钮排在同一行。点侧栏右上角的开关收起侧栏，再点「后退」左边的开关展开。要查版本号，从菜单栏选「MySkills → 关于 MySkills」。
@@ -257,7 +265,8 @@ bash scripts/package-macos.sh --dmg
 | `--verify-snapshot <快照目录>` | 独立核验清单、文件、可执行属性和数据库完整性，在临时副本上预演恢复 |
 | `--restore-snapshot <快照目录> --data <新目录>` | 恢复独立副本，禁止覆盖或嵌套在原快照中 |
 | `--scan` | 按当前配置扫描，输出 JSON 摘要后退出。恢复副本须先在工作台确认来源 |
-| `--capabilities` | 查看目录、历史加载、日志、CLI 探测及实验方式。可配合 `--skill <名称>`，不发起模型请求 |
+| `--capabilities --skill <名称>` | 查看安装位置、历史调用和可用的实验方式。每份安装的标识在 `entryLocations` 下的 `skillId` |
+| `--compare-packages <左侧ID> <右侧ID>` | 用两个安装标识核对同名包。JSON 只列相对文件名、大小、内容是否变化和执行权限 |
 | `--governance` | 输出已确认冗余、移除与恢复、断链修复、最近备份覆盖和按端核验的任务复用统计 |
 | `--health` | 输出本机体检的全量、分层、遗漏与验收覆盖，分别统计推荐采纳、实际使用、首验、终验及返工 |
 | `--evaluate <文件.json>` | [在本机对照两种推荐排序](skill-lifecycle.md#用独立任务比较排序)，输出分母、未知项、逐题前三名和耗时。不会请求模型或更改默认排序 |
@@ -276,7 +285,7 @@ bash scripts/package-macos.sh --dmg
 | 用途 | `--view` 的值 |
 |---|---|
 | 引导和工作台 | `welcome` 欢迎页，`access` 读取范围，`connect` 分析助手，`home` 工作台 |
-| 技能和会话 | `library`、`files`、`positions`、`matrix`、`search`、`replay`、`tasks`、`compare`、`capabilities`、`labs` |
+| 技能和会话 | `library`、`files`、`positions`、`packages`、`matrix`、`search`、`replay`、`tasks`、`compare`、`capabilities`、`labs` |
 | 整理和建议 | `organize`、`collection`、`cleanup`、`archived`、`recovery`、`recommend`、`evaluate`、`improve`、`changes`、`prompt` |
 | 备份 | `backup` 备份同步，`backup-plan` 备份计划 |
 | 设置 | `settings` 或 `sources` 权限与数据源，`appearance` 外观，`agents` 分析助手，`agent-settings` 助手连接设置 |

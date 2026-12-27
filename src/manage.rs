@@ -19,6 +19,7 @@ mod upgrade;
 #[cfg(windows)]
 pub(crate) use adoption::owned as owned_windows_entry;
 pub use adoption::{adopt, preview_adoption};
+pub(crate) use diff::compare_metadata;
 pub use diff::{ChangedLine, FileChange, FileSignature, PackageDiff, compare_packages};
 pub(crate) use distribution::archive_distributions;
 pub use distribution::{
@@ -140,6 +141,18 @@ pub(crate) fn identity(path: &Path) -> Result<String> {
         Ok(format!("{:?}", meta.created()?))
     }
 }
+// Persisted install receipts use identity(). New scan records can also
+// distinguish two Windows directories created at the same time.
+#[cfg(not(windows))]
+pub(crate) use identity as package_identity;
+#[cfg(windows)]
+pub(crate) fn package_identity(path: &Path) -> Result<String> {
+    let meta = path.symlink_metadata()?;
+    ensure!(meta.is_dir() && !linked_meta(&meta), "安装位置已替换");
+    let [volume, id] = owned_windows_entry(path, &meta)?;
+    Ok(format!("{volume}:{id}"))
+}
+
 /// Explicitly preview pending installs and upgrades without moving any files.
 pub fn interrupted(store: &Store) -> Result<Vec<Value>> {
     let mut items = installation::interrupted(store)?;

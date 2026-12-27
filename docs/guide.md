@@ -104,6 +104,12 @@ Open **Compare agents → Capabilities by Agent**. Choose a skill, then a client
 
 If you removed the directory, you can still search the skill name and open the last recorded call in **Call history**. If the logs are off or incomplete, check the source before drawing conclusions about usage.
 
+### Are these two installations the same?
+
+In **Cleanup**, open an identical-copy or version group and choose **Compare versions**. Pick the two locations above the report. If two links lead to one directory, they share one installation. Separate copies can have matching content.
+
+The list includes scripts and executable permissions. A change to `scripts/cart.py` appears even if both `SKILL.md` files match. If a folder moved, a file exceeds the limit or the app can’t read the whole package, fix the source and scan again.
+
 ## Improve a skill
 
 1. **Identify a copy.** In **Skill library**, compare locations, linked files and package fingerprints. Inspect the actual files before changes. Archiving hides an item in the workspace. Cleanup can move eligible files to the recovery area.
@@ -194,7 +200,8 @@ Run the executable inside the macOS bundle at `MySkills.app/Contents/MacOS/MySki
 | `--scan`, `--status` | Refresh the configured index or read the last saved summary and exit. |
 | `--events` | List indexed events. Narrow by `--days`, `--agent` or `--skill`. Keep exports private. |
 | `--tasks`, `--health`, `--governance` | Inspect task outcomes, evidence coverage or cleanup and restore metrics. |
-| `--capabilities` | Inspect client capabilities and available evidence without sending model requests. |
+| `--capabilities --skill <name>` | Inspect the installed copies and past calls. Find each local `skillId` under `entryLocations`. |
+| `--compare-packages <left-id> <right-id>` | Compare those two indexed copies. The JSON lists relative file names, sizes and permission changes. It omits file contents. |
 | `--evaluate FILE.json` | Compare local recommendation rankings on an independent case set. |
 | `--diagnostics` | Read a limited diagnostic report. Review the file before sharing. |
 | `--snapshot NEW_DIR --data DIR` | Create a workspace snapshot at an unused destination. |

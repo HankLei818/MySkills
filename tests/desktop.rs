@@ -405,3 +405,48 @@ fn packaged_desktop_smoke() -> Result<()> {
     assert!(!root.join("isolated-default").exists());
     Ok(())
 }
+
+#[test]
+fn compare_installs_by_id_without_reading_unselected_paths_or_printing_bodies() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let root = dir.path();
+    for (client, body) in [(".codex", "HIDDEN-A"), (".freehand", "HIDDEN-B")] {
+        let location = root.join(client).join("skills/probe");
+        fs::create_dir_all(&location)?;
+        fs::write(
+            location.join("SKILL.md"),
+            "---\nname: probe\ndescription: test\n---\nprivate-content",
+        )?;
+        fs::write(location.join("tool.sh"), body)?;
+    }
+    let home = root.to_str().unwrap();
+    let base = ["--home", home];
+    let options = [
+        base.as_slice(),
+        &["--scan", "--capabilities", "--skill", "probe"],
+    ]
+    .concat();
+    let snapshot = report(root, &options);
+    let ids = snapshot["agents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|r| r["entryLocations"][0]["skillId"].as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(ids.len(), 2);
+    let compare = ["--home", home, "--compare-packages", ids[0], ids[1]];
+    let diff = report(root, &compare);
+    assert_eq!(diff["relation"], "different");
+    assert_eq!(diff["unchanged"], 1);
+    assert_eq!(diff["changes"][0]["path"], "tool.sh");
+    assert_eq!(diff["changes"][0]["contentChanged"], true);
+    for token in [home, "private-content", "HIDDEN-", "hash", "SKILL.md"] {
+        assert!(!diff.to_string().contains(token));
+    }
+    refused(root, &["--compare-packages", home, ids[1]]);
+    refused(root, &["--compare-packages", ids[0]]);
+    refused(root, &["--compare-packages", ids[0], ids[1], "--scan"]);
+    fs::write(root.join(".codex/skills/probe/tool.sh"), "HIDDEN-B")?;
+    refused(root, &compare);
+    Ok(())
+}

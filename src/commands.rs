@@ -18,6 +18,10 @@ pub(super) fn help(code: &str) -> String {
             ("--no-scan", "跳过启动扫描与计划任务"),
             ("--scan", "扫描已保存的来源"),
             ("--evaluate <task.json>", "在本机对照推荐"),
+            (
+                "--compare-packages <left-id> <right-id>",
+                "只读对比索引中的同名技能包",
+            ),
             ("--diagnostics", "输出脱敏诊断，不更改索引"),
             ("--snapshot <new-dir>", "创建本机数据快照"),
             ("--verify-snapshot <dir>", "核验完整性并预演恢复"),
@@ -35,6 +39,61 @@ pub(super) fn help(code: &str) -> String {
         );
         help
     })
+}
+
+/// Use the same indexed locations as the picker. Neither operand is a path.
+pub(super) fn package_pair(args: &[String]) -> Result<[&str; 2]> {
+    let mut parts = args.iter().skip(1);
+    let mut pair = None;
+    let want =
+        "Use --compare-packages with two installation IDs from --capabilities --skill <name>.";
+    while let Some(flag) = parts.next() {
+        match flag.as_str() {
+            "--home" | "--data" => {
+                path_value(parts.next())?;
+            }
+            "--compare-packages" if pair.is_none() => {
+                let ids = [
+                    parts.next().context(want)?.as_str(),
+                    parts.next().context(want)?.as_str(),
+                ];
+                ensure!(
+                    ids.iter()
+                        .all(|s| s.len() == 20 && s.bytes().all(|c| c.is_ascii_hexdigit())),
+                    want
+                );
+                pair = Some(ids);
+            }
+            _ => anyhow::bail!(want),
+        }
+    }
+    pair.context(want)
+}
+
+pub(super) fn package_changes(
+    store: &myskills::store::Store,
+    left: &str,
+    right: &str,
+) -> Result<serde_json::Value> {
+    use myskills::organize::diff::{Relation, compare};
+    use serde_json::json;
+    let data = store.load()?;
+    let report = compare(store, &data, left, right)?;
+    let relation = match report.relation {
+        Relation::SameTarget => "same-target",
+        Relation::Identical => "identical",
+        Relation::Different => "different",
+    };
+    let files = report.diff.files.iter().map(|file| {
+        let signature = |sig:&myskills::manage::FileSignature| json!({"bytes":sig.bytes,"executable":sig.executable});
+        json!({"path":myskills::catalog::redact(&file.path), "before":file.before.as_ref().map(signature),
+            "after":file.after.as_ref().map(signature), "contentChanged":file.content_changed(),
+            "permissionChanged":file.permission_changed()})
+    }).collect::<Vec<_>>();
+    Ok(
+        json!({"relation":relation, "locations":[report.left_locations,report.right_locations],
+        "unchanged":report.diff.unchanged, "changes":files}),
+    )
 }
 
 const OPERATIONS: [&str; 4] = [

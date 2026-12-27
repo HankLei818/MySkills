@@ -572,6 +572,7 @@ impl App {
         let mut keep: Option<Vec<String>> = None;
         let mut unkeep = None;
         let mut preview = None;
+        let mut compare = None;
         let mut open = None;
         let mut archive = None;
         let allow = self.task.is_none() && self.cleanup.history.is_none();
@@ -693,8 +694,32 @@ impl App {
                                     ui.allocate_exact_size(vec2(30., 30.), Sense::hover());
                                 tile(ui.painter(), rect, text(&s["slug"]));
                                 let alt = g.alternative;
-                                let width = (ui.available_width() - if alt { 292. } else { 212. })
-                                    .max(125.);
+                                let actions = if matches!(current, 1 | 2) {
+                                    let labels = if current == 1 {
+                                        [tr("查看范围"), tr("比较整包"), tr("保留")]
+                                    } else {
+                                        [tr("比较版本"), tr("查看"), tr("保留")]
+                                    };
+                                    labels
+                                        .iter()
+                                        .map(|label| {
+                                            ui.painter()
+                                                .layout_no_wrap(
+                                                    (*label).to_owned(),
+                                                    FontId::proportional(14.),
+                                                    pal().text,
+                                                )
+                                                .size()
+                                                .x
+                                        })
+                                        .sum::<f32>()
+                                        + 91.
+                                } else if alt {
+                                    292.
+                                } else {
+                                    212.
+                                };
+                                let width = (ui.available_width() - actions).max(100.);
                                 ui.allocate_ui_with_layout(
                                     vec2(width, 42.),
                                     Layout::top_down(Align::Min),
@@ -734,6 +759,9 @@ impl App {
                                     match kind {
                                         2 => {
                                             if outline(ui, tr("比较版本")) {
+                                                compare = Some(g.items.clone());
+                                            }
+                                            if link(ui, tr("查看")) {
                                                 open = Some((id.to_owned(), 2))
                                             }
                                         }
@@ -765,6 +793,9 @@ impl App {
                                                 );
                                             }
                                         }
+                                    }
+                                    if kind == 1 && link(ui, tr("比较整包")) {
+                                        compare = Some(g.items.clone());
                                     }
                                     if ui.add_enabled_ui(allow, |ui| link(ui, tr("保留"))).inner {
                                         keep = Some(vec![g.id.clone()])
@@ -816,6 +847,9 @@ impl App {
             }
             self.nav.id = id;
             self.nav.tab = tab;
+        }
+        if let Some(ids) = compare {
+            self.compare_installs(&ids, None)
         }
         if let Some(ids) = preview {
             self.cleanup_locations(ids)

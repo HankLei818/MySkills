@@ -52,6 +52,12 @@ fn main() -> Result<()> {
         println!("{report}");
         return Ok(());
     }
+    if has("--compare-packages") {
+        let [left, right] = commands::package_pair(&args)?;
+        let store = Store::new(home, data)?;
+        println!("{}", commands::package_changes(&store, left, right)?);
+        return Ok(());
+    }
     let store = Store::new(home.clone(), data.clone());
     if has("--scan")
         || has("--status")

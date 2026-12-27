@@ -1225,8 +1225,15 @@ impl App {
                         self.lib.expanded.insert(g.slug.clone());
                     }
                     ui.horizontal_wrapped(|ui| {
-                        if !active && link(ui, tr("比较整包")) {
-                            self.open(Dialog::Diff(i))
+                        let shared = !drafts && list(&x["locations"]).len() > 1;
+                        if (!active || shared) && link(ui, tr("比较整包")) {
+                            if drafts || is_draft(s) {
+                                self.open(Dialog::Diff(i));
+                            } else if let Some(&left) =
+                                g.sources.iter().find(|&&j| ds.skills[j]["id"] == s["id"])
+                            {
+                                self.compare_installs(&g.sources, Some((left, i)));
+                            }
                         }
                         if link(ui, tr("查看文件")) {
                             self.pick_source(x, true, 1)

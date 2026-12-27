@@ -1477,5 +1477,6 @@ fn deployment_whole_package_diff_is_shared_by_skill_detail_and_upgrade() -> Resu
 }
 
 mod client_visibility;
+mod package_diff;
 mod replay_identity;
 mod replay_list;

@@ -482,12 +482,18 @@ fn roots(home: &Path, data: &Path, tracker: &mut Tracker<'_>) -> Vec<Root> {
     roots
 }
 
+enum Purpose<'a> {
+    Preview,
+    Verify(&'a mut BTreeMap<PathBuf, Value>),
+    Inventory,
+}
+
 struct Scan<'a, 'b> {
     allowed: Vec<PathBuf>,
     seen: HashSet<PathBuf>,
     rows: BTreeMap<String, Value>,
     tracker: &'a mut Tracker<'b>,
-    preview: bool,
+    purpose: Purpose<'a>,
 }
 impl Scan<'_, '_> {
     fn visit(
@@ -544,10 +550,27 @@ impl Scan<'_, '_> {
             false
         };
         if broken || blocked || skill {
+            if let Purpose::Verify(expected) = &mut self.purpose {
+                if let Some(old) = expected.get(&folder)
+                    && !broken
+                    && !blocked
+                    && let Some(entry) = readable
+                    && old["entryName"] == name(entry)
+                    && old["agent"] == agent
+                    && old["scope"] == scope
+                    && old["link"] == (link || via_link)
+                    && old["target"] == json!(dst)
+                    && let Ok(identity) = crate::manage::package_identity(&dst)
+                    && old["targetIdentity"] == identity
+                {
+                    expected.remove(&folder);
+                }
+                return;
+            }
             let sid = key(if broken || blocked { &folder } else { &dst }
                 .to_string_lossy()
                 .as_ref());
-            if self.preview {
+            if matches!(self.purpose, Purpose::Preview) {
                 self.rows
                     .entry(sid.clone())
                     .or_insert_with(|| json!({"id":sid,"slug":name(&folder)}));
@@ -572,6 +595,7 @@ impl Scan<'_, '_> {
                 "path":folder,"target":dst,"scope":scope,"agent":agent,
                 "broken":broken,"blocked":blocked,"link":link||via_link,"version":row["version"],
                 "entryName":readable.map(|p|name(p)),
+                "targetIdentity":readable.and_then(|_|crate::manage::package_identity(&dst).ok()),
             });
             row["locations"].as_array_mut().unwrap().push(loc);
         } else {
@@ -597,6 +621,54 @@ pub(crate) fn collect(
     tracker: &mut Tracker<'_>,
     preview: bool,
 ) -> (Vec<Value>, Vec<String>) {
+    let purpose = if preview {
+        Purpose::Preview
+    } else {
+        Purpose::Inventory
+    };
+    collect_for(home, data, tracker, purpose)
+}
+
+/// Verify against the current scanner's own traversal. Never open a path supplied by
+/// an old workspace index to decide whether that path is still in scope.
+pub(crate) fn scanned_locations<'a>(
+    home: &Path,
+    data: &Path,
+    conf: &Value,
+    locations: impl IntoIterator<Item = &'a Value>,
+) -> bool {
+    let mut expected = BTreeMap::new();
+    for loc in locations {
+        let path = PathBuf::from(text(&loc["path"]));
+        if !path.is_absolute()
+            || loc["broken"] != false
+            || loc["blocked"] != false
+            || text(&loc["targetIdentity"]).is_empty()
+            || expected
+                .insert(path, loc.clone())
+                .is_some_and(|old| old != *loc)
+        {
+            return false;
+        }
+    }
+    if expected.is_empty() {
+        return false;
+    }
+    collect_for(
+        home,
+        data,
+        &mut Tracker::new(conf, &Value::Null),
+        Purpose::Verify(&mut expected),
+    );
+    expected.is_empty()
+}
+
+fn collect_for(
+    home: &Path,
+    data: &Path,
+    tracker: &mut Tracker<'_>,
+    purpose: Purpose<'_>,
+) -> (Vec<Value>, Vec<String>) {
     let roots = roots(home, data, tracker);
     let mut scan = Scan {
         allowed: roots
@@ -606,7 +678,7 @@ pub(crate) fn collect(
         seen: HashSet::new(),
         rows: BTreeMap::new(),
         tracker,
-        preview,
+        purpose,
     };
     if access::enabled(scan.tracker.config, "skills|Codex") {
         scan.allowed.push(home.join(".codex/product-factory"));
@@ -626,7 +698,7 @@ pub(crate) fn collect(
     let problems = scan.tracker.problems();
     // One row per physical target. Finish discovery before opening any package assets.
     let mut rows: Vec<_> = scan.rows.into_values().collect();
-    if !preview {
+    if matches!(scan.purpose, Purpose::Inventory) {
         fill_versions(&mut rows, fingerprint);
     }
     (rows, problems)
@@ -691,3 +763,6 @@ fn fill_versions(rows: &mut [Value], calculate: impl Fn(&Path) -> String + Sync)
 
 #[cfg(test)]
 mod parallel_tests;
+
+#[cfg(test)]
+mod location_tests;

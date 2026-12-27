@@ -57,10 +57,57 @@ fn read_file(root: &Path, rel: &str, max: u64) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn manifest(root: &Path, version: &str) -> Result<BTreeMap<String, FileSignature>> {
+// Recheck the portable file list and metadata after reading both packages.
+// Content is hashed once. This also catches a replacement of the first file
+// while the last one is being read, even if both have the same length.
+fn stamp(root: &Path, entries: &[(String, bool)]) -> Result<[u8; 32]> {
+    let mut h = Sha256::new();
+    for (rel, executable) in entries {
+        let path = root.join(rel);
+        let meta = crate::store::regular(&path)?;
+        h.update(rel.as_bytes());
+        h.update([0, *executable as u8]);
+        h.update(meta.len().to_le_bytes());
+        h.update(format!("{:?}", meta.modified()?).as_bytes());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            h.update(meta.dev().to_le_bytes());
+            h.update(meta.ino().to_le_bytes());
+            h.update(meta.ctime().to_le_bytes());
+            h.update(meta.ctime_nsec().to_le_bytes());
+        }
+        #[cfg(windows)]
+        for part in owned_windows_entry(&path, &meta)? {
+            h.update(part.to_le_bytes());
+        }
+    }
+    Ok(h.finalize().into())
+}
+
+struct Manifest {
+    files: BTreeMap<String, FileSignature>,
+    stamp: Option<[u8; 32]>,
+}
+
+impl Manifest {
+    fn verify(&self, root: &Path) -> Result<()> {
+        if let Some(expected) = self.stamp {
+            ensure!(
+                expected == stamp(root, &bundle(root)?)?,
+                "比较时文件已变化，请重新扫描"
+            );
+        }
+        Ok(())
+    }
+}
+
+fn manifest(root: &Path, version: &str, guarded: bool) -> Result<Manifest> {
+    let entries = bundle(root)?;
+    let stamp = guarded.then(|| stamp(root, &entries)).transpose()?;
     let mut files = BTreeMap::new();
     let mut package = Sha256::new();
-    for (rel, executable) in bundle(root)? {
+    for (rel, executable) in entries {
         let data = read_file(root, &rel, 32 * 1024 * 1024)?;
         let hash = Sha256::digest(&data);
         package.update(rel.as_bytes());
@@ -84,7 +131,7 @@ fn manifest(root: &Path, version: &str) -> Result<BTreeMap<String, FileSignature
         format!("{:x}", package.finalize()) == version,
         "整包内容或执行位已变化，请重新扫描"
     );
-    Ok(files)
+    Ok(Manifest { files, stamp })
 }
 
 // Bound both the amount of text kept by the dialog and the quadratic part
@@ -184,6 +231,23 @@ fn changed_lines(before: &str, after: &str, budget: &mut Budget, file: &mut File
 }
 
 pub fn compare_packages(store: &Store, before: &Value, after: &Value) -> Result<PackageDiff> {
+    compare(store, before, after, true)
+}
+
+pub(crate) fn compare_metadata(
+    store: &Store,
+    before: &Value,
+    after: &Value,
+) -> Result<PackageDiff> {
+    compare(store, before, after, false)
+}
+
+fn compare(
+    store: &Store,
+    before: &Value,
+    after: &Value,
+    include_text: bool,
+) -> Result<PackageDiff> {
     let index = indexed_packages(store)?;
     let config = store.config()?;
     let checked = |skill: &Value| -> Result<PathBuf> {
@@ -198,8 +262,23 @@ pub fn compare_packages(store: &Store, before: &Value, after: &Value) -> Result<
         source(current)
     };
     let (left, right) = (checked(before)?, checked(after)?);
-    let mut a = manifest(&left, text(&before["version"]))?;
-    let mut b = manifest(&right, text(&after["version"]))?;
+    let first = manifest(&left, text(&before["version"]), !include_text)?;
+    if left == right {
+        ensure!(
+            before["version"] == after["version"],
+            "比较时文件已变化，请重新扫描"
+        );
+        first.verify(&left)?;
+        ensure!(store.config()? == config, "读取范围已变化，请重新核对");
+        return Ok(PackageDiff {
+            files: vec![],
+            unchanged: first.files.len(),
+        });
+    }
+    let second = manifest(&right, text(&after["version"]), !include_text)?;
+    first.verify(&left)?;
+    second.verify(&right)?;
+    let (mut a, mut b) = (first.files, second.files);
     let paths = a.keys().chain(b.keys()).cloned().collect::<BTreeSet<_>>();
     // Always give the entrypoint first use of the text budget.
     let mut paths = paths.into_iter().collect::<Vec<_>>();
@@ -228,7 +307,7 @@ pub fn compare_packages(store: &Store, before: &Value, after: &Value) -> Result<
             lines: vec![],
             notice: String::new(),
         };
-        if !binary && file.content_changed() {
+        if include_text && !binary && file.content_changed() {
             let size: u64 = file.before.iter().chain(&file.after).map(|s| s.bytes).sum();
             if size > budget.bytes
                 || budget.lines == 0

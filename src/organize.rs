@@ -7,6 +7,7 @@ use anyhow::{Context, Result, ensure};
 use rusqlite::{Connection, TransactionBehavior};
 use serde_json::{Value as V, json};
 use std::collections::{BTreeMap, BTreeSet};
+pub mod diff;
 mod filters;
 mod governance;
 mod related;

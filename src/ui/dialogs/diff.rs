@@ -77,7 +77,21 @@ impl Comparison {
     }
 }
 
-fn render(ui: &mut Ui, diff: &PackageDiff) {
+pub(super) fn kind(file: &FileChange) -> &'static str {
+    if file.before.is_none() {
+        tr("新增")
+    } else if file.after.is_none() {
+        tr("移除")
+    } else if !file.content_changed() {
+        tr("仅执行位")
+    } else if file.permission_changed() {
+        tr("修改及执行位")
+    } else {
+        tr("修改")
+    }
+}
+
+pub(super) fn summary(ui: &mut Ui, diff: &PackageDiff) {
     let files = &diff.files;
     let added = files.iter().filter(|f| f.before.is_none()).count();
     let removed = files.iter().filter(|f| f.after.is_none()).count();
@@ -88,6 +102,11 @@ fn render(ui: &mut Ui, diff: &PackageDiff) {
     } else {
         msg!("新增 {added}   ·   移除 {removed}   ·   修改 {}   ·   执行位变化 {chmod}   ·   未变 {}", added, removed, files.len()-added-removed, chmod, diff.unchanged)
     });
+}
+
+fn render(ui: &mut Ui, diff: &PackageDiff) {
+    let files = &diff.files;
+    summary(ui, diff);
     muted(
         ui,
         tr("仅比较可分发文件，忽略版本库与本机缓存。文本已遮蔽已识别的敏感字段。"),
@@ -96,17 +115,7 @@ fn render(ui: &mut Ui, diff: &PackageDiff) {
         muted(ui, tr("SKILL.md 一致，其他文件或执行位有变化。"));
     }
     for file in page(ui, "files", files, 24) {
-        let kind = if file.before.is_none() {
-            tr("新增")
-        } else if file.after.is_none() {
-            tr("移除")
-        } else if !file.content_changed() {
-            tr("仅执行位")
-        } else if file.permission_changed() {
-            tr("修改及执行位")
-        } else {
-            tr("修改")
-        };
+        let kind = kind(file);
         let mode = if file.binary {
             tr("二进制")
         } else {

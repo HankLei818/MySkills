@@ -315,6 +315,27 @@ impl App {
         if let Some(name) = skill {
             self.open_skill(name, Page::Library);
         }
+        if view == "packages" {
+            self.go(Page::Library);
+            let group: Vec<_> = self
+                .data
+                .skills
+                .iter()
+                .enumerate()
+                .filter(|(_, s)| {
+                    Some(text(&s["slug"])) == skill
+                        && s["archived"] != true
+                        && s["locations"][0]["scope"] != "草稿"
+                })
+                .map(|(i, _)| i)
+                .collect();
+            if group.is_empty() {
+                self.note(tr("未找到安装位置"));
+            } else {
+                self.compare_installs(&group, None);
+            }
+            return;
+        }
         if view == "backup-plan" {
             self.go(Page::Backup);
             self.nav.focus = "schedule".into();
