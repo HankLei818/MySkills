@@ -1,6 +1,6 @@
 # MySkills を使ってみる
 
-[ホーム](../../README.md) · [v1.4.0 のダウンロード](https://github.com/HankLei818/MySkills/releases/tag/v1.4.0) · [日本語字幕付きデモ](https://hanklei818.github.io/MySkills/?cc=ja#watch)
+[ホーム](../../README.md) · [v1.4.0 のダウンロード](https://github.com/Hankbbw/MySkills/releases/tag/v1.4.0) · [日本語字幕付きデモ](https://hankbbw.github.io/MySkills/?cc=ja#watch)
 
 ## どのスキルが、どの回答に関わったのか
 
@@ -8,12 +8,12 @@
 
 ## 入手と起動
 
-お使いの環境に合うファイルと [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.4.0/SHA256SUMS) をダウンロードします。保存先で以下のコマンドを実行し、同じファイル名の行と照合してください。値が違う場合はファイルを開かないでください。
+お使いの環境に合うファイルと [SHA256SUMS](https://github.com/Hankbbw/MySkills/releases/download/v1.4.0/SHA256SUMS) をダウンロードします。保存先で以下のコマンドを実行し、同じファイル名の行と照合してください。値が違う場合はファイルを開かないでください。
 
 | 環境 | SHA-256 の確認 | 確認後の手順 |
 | --- | --- | --- |
 | macOS・Apple Silicon | `shasum -a 256 MySkills-macOS.dmg` | ディスクイメージを開き、`MySkills.app` を「アプリケーション」にドラッグしてからイメージを取り出します。アドホック署名のみで、Apple の公証は受けていません。 |
-| Windows x64 | PowerShell で `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | EXE を開きます。発行元の署名はありません。`VCRUNTIME140.dll` が見つからない場合は[リリースノート](https://github.com/HankLei818/MySkills/releases/tag/v1.4.0)をご覧ください。 |
+| Windows x64 | PowerShell で `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` | EXE を開きます。発行元の署名はありません。`VCRUNTIME140.dll` が見つからない場合は[リリースノート](https://github.com/Hankbbw/MySkills/releases/tag/v1.4.0)をご覧ください。 |
 | Linux x64 | `sha256sum MySkills-Linux-x64.tar.gz` | glibc 2.39 以上、OpenGL、X11 または Wayland、日本語フォントが必要です。展開先で `./myskills` を実行します。 |
 
 ハッシュ値だけでは配布元を確認できません。入手先に不安がある場合は、OS の保護機能を有効にしたまま[ソースからビルド](../guide.md#build-from-source)できます。
@@ -75,4 +75,4 @@ AI 分析では入力内容が外部に送られ、料金が発生する場合�
 
 - **セッションが見当たらない**　**全セッション** に切り替えます。**設定 → ソースと権限** で対象期間とログの読み取り権限を確認し、再スキャンします。[対応するログ形式（英語）](../guide.md#compatibility)
 - **文字が四角くなる**　日本語対応フォントを確認し、アプリを再起動します。Linux では Noto Sans CJK、Windows では游ゴシックなどが使えます。
-- **不具合を報告したい**　[Issues](https://github.com/HankLei818/MySkills/issues/new/choose) には架空の例で再現手順を記載してください。セキュリティ上の問題は[非公開で報告](https://github.com/HankLei818/MySkills/security/advisories/new)してください。実際のログ、データベース、認証情報は添付しないでください。
+- **不具合を報告したい**　[Issues](https://github.com/Hankbbw/MySkills/issues/new/choose) には架空の例で再現手順を記載してください。セキュリティ上の問題は[非公開で報告](https://github.com/Hankbbw/MySkills/security/advisories/new)してください。実際のログ、データベース、認証情報は添付しないでください。

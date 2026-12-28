@@ -2,7 +2,7 @@
 
 The fictional Paper Kite store offers free shipping on orders of $50 or more. One shopper paid $55 for a $50 order. The agent says it fixed the rule. See when the testing skill failed to load, when it loaded and what the agent said about the tests.
 
-[Walk through the example in a browser](https://hanklei818.github.io/MySkills/#story) · [Watch the 36-second video](https://hanklei818.github.io/MySkills/#watch)
+[Walk through the example in a browser](https://hankbbw.github.io/MySkills/#story) · [Watch the 36-second video](https://hankbbw.github.io/MySkills/#watch)
 
 ## Start the demo
 
@@ -10,7 +10,7 @@ Click **Try the demo** on the welcome screen or in Help. It opens the second tur
 
 ### Optional command-line demo
 
-If you [installed MySkills](guide.md#install-and-verify), download [demo.py](https://github.com/HankLei818/MySkills/releases/download/v1.4.0/demo.py) and check it against [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.4.0/SHA256SUMS). The script needs Python 3.8 or newer. You can run the example without an agent, account or API key.
+If you [installed MySkills](guide.md#install-and-verify), download [demo.py](https://github.com/Hankbbw/MySkills/releases/download/v1.4.0/demo.py) and check it against [SHA256SUMS](https://github.com/Hankbbw/MySkills/releases/download/v1.4.0/SHA256SUMS). The script needs Python 3.8 or newer. You can run the example without an agent, account or API key.
 
 | System | From the folder containing `demo.py` |
 | --- | --- |

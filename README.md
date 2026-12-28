@@ -9,9 +9,9 @@
 
 MySkills replays coding sessions on your desktop. Each turn shows your question, the skill activity recorded by your agent and its final answer. Click a failed request to find the next successful load. Replay works offline without an account or a model key.
 
-[Download MySkills](#install) · [Watch the 36-second demo](https://hanklei818.github.io/MySkills/#watch) · [Open the interactive example](https://hanklei818.github.io/MySkills/#story)
+[Download MySkills](#install) · [Watch the 36-second demo](https://hankbbw.github.io/MySkills/#watch) · [Open the interactive example](https://hankbbw.github.io/MySkills/#story)
 
-[![A fictional checkout bug in MySkills. The request for cart-tests fails in turn 2 and the skill loads in turn 3.](assets/replay.png)](https://hanklei818.github.io/MySkills/#story)
+[![A fictional checkout bug in MySkills. The request for cart-tests fails in turn 2 and the skill loads in turn 3.](assets/replay.png)](https://hankbbw.github.io/MySkills/#story)
 
 The shop in this example offers free shipping on orders of $50 or more. Why did a $50 order cost $55? You ask the agent to test the rule before changing it.
 
@@ -45,13 +45,13 @@ If a skill keeps failing to load, check its installation in **Skill library**. I
 
 ## Install
 
-Choose the build for your machine. Check its SHA-256 against the [v1.4.0 checksums](https://github.com/HankLei818/MySkills/releases/download/v1.4.0/SHA256SUMS) before opening it. The [install guide](docs/guide.md#install-and-verify) has the commands.
+Choose the build for your machine. Check its SHA-256 against the [v1.4.0 checksums](https://github.com/Hankbbw/MySkills/releases/download/v1.4.0/SHA256SUMS) before opening it. The [install guide](docs/guide.md#install-and-verify) has the commands.
 
 | Platform | Download | Before you start |
 | --- | --- | --- |
-| macOS, Apple Silicon | [DMG](https://github.com/HankLei818/MySkills/releases/download/v1.4.0/MySkills-macOS.dmg) | Open the disk image, drag MySkills.app to Applications and eject the image. The app is ad hoc signed and has no Apple notarization. |
-| Windows x64 | [EXE](https://github.com/HankLei818/MySkills/releases/download/v1.4.0/MySkills-Windows-x64.exe) | Run the unsigned executable. If `VCRUNTIME140.dll` is missing, see the [runtime instructions](https://github.com/HankLei818/MySkills/releases/tag/v1.4.0). |
-| Linux x64 | [tar.gz](https://github.com/HankLei818/MySkills/releases/download/v1.4.0/MySkills-Linux-x64.tar.gz) | Requires glibc 2.39+, OpenGL and X11 or Wayland. Extract and run `./myskills`. For older distributions, [build from source](#build-from-source). |
+| macOS, Apple Silicon | [DMG](https://github.com/Hankbbw/MySkills/releases/download/v1.4.0/MySkills-macOS.dmg) | Open the disk image, drag MySkills.app to Applications and eject the image. The app is ad hoc signed and has no Apple notarization. |
+| Windows x64 | [EXE](https://github.com/Hankbbw/MySkills/releases/download/v1.4.0/MySkills-Windows-x64.exe) | Run the unsigned executable. If `VCRUNTIME140.dll` is missing, see the [runtime instructions](https://github.com/Hankbbw/MySkills/releases/tag/v1.4.0). |
+| Linux x64 | [tar.gz](https://github.com/Hankbbw/MySkills/releases/download/v1.4.0/MySkills-Linux-x64.tar.gz) | Requires glibc 2.39+, OpenGL and X11 or Wayland. Extract and run `./myskills`. For older distributions, [build from source](#build-from-source). |
 
 Change the interface language in **Settings → Appearance → Language**. On a Mac, choose **MySkills → About MySkills** to check the installed version.
 
@@ -72,12 +72,12 @@ Optional AI analysis and experiments can send input to your model provider and u
 Install [Rust and the platform build tools](docs/guide.md#build-from-source), then run these commands.
 
 ```sh
-git clone https://github.com/HankLei818/MySkills.git
+git clone https://github.com/Hankbbw/MySkills.git
 cd MySkills
 git checkout v1.4.0
 cargo run --release --locked
 ```
 
-If a skill appears on the wrong turn, [file an issue](https://github.com/HankLei818/MySkills/issues/new/choose) with a made-up example, the turn you expected and what you saw. Keep real logs and credentials private.
+If a skill appears on the wrong turn, [file an issue](https://github.com/Hankbbw/MySkills/issues/new/choose) with a made-up example, the turn you expected and what you saw. Keep real logs and credentials private.
 
 [User guide](docs/guide.md) · [Contributing](CONTRIBUTING.md) · [Roadmap](docs/roadmap.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE) · [Third-party notices](THIRD-PARTY.md)

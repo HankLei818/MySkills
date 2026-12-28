@@ -1,17 +1,17 @@
 # MySkills · Prise en main
 
-[Accueil](../../README.md) · [Télécharger MySkills 1.4.0](https://github.com/HankLei818/MySkills/releases/tag/v1.4.0) · [Démo sous-titrée en français](https://hanklei818.github.io/MySkills/?cc=fr#watch)
+[Accueil](../../README.md) · [Télécharger MySkills 1.4.0](https://github.com/Hankbbw/MySkills/releases/tag/v1.4.0) · [Démo sous-titrée en français](https://hankbbw.github.io/MySkills/?cc=fr#watch)
 
 Votre agent dit que les tests passent. A-t-il chargé le skill de test du premier coup ? MySkills affiche, tour par tour, votre question, les traces d’utilisation des skills et la réponse finale. La relecture fonctionne hors ligne, sans compte ni clé d’API.
 
 ## Installer l’application
 
-Téléchargez le fichier adapté à votre système et [SHA256SUMS](https://github.com/HankLei818/MySkills/releases/download/v1.4.0/SHA256SUMS). Dans le dossier de téléchargement, exécutez la commande indiquée. Si le résultat diffère de la valeur indiquée pour ce fichier dans la liste, ne l’ouvrez pas.
+Téléchargez le fichier adapté à votre système et [SHA256SUMS](https://github.com/Hankbbw/MySkills/releases/download/v1.4.0/SHA256SUMS). Dans le dossier de téléchargement, exécutez la commande indiquée. Si le résultat diffère de la valeur indiquée pour ce fichier dans la liste, ne l’ouvrez pas.
 
 | Système | Vérification | Après vérification |
 | --- | --- | --- |
 | Mac avec puce Apple | `shasum -a 256 MySkills-macOS.dmg` | Ouvrez l’image disque, faites glisser `MySkills.app` dans Applications, puis éjectez l’image. La signature est locale et l’application n’est pas notariée par Apple. |
-| Windows x64 | `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` dans PowerShell | Lancez l’exécutable non signé. Si `VCRUNTIME140.dll` manque, consultez les [notes de version](https://github.com/HankLei818/MySkills/releases/tag/v1.4.0). |
+| Windows x64 | `Get-FileHash .\MySkills-Windows-x64.exe -Algorithm SHA256` dans PowerShell | Lancez l’exécutable non signé. Si `VCRUNTIME140.dll` manque, consultez les [notes de version](https://github.com/Hankbbw/MySkills/releases/tag/v1.4.0). |
 | Linux x64 | `sha256sum MySkills-Linux-x64.tar.gz` | Il faut glibc 2.39 ou plus, OpenGL et X11 ou Wayland. Extrayez l’archive et lancez `./myskills`. |
 
 En cas de doute sur la provenance du fichier, gardez les protections du système activées et [compilez l’application](../guide.md#build-from-source).
@@ -59,4 +59,4 @@ Si vous avez modifié des fichiers sur les deux ordinateurs, comparez-les à la 
 
 L’index local contient des chemins et des métadonnées. Vérifiez les titres et les chemins avant de partager une capture. L’analyse par IA peut transmettre des données au service configuré et consommer votre quota. Vérifiez le dépôt et les fichiers avant d’activer la synchronisation Git ou les sauvegardes programmées.
 
-[Signalez un bug](https://github.com/HankLei818/MySkills/issues/new/choose) avec un exemple fictif. [Signalez une faille en privé](https://github.com/HankLei818/MySkills/security/advisories/new). Ne joignez ni journaux réels, ni base de données, ni identifiants.
+[Signalez un bug](https://github.com/Hankbbw/MySkills/issues/new/choose) avec un exemple fictif. [Signalez une faille en privé](https://github.com/Hankbbw/MySkills/security/advisories/new). Ne joignez ni journaux réels, ni base de données, ni identifiants.
